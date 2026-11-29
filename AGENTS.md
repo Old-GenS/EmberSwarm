@@ -104,6 +104,10 @@ Commands:
 Baseline (2026-11-29, scaffold): sim step mean ~0.1 ms; 700-enemy stress CPU p50 4.6 ms / p95
 9.2 ms per frame (includes catch-up sim steps because headless frames are slow).
 
+Art kept for later levels: `art/candidates/` holds Krea images generated for the Ashen Reach but not
+used (ground tiles A/C/D, the iron frame pair). Not shipped; move into `public/assets/` when a level
+uses one.
+
 ## Performance lessons from Emberfall (read before writing the renderer)
 
 Emberfall battles lagged badly with only 3–5 units. The causes, all in its `src/sprites/finish.ts`,
