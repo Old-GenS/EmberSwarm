@@ -1,174 +1,157 @@
-# Emberswarm: music and sound effects with Toneweft
+# Emberswarm: balance harness v2 (issues #2, #3, #4)
 
 ## Goal
 
-Give Emberswarm (a dark gothic bullet heaven; read `AGENTS.md` first, especially "Audio pipeline
-(Toneweft)", "Musical direction" and "Loudness") music and sound effects, reusing Emberfall's
-Toneweft engine setup, songs and sounds:
+Build a balance harness that measures the two halves of the fun separately (read `AGENTS.md` first,
+especially "Decisions", "Project layout" and "When tuning balance numbers"):
 
-1. Install Toneweft pinned to commit `06a405d8c6d535ea872e3282c471bf65c2c568e0`, and copy its agent skill.
-2. An audio engine (`src/audio/audio.ts`) adapted from Emberfall's, with the same bus structure and
-   gains, so Emberfall's measured loudness carries over.
-3. Music: `ashen` plays during a run; its `layer=boss` tracks fade in when the Molten Warden rises;
-   `menu` plays on the death and victory screens.
-4. Sound effects in `sfx/emberswarm.sfx`: Emberfall sounds that fit, plus new ones for swarm
-   combat, telegraphs and pickups, driven by the sim's per-frame events.
-5. Sound and music toggles (saved), a pause button for touch, and a browser audio check.
+- **Danger:** how long bots of three skill levels survive, and what kills them.
+- **Build power:** with the hero invulnerable (god mode), whether each build path keeps up with
+  the swarm and how fast it kills the boss.
 
-Reference files from Emberfall are in `.handoff/ref/` (read-only inputs, not part of the build):
-`emberfall-audio.ts`, `emberfall-music.ts`, `emberfall.sfx`, `emberfall-CUES.md`. The songs are
-already in `music/` (unchanged copies of Emberfall's).
+Plus a `?speed=N` browser flag to watch late game quickly. This plan builds the measuring tools
+only. **It changes no game balance.** Targets are reported PASS/FAIL; failing targets are the
+expected outcome today and are not to be fixed in this run.
 
 ## Files to touch
 
-- `package.json`, `package-lock.json` — add `toneweft` dependency; scripts `check:sfx`, `check:audio`.
-- `tsconfig.json` — add `"vite/client"` to `compilerOptions.types` (for `?raw` imports).
-- `.claude/skills/toneweft/` — new: copy of `node_modules/toneweft/skills/toneweft/`.
-- `src/audio/audio.ts` — new: the audio engine.
-- `src/audio/music.ts` — new: song texts, loops, per-theme gain.
-- `src/audio/sfx-router.ts` — new: maps sim events and state changes to sounds and music.
-- `sfx/emberswarm.sfx` — new: all sound definitions.
-- `music/CUES.md` — new: Emberswarm cue sheet.
-- `src/sim/world.ts` — add one event counter (`telegraphs`) only.
-- `src/main.ts` — create the audio engine, unlock on first gesture, call the router each frame,
-  pause button, debug hook.
-- `src/ui/hud.ts`, `index.html`, `src/style.css` — pause button, sound/music toggles in the pause
-  overlay, click/select sounds.
-- `tools/audio-check.mjs` — new browser check.
-- `AGENTS.md` — update the "Project layout" section and its command list only.
+- `src/sim/world.ts` — three read-only stat counters (Step 1). Nothing else.
+- `src/sim/bot.ts` — bot tiers, skilled bot, build-path pick policies (Step 2).
+- `tools/balance/cli.ts` — new: entry point, argument parsing, worker pool, console summary.
+- `tools/balance/run.ts` — new: one run → `RunStats`.
+- `tools/balance/targets.ts` — new: target definitions and evaluation.
+- `tools/balance/report.ts` — new: JSON + self-contained HTML report, compare mode.
+- `package.json` — script `balance`.
+- `.gitignore` — add `balance-report/`.
+- `src/main.ts`, `src/ui/hud.ts`, `index.html`, `src/style.css` — `?speed=N` (Step 5).
+- `tools/perf-check.mjs` — a `desktop-speed` scenario (Step 5).
+- `AGENTS.md` — update "Project layout" and its command list only.
 
 ## Steps
 
 ### 0. Setup
-1. `npm ci`.
-2. `npm install --save-exact "github:Old-GenS/toneweft#06a405d8c6d535ea872e3282c471bf65c2c568e0"`.
-   `package.json` must end up with
-   `"toneweft": "github:Old-GenS/toneweft#06a405d8c6d535ea872e3282c471bf65c2c568e0"` in `dependencies`.
-3. Copy `node_modules/toneweft/skills/toneweft/` to `.claude/skills/toneweft/` (whole folder).
-   Read `.claude/skills/toneweft/SKILL.md`, `node_modules/toneweft/docs/sfx-format.md` and
-   `node_modules/toneweft/docs/song-format.md` before writing any sound. Do not edit
-   `node_modules/toneweft`.
-4. Read `.handoff/ref/emberfall-audio.ts`, `.handoff/ref/emberfall-music.ts`,
-   `.handoff/ref/emberfall.sfx`, `src/main.ts`, `src/ui/hud.ts`, `src/sim/world.ts` (`SimEvents`,
-   `clearEvents`, `addHazard`).
+`npm ci`. Read `AGENTS.md`, `src/sim/world.ts`, `src/sim/bot.ts`, `src/sim/upgrades.ts`,
+`src/content/waves.ts`, `tools/sim-check.ts`, `tools/perf-check.mjs`, `src/main.ts`.
 
-### 1. Sim event (`src/sim/world.ts`)
-Add `telegraphs: number` to `SimEvents` (reset in `clearEvents`). In `addHazard`, when a hazard is
-actually created **and its `damage > 0`**, increment `events.telegraphs`. No other sim change.
+### 1. Stat counters (`src/sim/world.ts`)
+Add public fields, updated where the sim already does the thing; no behaviour change:
+- `spawned = 0` — incremented in `spawnEnemy` on success (all spawns, including rings, elites, boss).
+- `damageTaken = 0` — add every hp loss of the player (contact, enemy shot, hazard), after the
+  existing iframe/invulnerable checks, i.e. only damage actually applied.
+- `lastHurtBy: 'none' | 'contact' | 'shot' | 'hazard' = 'none'` — set at each of those three places.
+`npm test` must still pass unchanged (determinism included).
 
-### 2. Audio engine (`src/audio/audio.ts`, `src/audio/music.ts`)
-Port `.handoff/ref/emberfall-audio.ts` with these exact differences and nothing else changed in the
-signal chain (master gain 0.9 → compressor −18/20/6/0.004/0.25; music bus 0.22 × level; sfx bus
-0.55 × level; convolver reverb 2.8 s decay 2.2 at 0.5; Toneweft `Engine` into a trim gain of
-`TONEWEFT_TRIM = 1.64` × `10^(THEME_GAIN_DB/20)`, `masterChain: false`; `Sfx` into the sfx bus with
-the sfx reverb send):
-- `ThemeId = 'menu' | 'ashen'`. `music.ts` imports `../../music/menu.song?raw` and
-  `../../music/ashen.song?raw` only, with `THEME_LOOPS = { menu: { fromBar: 5, toBar: 32 }, ashen:
-  { fromBar: 1, toBar: 48 } }` and `THEME_GAIN_DB = { menu: -3.5, ashen: -5 }` (Emberfall's measured
-  values; do not change them).
-- SFX text from `../../sfx/emberswarm.sfx?raw`.
-- `setBossLayer(on: boolean)`: `tw.setLayerVolume('boss', on ? 1 : 0, 1.5)` (fade 1.5 s).
-- `playMusic(theme, boss = false)` as in Emberfall (`intensity` renamed `boss`).
-- `setMusicOn(on)`, `setSfxOn(on)`: level 1 or 0 using the existing `setMusicLevel`/`setSfxLevel`
-  curves. No sliders.
-- Debug counters (always on, cheap): `counts: Record<string, number>` incremented in `sfx(name)`
-  when a sound is actually passed to `fx.play`, plus getters `state` (AudioContext state or
-  `'none'`), `theme` (current theme or `null`), `bossLayer` (boolean last requested).
-- Expose on `window.__audio` when the URL has `?audiodebug` or `?debug`.
+### 2. Bots (`src/sim/bot.ts`)
+- Keep `botInput` exactly as is (it is the **kiter**). Export
+  `export type BotId = 'still' | 'kiter' | 'skilled'` and
+  `export const BOTS: Record<BotId, (w: World) => Input>` = `{ still: () => ({mx:0,my:0}), kiter: botInput, skilled: skilledInput }`.
+- `skilledInput(w)`: sample 16 directions (every 22.5°) plus "stand still". For each candidate,
+  predict the player position after 0.35 s at full move speed and score it (lower is better):
+  - enemies: sum over alive enemies within 260 units of `contactDamage / max(d², 144)` at the
+    predicted position, using each enemy's position advanced 0.35 s straight toward the predicted
+    player position at its speed;
+  - enemy shots: sum of `3 × shotDamage / max(d², 64)` using each shot advanced 0.35 s along its
+    velocity;
+  - hazards: for each live damaging hazard whose remaining telegraph ≤ 0.9 s, +1000 if the
+    predicted position is inside it (circle: d < r + 14; cone: inside range + 14 and arc); for
+    warning-only hazards (damage 0), +0;
+  - pickups: −0.002 × (1 / (1 + d/100)) toward the nearest gem and −0.01 × same toward the
+    nearest chest, but only when the enemy+shot danger term at the current position is below
+    0.02;
+  - walls: none (the world is open).
+  Pick the lowest score; ties → the earlier candidate. Deterministic: no randomness.
+- Pick policies: export `export type PickId = 'default' | 'orbit-chain' | 'nova-burn' | 'splinter-pyre' | 'stats'`
+  and `pickBy(policy: PickId, w: World): number`. `default` = current `botPick` (`BOT_PRIORITY`).
+  The path policies use these priority lists, falling back to `BOT_PRIORITY` order for anything
+  not listed:
+  - `orbit-chain`: `wheel-of-cinders, cinder-orbit, forked-flame, ember-bolt, kindling, quickflame, wide-ash, ember-heart`
+  - `nova-burn`: `funeral-pyre, ash-nova, kindled-wounds, kindling, quickflame, wide-ash, ember-heart, ember-bolt`
+  - `splinter-pyre`: `cascading-ruin, splinter, pyre, ember-bolt, searing, kindling, quickflame, wide-ash, ember-heart`
+  - `stats`: `kindling, quickflame, ember-bolt, searing, ember-heart, smoulder, ashwalker, soulpull, wide-ash`
+    and never picks a resonance, a modifier or `cinder-orbit`/`ash-nova` unless every offered
+    choice is one of those.
+- Bots are measuring tools: you may improve `skilledInput` beyond the description above if the
+  acceptance check on bot quality fails, but it must stay deterministic and must not change the sim.
 
-### 3. Sounds (`sfx/emberswarm.sfx`)
-Start the file with a header comment like Emberfall's (voice: D minor, bells, low registers,
-cathedral reverb on magic and stingers, dry combat hits). Copy these Emberfall sounds **unchanged**
-from `.handoff/ref/emberfall.sfx`: `hit`, `boss`, `victory`, `defeat`, `levelup`, `click`, `back`,
-`select`. Then write these new sounds (lengths are targets ±30%; loudness is the `loudness` column
-of `npx toneweft sfx`):
+### 3. One run (`tools/balance/run.ts`)
+`runOne(cfg: { seed, bot: BotId, pick: PickId, god: boolean, maxMinutes: number }): RunStats`.
+New `World(seed)`; `w.invulnerable = cfg.god`; step until `dead`, `won`, or `maxMinutes`
+(default 15). On `levelup` call `w.choose(pickBy(cfg.pick, w))`. Record:
+- `endTime`, `outcome` (`'dead' | 'won' | 'timeout'`), `lastHurtBy`, `level`, `kills`, `spawned`,
+  `damageTaken`;
+- `bossSpawnTime` (first step with `bossSlot >= 0`, or null), `bossKillTime` (or null);
+- per whole minute m (0-based, up to the end): `killsM`, `spawnedM`, `damageM`, `aliveAvg`,
+  `alivePeak`, `level`, `hp`;
+- `resonanceOffered`: map resonance id → first time it appeared in `w.choices` (or absent);
+  `resonanceTaken`: id → time taken.
+No timing measurements inside `RunStats` (so results are identical across machines and job counts).
 
-| name | heard when | character | length | limit |
-|---|---|---|---|---|
-| `bolt` | Ember Bolt fires (often, all run) | soft breathy flame flick, no pitch sweep above 600 Hz | 0.15 s | voices=2 gap=0.07 |
-| `kill` | an enemy dies (many per second) | short low thud + dry ash crumble noise | 0.2 s | voices=3 gap=0.05 |
-| `ember` | XP ember picked up | tiny high bell tick on D5/F5/A5-ish pitch, `vary pitch=6` | 0.1 s | voices=3 gap=0.04 |
-| `hurt` | player takes damage | dull body impact + low sawtooth drop | 0.25 s | voices=1 gap=0.2 |
-| `nova` | Ash Nova pulses | low whoomp + rising breathy noise sweep, verb 0.3 | 0.4 s | voices=1 |
-| `explode` | pyre explosion | punchy lowpassed noise burst + low sine drop | 0.3 s | voices=3 gap=0.05 |
-| `spit` | an imp or the boss fires a fireball | short wet hiss | 0.15 s | voices=2 gap=0.08 |
-| `telegraph` | a damaging boss hazard appears | single bell toll: sine on D4 plus partials ×2.76 and ×5.4, verb 0.5 | 0.8 s | voices=1 gap=0.3 |
-| `slam` | a damaging hazard lands | heavy low impact with rubble noise | 0.5 s | voices=2 gap=0.1 |
-| `toll` | banners `They close in`, `An elite stirs`, `The ground grows hot` | deep double bell toll (D3 then A2 region), verb 0.6 | 1.5 s | voices=1 |
-| `chest` | chest picked up | D minor bell chord shimmer (D4 F4 A4), verb 0.5 | 0.8 s | voices=1 |
+### 4. CLI, targets, report (`tools/balance/cli.ts`, `targets.ts`, `report.ts`)
+Script: `"balance": "esbuild tools/balance/cli.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/emberswarm/balance.mjs --log-level=warning && node node_modules/.cache/emberswarm/balance.mjs"`.
+Use `node:worker_threads` with the same bundled file as the worker (branch on `isMainThread`).
 
-Loudness targets (from the `npx toneweft sfx` table): `bolt` ≤ `hit` − 4 dB; `ember` ≤ −34;
-`kill` ≤ `hit`; `hurt` ≥ `hit`; `telegraph` ≥ `hit` − 1; no sound flagged `clip` or `spam-clip`.
+Flags: `--seeds N` (default 20; seeds 1..N), `--jobs N` (default `min(4, os.cpus().length)`),
+`--out FILE` (default `balance-report/latest.json`; the HTML goes next to it with `.html`),
+`--compare FILE` (a previous JSON), `--strict` (exit 1 when any target fails).
 
-### 4. Router (`src/audio/sfx-router.ts`)
-`export class SfxRouter { constructor(audio) ; update(world: World): void ; reset(): void }`, called
-once per rendered frame in `main.ts` **after the sim steps and before `world.clearEvents()`**. At
-most one play per sound name per call. Mapping:
-- `events.shots > 0` → `bolt`; `events.hits.length > 0` → `hit`; `events.kills.length > 0` → `kill`;
-  `events.gemsPicked > 0` → `ember`; `events.playerHurt > 0` → `hurt`; `events.novas.length > 0` →
-  `nova`; `events.explosions.length > 0` → `explode`; `events.enemyShots > 0` → `spit`;
-  `events.telegraphs > 0` → `telegraph`; `events.hazardHits.length > 0` → `slam` (hazard hits
-  include warning-only hazards; play `slam` anyway); `events.chests > 0` → `chest`;
-  `events.levelUps > 0` → `levelup`.
-- `events.banners`: `The Molten Warden rises` → `boss` + `audio.setBossLayer(true)`; any other
-  banner → `toll`.
-- State transitions (remember the previous `world.state` and `world` object): becomes `dead` →
-  `defeat` + `playMusic('menu')`; becomes `won` → `victory` + `playMusic('menu')`; a new `World`
-  object (restart) → `playMusic('ashen', false)`. On the first `update` call, `playMusic('ashen')`.
+Run matrix (every config × every seed):
+- danger: `{bot: still|kiter|skilled, pick: default, god: false}`;
+- build power: `{bot: skilled, pick: orbit-chain|nova-burn|splinter-pyre|stats, god: true}`.
 
-### 5. Main, HUD, pause (`src/main.ts`, `src/ui/hud.ts`, `index.html`, `src/style.css`)
-- `main.ts`: create the engine and router. Unlock: on the first `pointerdown`, `touchend` or
-  `keydown` anywhere, `await audio.init()` (it resumes a suspended context; iOS needs this inside
-  the gesture). Call `router.update(world)` each frame as in Step 4.
-- Card choose (click or 1–3) → `select`. Pause, resume, restart buttons → `click`.
-- Pause button `#pause-btn` (a ❚❚ glyph, 40×40 px touch target) at the right end of the HUD row
-  under the level/kills text; toggles pause like Esc/P. Hidden while not `playing`.
-- Pause overlay gets two toggle buttons, `#toggle-music` (`Music: On/Off`) and `#toggle-sfx`
-  (`Sound: On/Off`). Save `{ music: boolean, sfx: boolean }` in `localStorage['emberswarm.audio']`
-  (read and write inside `try/catch`; default both on) and apply on boot.
+Targets (`targets.ts`, each with id, description, measured value, range, PASS/FAIL):
+- `T1` still bot: median death time < 120 s.
+- `T2` skilled bot: reaches the boss (bossSpawnTime not null) in 50–80% of seeds.
+- `T3` skilled bot: wins in 30–60% of seeds.
+- `T4` kiter: median death time > still bot's median (sanity: moving helps).
+- `T5` god mode, every path: median (bossKillTime − bossSpawnTime) ≤ 180 s, timeouts counting as ∞.
+- `T6` god mode: slowest path's median boss-kill duration ≤ 1.5 × fastest path's.
+- `T7` god mode, every path: `aliveAvg` in minute 9 < 600 (the build keeps up with the swarm).
+- `T8` god mode, each path with a resonance (`orbit-chain`→`wheel-of-cinders`,
+  `nova-burn`→`funeral-pyre`, `splinter-pyre`→`cascading-ruin`): its resonance offered by 360 s
+  in ≥ 50% of seeds.
 
-### 6. Cue sheet (`music/CUES.md`)
-Short table in Emberfall's style (see `.handoff/ref/emberfall-CUES.md`): `ashen` = the run, boss
-layer = the Molten Warden (from 10:00); `menu` = death and victory screens. List the five unused
-songs (`map`, `whisper`, `frost`, `sanctum`, `throne`) as reserved for later realms, with their
-Emberfall cue descriptions. State that levels reuse Emberfall's measured `THEME_GAIN_DB` and
-`TONEWEFT_TRIM` (music base layer −38.5 LUFS on the music bus, combat SFX about −36.6 LUFS).
+Console output: one line per config (median/p10/p90 end time, boss reach %, win %, median kills,
+death causes split), then the targets table, then — with `--compare` — per-target value deltas and
+a final line `identical: yes` or `identical: no` (yes when every run's `RunStats` equals the
+compared file's for the same config and seed). Exit 0 unless `--strict` and a target fails.
 
-### 7. Browser check (`tools/audio-check.mjs`, script `"check:audio": "npm run build && node tools/audio-check.mjs"`)
-Serve `dist/` and launch Chromium exactly like `tools/perf-check.mjs` (same static server, same
-loopback probe and `file://` fallback, same `CHROME` lookup), adding the launch flag
-`--autoplay-policy=no-user-gesture-required`. One page, 1280×720, URL `?debug=1&seed=1&bot=1&god=1`.
-Click the canvas once (unlock), then:
-1. after 15 s: `__audio.state === 'running'`, `__audio.theme === 'ashen'`, and `__audio.counts` has
-   `bolt`, `hit`, `kill`, `ember` each ≥ 1. Print `ok   run sounds` or `FAIL run sounds: <counts>`.
-2. Record total plays over the next 5 s: ≤ 300 (`ok   rate` / `FAIL rate: <n>`).
-3. Call `__game.boss()` (it spawns the boss directly, with no banner), wait 6 s:
-   `counts.telegraph ≥ 1` and `counts.slam ≥ 1` (`ok   boss sounds` / `FAIL boss sounds: <counts>`).
-4. Set `__game.world.invulnerable = false` and `__game.world.hp = 0`, wait 1 s:
-   `__audio.theme === 'menu'` and `counts.defeat === 1` (`ok   defeat`).
-5. No page errors or console errors (`ok   no errors`).
-Exit 1 if any check failed. Print `__audio.counts` as one JSON line at the end.
+JSON: `{ version: 1, seeds, configs: [...], runs: [{cfg, stats}], targets: [...] }`.
+HTML: one self-contained file, no external requests, inline SVG charts drawn by `report.ts`:
+1. survival curve per bot (share of seeds still alive vs minute);
+2. god-mode `aliveAvg` per minute, one line per path;
+3. god-mode kill/spawn ratio per minute, one line per path;
+4. boss-kill duration per path (median with p10–p90 whisker);
+5. resonance offer time per path (median with p10–p90 whisker);
+6. the targets table with PASS/FAIL coloured.
+Dark background, readable at 1280 px and at 390 px wide.
 
-### 8. `package.json` scripts
-Add `"check:sfx": "toneweft check sfx && toneweft sfx sfx/emberswarm.sfx"` and `check:audio`
-(Step 7). Leave `test` as is.
+### 5. `?speed=N` (`src/main.ts`, `src/ui/hud.ts`, `index.html`, `src/style.css`, `tools/perf-check.mjs`)
+- `?speed=N` (integer 1–16, default 1, invalid → 1): the ticker adds `dt × N` to the accumulator
+  and the per-frame step cap becomes `5 × N`. Rendering is unchanged.
+- With `?debug=1`, keys `[` and `]` halve/double the speed within 1–16.
+- When speed ≠ 1, the HUD shows a small `×N` badge next to the timer.
+- `tools/perf-check.mjs`: add scenario `desktop-speed` (1280×720): load `?debug=1&seed=1&bot=1&god=1`,
+  wait 5 s, record `world.time` as `t1`; reload with `&speed=8`, wait 5 s, record `t8`; print both
+  and FAIL if `t8 < 2 × t1`. It runs with the other scenarios and alone via `--only desktop-speed`.
 
-### 9. `AGENTS.md`
-Update "Project layout" and the command list for `src/audio/`, `sfx/`, `music/`, `?audiodebug`,
-`check:sfx`, `check:audio`. Do not edit other sections.
+### 6. `AGENTS.md`
+Update "Project layout" and the command list: `npm run balance` (flags, matrix, targets, report
+files), `?speed=N`, the new world counters. Do not edit other sections.
 
 ## Acceptance
 
 1. `npm ci` exits 0.
-2. `grep -c '"toneweft": "github:Old-GenS/toneweft#06a405d8c6d535ea872e3282c471bf65c2c568e0"' package.json` prints `1`.
-3. `test -f .claude/skills/toneweft/SKILL.md` exits 0.
-4. `npx toneweft check sfx` exits 0 and reports `0 parse errors`.
-5. `npx toneweft sfx sfx/emberswarm.sfx` exits 0; its table lists all 19 sounds from Step 3 and meets
-   the loudness targets in Step 3. If this command fails only because its browser cannot reach its
-   own local server (a VM network limit, not a sound problem), say so in the report and continue.
-6. `npm run build` exits 0.
-7. `npm test` exits 0 (sim + mechanics unchanged).
-8. `npm run check:audio` exits 0 and prints 5 lines starting with `ok   `.
+2. `npm run build` exits 0.
+3. `npm test` exits 0 (sim determinism and all 11 mechanics checks unchanged).
+4. `npm run balance -- --seeds 6 --jobs 2` exits 0; prints one line per config (7 configs), then a
+   targets table with exactly 8 rows `T1`–`T8`, each marked PASS or FAIL; writes
+   `balance-report/latest.json` and `balance-report/latest.html`.
+5. `npm run balance -- --seeds 3 --jobs 1 --out /tmp/a.json && npm run balance -- --seeds 3 --jobs 2 --out /tmp/b.json --compare /tmp/a.json`
+   both exit 0 and the second prints `identical: yes`.
+6. In the Acceptance 4 output, the skilled bot's median end time is ≥ the kiter's median end time
+   (bot quality; if not, improve `skilledInput` per Step 2 and rerun).
+7. `grep -c '<script src=\|<link href=\|https://' balance-report/latest.html` prints `0`.
+8. `npm run check:perf -- --only desktop-speed` exits 0 and prints `t1` and `t8`.
 9. `git status --porcelain` lists only files from **Files to touch** (plus `.handoff/`).
 
 ## Parallel work
@@ -180,25 +163,24 @@ None — do it sequentially.
 - Do not commit, push, or switch branches.
 - A step may touch a file outside **Files to touch** when it has to (the clone is discarded), but
   list every such file in the report under "outside the plan", one line each with why.
-- Installing dependencies and temp files outside the repo are fine. The only new npm dependency is
-  `toneweft` at the pinned commit.
+- Installing dependencies and temp files outside the repo are fine. Do not add npm dependencies.
 - The only checks to run are the **Acceptance** commands; don't write or run extra end-to-end
   tests, and don't run scripts against servers the plan doesn't set up. If something outside
   Acceptance fails, note it in the report and finish.
-- Do not edit `music/*.song`, `node_modules/toneweft`, or anything in `.handoff/ref/`.
-- The sim (`src/sim/`, `src/content/`) stays free of audio, DOM and `Math.random`; Step 1's counter
-  is the only sim change. Sim behaviour and determinism must not change.
-- Musical direction (owner-approved): dark gothic, D minor/modal, bells, low registers, breathy
-  noise, cathedral reverb on magic and stingers, dry combat hits; no bright major resolutions.
-- Do not change `TONEWEFT_TRIM`, `THEME_GAIN_DB`, bus gains or the compressor settings.
+- **No balance changes.** Do not change any number in `src/content/`, `src/sim/upgrades.ts`,
+  `src/sim/weapons.ts`, `src/sim/boss.ts`, `src/sim/director.ts`, or the sim's rules. Targets are
+  measured and reported; a failing target is the expected and acceptable outcome of this run.
+  Never meet a target by removing, hiding, shrinking or making rare the feature it measures.
+- The sim stays deterministic and free of DOM, `Math.random`, `performance.now` and `Date`.
+  `RunStats` holds no timings.
 
 ## Out of scope
 
-New songs or song edits, volume sliders, LUFS measurement tooling, audio for future realms,
-gameplay or balance changes, art, PWA, changes to `.github/`.
+Tuning any game value, new content, the dash, changes to `tools/sim-check.ts` or
+`tools/mechanics-check.ts`, CI changes, committing a baseline file.
 
 ## If blocked
 
-If a step is impossible as written (e.g. a Toneweft API differs from Emberfall's usage at the
-pinned commit, or headless Chromium cannot start an AudioContext), do the rest, leave that piece
-out or failing, and explain in `.handoff/report.md` exactly what blocked it and what you would need.
+If a step is impossible as written (e.g. worker threads unavailable in the VM), do the rest, leave
+that piece out or failing (`--jobs 1` path must still work), and explain in `.handoff/report.md`
+exactly what blocked it and what you would need.

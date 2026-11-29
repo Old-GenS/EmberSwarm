@@ -13,6 +13,8 @@ import { Hud } from './ui/hud';
 const params = new URLSearchParams(location.search);
 const DEBUG = params.has('debug');
 const HERO = 'pyromancer';
+const parsedSpeed = Number(params.get('speed'));
+let speed = Number.isInteger(parsedSpeed) && parsedSpeed >= 1 && parsedSpeed <= 16 ? parsedSpeed : 1;
 
 async function boot(): Promise<void> {
   const root = document.getElementById('game')!;
@@ -59,6 +61,9 @@ async function boot(): Promise<void> {
 
   window.addEventListener('keydown', (e) => {
     if ((e.code === 'Escape' || e.code === 'KeyP') && world.state === 'playing') paused = !paused;
+    if (!DEBUG) return;
+    if (e.code === 'BracketLeft') speed = Math.max(1, Math.floor(speed / 2));
+    else if (e.code === 'BracketRight') speed = Math.min(16, speed * 2);
   });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden && world.state === 'playing') paused = true;
@@ -69,19 +74,20 @@ async function boot(): Promise<void> {
     const t0 = performance.now();
     const dt = Math.min(ticker.deltaMS / 1000, 0.1);
     if (!paused) {
-      acc += dt;
+      acc += dt * speed;
       let steps = 0;
-      while (acc >= STEP && steps < 5) {
+      const cap = 5 * speed;
+      while (acc >= STEP && steps < cap) {
         if (autopick && world.state === 'levelup') world.choose(botPick(world));
         world.step(input.read());
         acc -= STEP;
         steps++;
       }
-      if (steps === 5) acc = 0; // fell behind: drop time rather than spiral
+      if (steps === cap) acc = 0; // fell behind: drop time rather than spiral
     }
     router.update(world);
     renderer.render(world, paused ? 0 : dt);
-    hud.update(world, paused);
+    hud.update(world, paused, speed);
     world.clearEvents();
     if (DEBUG) {
       cpuMs.push(performance.now() - t0);

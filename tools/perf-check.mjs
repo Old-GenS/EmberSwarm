@@ -145,11 +145,38 @@ async function scenario(name, viewport, opts = {}) {
   return stats;
 }
 
+
+// Game-speed flag: the same 5 s of wall time must advance the sim much further
+// with ?speed=8.  Measured separately because it needs a page reload.
+async function speedScenario() {
+  const name = 'desktop-speed';
+  if (ONLY && !name.startsWith(ONLY)) return;
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => errors.push(`${name}: ${e.message}`));
+  page.on('console', (m) => m.type() === 'error' && errors.push(`${name}: ${m.text()}`));
+  const timeAfter = async (extra) => {
+    await page.goto(`${base}?debug=1&seed=1&bot=1&god=1${extra}`);
+    await page.waitForFunction(() => !!window.__game, null, { timeout: 20000 });
+    await page.waitForTimeout(5000);
+    return page.evaluate(() => window.__game.world.time);
+  };
+  const t1 = await timeAfter('');
+  const t8 = await timeAfter('&speed=8');
+  console.log(`${name.padEnd(22)} t1 ${t1.toFixed(1)} s  t8 ${t8.toFixed(1)} s  ratio ${(t8 / Math.max(t1, 0.001)).toFixed(2)}`);
+  if (t8 < 2 * t1) {
+    console.error(`FAIL ${name}: t8 ${t8.toFixed(1)} s < 2 × t1 ${t1.toFixed(1)} s`);
+    failed = true;
+  }
+  await ctx.close();
+}
+
 try {
   await scenario('desktop-bot', { width: 1280, height: 720 }, { bot: true, warm: 4000 });
   await scenario(`desktop-stress-${ENEMIES}`, { width: 1280, height: 720 }, { stress: true });
   await scenario(`phone-stress-${ENEMIES}`, { width: 390, height: 844 }, { stress: true, touch: true });
   await scenario('desktop-boss', { width: 1280, height: 720 }, { boss: true, warm: 2500 });
+  await speedScenario();
 } finally {
   await browser.close();
   server.close();

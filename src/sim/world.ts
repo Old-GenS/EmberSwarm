@@ -89,6 +89,12 @@ export class World {
   time = 0;
   state: RunState = 'playing';
   kills = 0;
+  /** Enemies spawned this run, including rings, elites and the boss. */
+  spawned = 0;
+  /** Total damage actually applied to the player (after iframes/invulnerability). */
+  damageTaken = 0;
+  /** What last actually hurt the player. */
+  lastHurtBy: 'none' | 'contact' | 'shot' | 'hazard' = 'none';
   /** Debug: ignore contact damage and hazard/shot damage (perf checks, ?god=1). */
   invulnerable = false;
   /** Debug: regular spawns, rings, elites and the boss stop when false. */
@@ -355,6 +361,7 @@ export class World {
     this.alivePos[i] = this.aliveList.length;
     this.aliveList.push(i);
     this.enemyCount++;
+    this.spawned++;
     return i;
   }
 
@@ -566,7 +573,10 @@ export class World {
     });
     if (hit >= 0) {
       const def = ENEMIES[this.etype[hit]];
-      this.hp -= def.damage * (this.eelite[hit] ? 1.5 : 1);
+      const dmg = def.damage * (this.eelite[hit] ? 1.5 : 1);
+      this.hp -= dmg;
+      this.damageTaken += dmg;
+      this.lastHurtBy = 'contact';
       this.iframes = PLAYER_IFRAMES;
       this.events.playerHurt++;
     }
@@ -721,6 +731,8 @@ export class World {
       if (dx * dx + dy * dy >= hitR2) continue;
       if (!this.invulnerable && this.iframes <= 0) {
         this.hp -= this.sdmg[i];
+        this.damageTaken += this.sdmg[i];
+        this.lastHurtBy = 'shot';
         this.iframes = PLAYER_IFRAMES;
         this.events.playerHurt++;
       }
@@ -769,6 +781,8 @@ export class World {
         }
         if (inside) {
           this.hp -= h.damage;
+          this.damageTaken += h.damage;
+          this.lastHurtBy = 'hazard';
           this.iframes = PLAYER_IFRAMES;
           this.events.playerHurt++;
         }

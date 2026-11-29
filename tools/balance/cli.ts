@@ -1,0 +1,156 @@
+// Balance harness entry point. Runs the danger and build-power matrices over a
+// worker pool and writes a JSON + self-contained HTML report.
+//   npm run balance -- --seeds 20 --jobs 4 [--out FILE] [--compare FILE] [--strict]
+import { readFileSync } from 'node:fs';
+import { cpus } from 'node:os';
+import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
+import type { BotId, PickId } from '../../src/sim/bot';
+import { runsIdentical, writeReportFiles, type ReportData } from './report';
+import { runOne, type RunConfig, type RunResult, type RunStats } from './run';
+import { evaluateTargets, quantile } from './targets';
+
+interface Task {
+  index: number;
+  cfg: RunConfig;
+}
+
+interface WorkerData {
+  tasks: Task[];
+}
+
+const DANGER_BOTS: BotId[] = ['still', 'kiter', 'skilled'];
+const BUILDS: PickId[] = ['orbit-chain', 'nova-burn', 'splinter-pyre', 'stats'];
+
+function label(cfg: RunConfig): string {
+  return `${cfg.god ? 'build' : 'danger'} ${cfg.bot}/${cfg.pick}`;
+}
+
+function buildConfigs(): RunConfig[] {
+  const out: RunConfig[] = [];
+  for (const bot of DANGER_BOTS) out.push({ bot, pick: 'default', god: false });
+  for (const pick of BUILDS) out.push({ bot: 'skilled', pick, god: true });
+  return out;
+}
+
+function fmtSec(t: number): string {
+  return Number.isFinite(t) ? `${t.toFixed(1)}s` : '∞';
+}
+
+function configKey(cfg: RunConfig): string {
+  return `${cfg.bot}|${cfg.pick}|${cfg.god}`;
+}
+
+function summaryLine(cfg: RunConfig, stats: RunStats[]): string {
+  const ends = stats.map((s) => s.endTime);
+  const p50 = quantile(ends, 0.5);
+  const p10 = quantile(ends, 0.1);
+  const p90 = quantile(ends, 0.9);
+  const reach = stats.length ? stats.filter((s) => s.bossSpawnTime !== null).length / stats.length : 0;
+  const wins = stats.length ? stats.filter((s) => s.outcome === 'won').length / stats.length : 0;
+  const kills = quantile(stats.map((s) => s.kills), 0.5);
+  const deaths = stats.filter((s) => s.outcome === 'dead');
+  const causes = ['contact', 'shot', 'hazard'].map((c) => `${c} ${deaths.filter((s) => s.lastHurtBy === c).length}`).join(' / ');
+  return `${label(cfg).padEnd(28)} end p50 ${fmtSec(p50).padStart(7)} p10 ${fmtSec(p10).padStart(7)} p90 ${fmtSec(p90).padStart(7)}  boss ${(reach * 100).toFixed(0).padStart(3)}%  win ${(wins * 100).toFixed(0).padStart(3)}%  kills ${kills.toFixed(0).padStart(5)}  deaths ${causes}`;
+}
+
+async function runWithWorkers(tasks: Task[], jobs: number): Promise<{ index: number; stats: RunStats }[]> {
+  const count = Math.max(1, Math.min(jobs, tasks.length));
+  const chunks: Task[][] = Array.from({ length: count }, () => []);
+  tasks.forEach((t, i) => chunks[i % count].push(t));
+  const results: { index: number; stats: RunStats }[] = [];
+  await Promise.all(
+    chunks
+      .filter((c) => c.length > 0)
+      .map(
+        (chunk) =>
+          new Promise<void>((resolve, reject) => {
+            const worker = new Worker(new URL(import.meta.url), { workerData: { tasks: chunk } satisfies WorkerData });
+            worker.once('message', (msg: { index: number; stats: RunStats }[]) => {
+              results.push(...msg);
+              resolve();
+            });
+            worker.once('error', reject);
+            worker.once('exit', (code) => {
+              if (code !== 0) reject(new Error(`balance worker exited with code ${code}`));
+            });
+          }),
+      ),
+  );
+  return results;
+}
+
+async function main(): Promise<void> {
+  const args = process.argv.slice(2);
+  const value = (name: string, def: string): string => {
+    const i = args.indexOf(`--${name}`);
+    return i >= 0 && i + 1 < args.length ? args[i + 1] : def;
+  };
+  const seeds = Math.max(1, Math.floor(Number(value('seeds', '20')) || 20));
+  const jobs = Math.max(1, Math.floor(Number(value('jobs', String(Math.min(4, cpus().length)))) || 1));
+  const out = value('out', 'balance-report/latest.json');
+  const comparePath = args.includes('--compare') ? value('compare', '') : '';
+  const strict = args.includes('--strict');
+
+  const configs = buildConfigs();
+  const tasks: Task[] = [];
+  for (let c = 0; c < configs.length; c++) {
+    for (let seed = 1; seed <= seeds; seed++) {
+      tasks.push({ index: tasks.length, cfg: { ...configs[c], seed } });
+    }
+  }
+
+  let results: { index: number; stats: RunStats }[];
+  if (jobs === 1) {
+    results = tasks.map((t) => ({ index: t.index, stats: runOne(t.cfg) }));
+  } else {
+    results = await runWithWorkers(tasks, jobs);
+  }
+  results.sort((a, b) => a.index - b.index);
+  const runs: RunResult[] = results.map((r) => ({ cfg: tasks[r.index].cfg, stats: r.stats }));
+
+  console.log(`balance: ${configs.length} configs × ${seeds} seeds = ${runs.length} runs (jobs ${jobs})`);
+  for (const cfg of configs) {
+    const stats = runs.filter((r) => configKey(r.cfg) === configKey(cfg)).map((r) => r.stats);
+    console.log(summaryLine(cfg, stats));
+  }
+
+  const targets = evaluateTargets(runs);
+  console.log('');
+  console.log('target  result  measured  range  what it measures');
+  for (const t of targets) {
+    console.log(`${t.id.padEnd(7)} ${(t.pass ? 'PASS' : 'FAIL').padEnd(6)}  ${t.display.padEnd(9)} ${t.range.padEnd(20)} ${t.description}`);
+  }
+
+  const data: ReportData = { version: 1, seeds, configs, runs, targets };
+  const files = writeReportFiles(out, data);
+  console.log('');
+  console.log(`wrote ${files.jsonPath}`);
+  console.log(`wrote ${files.htmlPath}`);
+
+  if (comparePath) {
+    const previous = JSON.parse(readFileSync(comparePath, 'utf8')) as ReportData;
+    const prevTargets = new Map((previous.targets ?? []).map((t) => [t.id, t]));
+    console.log('');
+    console.log('target deltas (current − compared):');
+    for (const t of targets) {
+      const prev = prevTargets.get(t.id);
+      const delta = prev && t.value !== null && prev.value !== null ? t.value - prev.value : null;
+      console.log(`${t.id}  ${delta === null ? 'n/a' : (delta >= 0 ? '+' : '') + delta.toFixed(2)}`);
+    }
+    const identical = runsIdentical(runs, previous.runs ?? []);
+    console.log(`identical: ${identical ? 'yes' : 'no'}`);
+  }
+
+  if (strict && targets.some((t) => !t.pass)) process.exit(1);
+}
+
+if (isMainThread) {
+  main().catch((err) => {
+    console.error(err);
+    process.exit(1);
+  });
+} else if (parentPort) {
+  const { tasks } = workerData as WorkerData;
+  const out = tasks.map((t) => ({ index: t.index, stats: runOne(t.cfg) }));
+  parentPort.postMessage(out);
+}

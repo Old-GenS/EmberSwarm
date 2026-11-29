@@ -17,6 +17,7 @@ export class Hud {
   private hpFill = $('#hp-fill');
   private xpFill = $('#xp-fill');
   private timer = $('#timer');
+  private speedBadge = $('#speed-badge');
   private level = $('#level');
   private kills = $('#kills');
   private levelup = $('#levelup');
@@ -106,16 +107,18 @@ export class Hud {
     $('#toggle-sfx').textContent = `Sound: ${this.sfxOn ? 'On' : 'Off'}`;
   }
 
-  update(w: World, paused: boolean): void {
+  update(w: World, paused: boolean, speed = 1): void {
     const hp = Math.max(0, w.hp / w.stats.maxHp);
     const xp = w.xp / w.xpNext;
     const time = fmtTime(w.time);
-    const key = `${hp.toFixed(3)}|${xp.toFixed(3)}|${time}|${w.level}|${w.kills}`;
+    const key = `${hp.toFixed(3)}|${xp.toFixed(3)}|${time}|${w.level}|${w.kills}|${speed}`;
     if (key !== this.last) {
       this.last = key;
       this.hpFill.style.transform = `scaleX(${hp})`;
       this.xpFill.style.transform = `scaleX(${xp})`;
       this.timer.textContent = time;
+      this.speedBadge.hidden = speed === 1;
+      this.speedBadge.textContent = `×${speed % 1 === 0 ? speed : speed.toFixed(2).replace(/0+$/, '').replace(/\.$/, '')}`;
       this.level.textContent = `Lv ${w.level}`;
       this.kills.textContent = `${w.kills}`;
     }

@@ -73,7 +73,9 @@ A rough prototype, reusing Emberfall's existing art as-is:
   `src/content/waves.ts` (10-minute phase table and scheduled rings/elites/lull/boss),
   `boss.ts` (Molten Warden cleave, eruption, furnace loop), `upgrades.ts` (weapons, modifiers, stat
   boons, resonances), `rng.ts` (seeded; the sim never uses `Math.random` or the clock), `bot.ts`
-  (kiting/dodging bot + `BOT_PRIORITY`). Fixed step `STEP = 1/60`. No DOM.
+  (still/kiter/skilled bots, `BOTS`, `BOT_PRIORITY`, build-path pick policies). `world.ts` also
+  carries the read-only run counters `spawned`, `damageTaken` and `lastHurtBy`. Fixed step
+  `STEP = 1/60`. No DOM.
 - `src/content/defs.ts` — heroes, enemies (including the Molten Warden), imp spit constants, realm
   colours (pure data).
 - `src/render/` — PixiJS 8: `bake.ts` bakes every texture once at load (downscaled units, white
@@ -87,9 +89,14 @@ A rough prototype, reusing Emberfall's existing art as-is:
   Boss-layer fades, sound/music on/off), `music.ts` (song texts, loops, measured theme gains),
   `sfx-router.ts` (sim events and run-state transitions → sounds/cues). `sfx/emberswarm.sfx` is the
   sound bank; `music/*.song` are the Toneweft songs and `music/CUES.md` is the cue sheet.
+- `tools/balance/` — the balance harness: `cli.ts` (argument parsing, worker pool, console
+  summary, JSON + HTML report), `run.ts` (one deterministic run → `RunStats`), `targets.ts` (T1–T8),
+  `report.ts` (inline-SVG report + compare). Measures danger (three bot tiers) and build power
+  (god-mode build paths); it does not tune the game.
 - URL flags: `?debug=1` exposes `window.__game` (`world`, `stress(n)`, `bot()`, `grant(id, ranks)`,
   `boss()`, `cpuMs`); `?audiodebug` (or `?debug=1`) also exposes `window.__audio` (`state`, `theme`,
-  `bossLayer`, `counts`); `?seed=N`, `?bot=1` (autopilot + `botPick`), `?god=1` (no contact damage).
+  `bossLayer`, `counts`); `?seed=N`, `?bot=1` (autopilot + `botPick`), `?god=1` (no contact damage),
+  `?speed=N` (integer 1–16, default 1; `[`/`]` halve/double with `?debug=1`).
 
 Commands:
 - `npm run dev` / `npm run build` (typecheck + Vite build).
@@ -99,12 +106,19 @@ Commands:
 - `npm run check:mechanics`: headless assertions for chain, orbit, nova, burn, pyre, splinter,
   resonance offers, the wave schedule, boss telegraphs, boss win and imp spit; prints 11 lines.
 - `npm test` = `npm run sim && npm run check:mechanics`.
+- `npm run balance`: headless balance harness. Flags `--seeds N` (default 20), `--jobs N`
+  (default `min(4, cpus)`), `--out FILE` (default `balance-report/latest.json`; HTML beside it),
+  `--compare FILE` (previous JSON: per-target deltas + `identical`), `--strict` (exit 1 on any
+  failing target). Matrix: danger (`still`/`kiter`/`skilled`, default picks, god off) and build
+  power (`skilled`, `orbit-chain`/`nova-burn`/`splinter-pyre`/`stats`, god on). Reports T1–T8
+  PASS/FAIL with survival, swarm, boss-duration and resonance charts. Failing targets are expected
+  findings, not something to fix by bending the game.
 - `npm run check:sfx`: `npx toneweft check sfx` plus the rendered SFX table (length, peak, loudness,
   repeat stacking); fails on clipping.
 - `npm run check:audio`: builds, then drives the game in headless Chromium and checks the running
   AudioContext, run/boss/death sounds and the play-rate cap via `window.__audio`; prints 5 lines.
 - `npm run check:perf`: builds, then headless Chromium scenarios (`desktop-bot`,
-  `desktop-stress-500`, `phone-stress-500`, `desktop-boss`) with rAF stats and `cpu` (JS ms per frame
+  `desktop-stress-500`, `phone-stress-500`, `desktop-boss`, `desktop-speed`) with rAF stats and `cpu` (JS ms per frame
   in sim + sprite updates). Fails when a stress scenario's cpu p50 exceeds `--max-cpu50` (default
   10 ms). Flags `--enemies N --seconds S --shots DIR --only NAME --css '<ablation css>'`. Software
   raster makes a near-empty 1280×720 canvas cost ~33 ms per frame here (measured: hiding the canvas
