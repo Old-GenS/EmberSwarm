@@ -1,0 +1,192 @@
+# Emberswarm: notes for coding agents
+
+"Emberswarm" is a placeholder name (repo `Old-GenS/Emberswarm`, folder `~/code/emberswarm`).
+Nothing is built yet. This file is the brief: what the game is, why, what to reuse, and what was
+learned the hard way on the sister project, Emberfall.
+
+## The game
+
+A **bullet heaven** (Vampire Survivors / Brotato / Death Must Die style) set in the world of
+**Emberfall** (repo `Old-GenS/Emberfall`, local `~/code/emberfall`, live at
+https://old-gens.github.io/Emberfall/). You move; your hero attacks on its own; swarms escalate;
+you level up and pick upgrades; a run ends at a realm boss. Dark gothic tone throughout: five doomed
+realms, stained-glass colour accents, chiaroscuro.
+
+### Why this game
+
+Emberfall is a gothic auto-battler RPG. Its assets, music and tooling came out well, but the
+gameplay felt *undynamic*. Emberfall's own balance tests showed why: on `main`, 4 of 17 targets fail —
+Warden and Spiritcaller win bosses first try 90–91% of the time (target 50–90%), heroes reach bosses
+with 94–96% health (target 40–85%), Pyromancer's normal fights last 5.8 s (target 6–30 s), and boss
+fight length differs ~3× between classes. No tension, little that changes run to run, and the fight
+is watched rather than played.
+
+The owner's favourite indie games: FTL, Vampire Survivors, Bloons TD6, Brotato, Kingdom (Classic and
+others), Death Must Die, Balatro. What they share, and what this game must deliver:
+- short runs with constant small, meaningful decisions;
+- a build that snowballs until it breaks the game (synergies, not just stat bumps);
+- clear escalation and a payoff (boss, big numbers, screen full of effects);
+- you are always doing something (moving, dodging, choosing).
+
+Build an original game in this genre. Do not copy another game's names, characters, items, art or
+specific mechanics wholesale.
+
+### Open decisions (ask the owner; do not assume)
+
+- **Name** — placeholder until the owner picks one.
+- **Desktop-first or phone-first.** Undecided. It decides whether a touch joystick and portrait
+  layout are designed in from day one. Ask before building controls or layout.
+- The "fun" in one sentence (e.g. "every run you build a broken combo out of upgrades that change
+  *how* your attacks work, and bosses punish builds that don't come together"). Write it in this
+  file once agreed and judge features against it.
+
+### First milestone: prove it's fun before making assets
+
+A rough prototype, reusing Emberfall's existing art as-is:
+1. One hero, one realm (The Ashen Reach), moving with WASD/arrows (plus a touch joystick if
+   phone-first).
+2. Auto-attacks; enemies swarm in and chase; enemies drop XP; level-up offers 1 of 3 upgrades.
+3. Waves escalate over ~10 minutes, then a boss (The Molten Warden).
+4. Upgrades that change behaviour (pierce, chain, orbit, split, on-kill effects) and combine.
+5. Play it. Only after the core feels good: more heroes and realms, new art, meta-progression.
+
+## Tech
+
+- **Web, TypeScript, Vite**, deployed to **GitHub Pages** on push to `main` (copy Emberfall's
+  `.github/workflows/deploy.yml`; Vite `base: './'` so renames and Pages paths don't break assets).
+  Emberfall is also a PWA (`vite-plugin-pwa`), worth copying later.
+- **Rendering: PixiJS (WebGL)**, recommended. A bullet heaven needs hundreds of enemies and
+  projectiles at 60 fps, including on phones. Emberfall's Canvas 2D renderer struggled with ~5 lit
+  units (see Performance lessons). Pin an exact PixiJS version.
+- Keep game logic (simulation) separate from rendering so it can run headless for balance tests,
+  like Emberfall's `tools/balance/`.
+
+## Performance lessons from Emberfall (read before writing the renderer)
+
+Emberfall battles lagged badly with only 3–5 units. The causes, all in its `src/sprites/finish.ts`,
+`src/art.ts`:
+- A per-unit "lighting" pass (ground gradient, colour multiply, grain overlay, rim light,
+  re-masking: ~8 full-canvas composite ops on a 360×380+ offscreen canvas) re-ran **every frame**
+  because its cache key contained `time`.
+- `shadowBlur` on the per-frame `drawImage` (a Gaussian blur of the whole sprite every frame).
+- `ctx.filter = 'brightness(...)'` on unit draws for hit flashes and attack smears (~20% of frame time).
+- Offscreen canvases sized up to 2.5× for big units (huge on high-DPR phones).
+
+Fixes that worked: bake each unit's lit look **once per pose** (idle, attack), then apply motion
+(bob, sway, lean, squash) as a transform at draw time; replace blur shadows with a quarter-size
+silhouette scaled up; pre-tint flash silhouettes instead of using filters; cap resolution.
+
+**Rules for this game:** nothing expensive per sprite per frame. Bake effects into textures once;
+batch draws; no per-frame canvas filters, `shadowBlur` or full-canvas composites per entity; pool
+enemies and projectiles; measure early.
+
+**Measuring:** Emberfall's `tools/battle-perf.mjs` (`npm run check:perf`) drives the built game in
+headless Chromium, keeps battles alive, records rAF frame stats (fps, p50, p95, max, frames over
+50 ms) and saves screenshots. Copy that approach. Caveat: headless Chromium here has no GPU (software
+raster), so absolute fps is pessimistic; compare before/after, and confirm on a real device. To find
+hot spots: CDP `Profiler`, wrapping `drawImage` to attribute time to call sites, and ablation
+(no-op one draw layer at a time and re-measure).
+
+## Assets to reuse from Emberfall
+
+All original, made for Emberfall; copy what you need from `~/code/emberfall`:
+- `public/assets/units/` — **25 painted unit sprites** (`<id>.webp`, some with `<id>-attack.webp`)
+  plus `manifest.json` (feet anchor, height). Heroes: warden, pyromancer, shadowblade,
+  spiritcaller; ally: spirit-wolf; enemies and bosses: ash-hound, cinder-imp, magma-brute,
+  molten-warden, bramble-stalker, spore-wisp, hollow-treant, pale-stag, frost-wraith, ice-golem,
+  rime-wolf, winters-herald, drowned-acolyte, coral-sentinel, tide-revenant, leviathan-eye,
+  void-knight, ash-seraph, dusk-wyrm, ashen-king. Facing right, side three-quarter view.
+- `public/assets/realms/` — 5 realm backdrops (ashen-reach, whisperwood, frostveil,
+  sunken-sanctum, ember-throne), 16:9 jpg.
+- `public/assets/fx/` — 15 painted effect sprites (slash, fire-burst, frost-shatter, heal-bloom,
+  holy-flare, shield-ring, ult-explosion, crit-star, …), webp on black for additive blending.
+- `public/assets/portraits/` (4 hero portraits), `public/assets/ui/title-bg.jpg`,
+  `public/assets/fonts/` (Cinzel, Cormorant Garamond, Inter), `public/icons/`.
+- Unit/realm/boss names, palettes and lore live in Emberfall's `src/data.ts` (`LOCATIONS`, classes).
+- Bullet heaven needs top-down or side-view sprites that read at small size, and probably walk
+  cycles. The painted units are single idle/attack frames; transform-based bob/squash works for
+  swarms, but new art may be needed. Decide after the prototype.
+
+## Art pipeline (Krea)
+
+Generate images with Krea from Bash: `node ~/.config/krea-mcp/krea.mjs tools | call <tool> '<json>'`
+(already signed in; token in `~/.config/krea-mcp/state.json`). Key tools: `list_models`,
+`get_model_schema`, `generate_image`, `get_job`, `remove_background`, `get_balance`. Free plan, about
+100 units/day; cheapest model `krea/krea-2/medium-turbo` (2 units, 1K only); max 4 jobs at once;
+use `preflight: true` for free price quotes. Do not propose new sessions, TUIs or connectors for Krea;
+if a re-login is needed, run `login`, give the owner the link, then `finish <callback url>`.
+
+Emberfall's prompt pack and prep pipeline are reusable:
+- `docs/unit-art.md` — rules for character images (flat `#00FF00` or `#FF00FF` background,
+  framing, facing right, lighting) and the **style block** that keeps everything consistent:
+  "Dark gothic fantasy character illustration, painterly digital painting with confident dark ink
+  linework, rich jewel tones glowing against deep shadow, stained-glass colour accents, dramatic
+  chiaroscuro…".
+- `tools/units/` (`npm run units:prepare`) — keys out the background, trims, finds the feet,
+  writes webp + manifest.
+- Effects: prompt "small compact … in the exact center … occupying only the middle third,
+  surrounded by a large empty pure black background", creativity raw; then `tools/fx/picks.json` +
+  `npm run fx:prepare`.
+
+## Audio pipeline (Toneweft)
+
+All music and sound effects are synthesized from text with **Toneweft** (repo `Old-GenS/toneweft`,
+local `~/code/toneweft`), installed from GitHub pinned to a commit:
+`"toneweft": "github:Old-GenS/toneweft#<commit>"` (Emberfall pins `06a405d`, which added SFX).
+After installing, copy its agent skill from `node_modules/toneweft/skills/` to
+`.claude/skills/toneweft/` and read it. Do not edit `node_modules/toneweft`; engine bugs and
+features go to the Toneweft repo.
+
+- **Songs** (`.song`, one looping file per theme; boss parts on tracks marked `layer=boss`, faded in
+  with `setLayerVolume('boss', …)`). Check with `npx toneweft check <dir>`,
+  `npx toneweft report <song>`, `npx toneweft balance <song>`; audition with
+  `npx toneweft audition <dir> --host` (Seam button for loop points, layer toggles, notes saved to
+  `notes.md`).
+- **SFX** (`.sfx`, one block per sound, `tone`/`noise`/`notes` layers, `vary`, `limit`). Check
+  with `npx toneweft check <dir>` and `npx toneweft sfx <file>` (peak, loudness, repeat stacking).
+  For a bullet heaven, `limit voices=… gap=…` matters: hundreds of hits per second must not stack.
+- Emberfall's 7 songs (`music/*.song`) and 19 SFX (`sfx/emberfall.sfx`) can be reused directly.
+  `music/CUES.md` is the cue sheet.
+
+**Musical direction (owner-approved): dark gothic, not upbeat.** Organ and choir pads, tolling
+bells, low bowed strings, cello leads, falling chromatic lament basses, sparse low toms/timpani
+(half time), minor/modal keys (mostly D minor), no bright major resolutions, no busy hi-hats.
+SFX in the same voice: D-minor pitches, bell tolls (sine plus ×2.76 and ×5.4 partials), low
+registers, breathy noise, cathedral reverb on magic and stingers, dry combat hits. A bullet heaven
+is faster than Emberfall, so a run's music can drive harder, but in this palette. The owner liked
+Emberfall's `menu` song (sparse, mournful).
+
+**Loudness (learned the hard way):**
+- Level songs by **perceived** loudness, not RMS: BS.1770 K-weighted, gated LUFS. Plain RMS counts
+  the silence between notes, so sparse songs got over-boosted and busy ones under-cut. Emberfall
+  copies `gatedLoudness` from drumline-radio into `tools/gated-loudness.mjs`, and
+  `tools/music-check.mjs` measures each theme in the built game (K-weighting biquads → capture →
+  gated LUFS) with a per-theme gain map (`THEME_GAIN_DB`) and a `levels` check that fails beyond
+  ±2 LU.
+- Emberfall's mix: music base layers at **−38.5 LUFS** on the music bus, combat SFX about
+  **−36.6 LUFS** (music ~2 LU under the hits), UI clicks quieter (~−46). Music was first set too
+  quiet (−43.5); the owner wanted it louder at max volume, for more slider range.
+
+## How the owner works (follow these)
+
+- **Commit and push as soon as work is done.** Create the GitHub repo for a new project right
+  away. Branch only if asked.
+- **Check before explaining.** Read logs, code and measurements before stating a cause; measure,
+  don't guess (every Emberfall fix that worked started with a measurement).
+- **Clean up after tests:** delete browser profiles, temp dirs, screenshots and `dist` you created.
+- **Prefer handing implementation to dsh** (DeepSeek harness) through the `handoff` skill to save
+  tokens: write `.handoff/plan.md` with exact files, steps and runnable Acceptance commands, let dsh
+  implement in a throwaway microVM, then verify yourself (rerun Acceptance, read the diff, look at
+  screenshots) before applying, committing and pushing. Keep `.handoff/report.md`,
+  `.handoff/last-run.log` and `.handoff/shots/` git-ignored.
+- **When tuning balance numbers** (via dsh or anyone): list the exact knobs, each with an allowed
+  range, and freeze everything else; pin the designed values of the feature being tuned; put the
+  balance tests in Acceptance; and state: "Never meet a target by removing, hiding, shrinking or
+  making rare the feature it measures. A failing target is an acceptable outcome; a bent game is
+  not." (Emberfall's automated tuning repeatedly "passed" by bending the game.)
+- Browser checks: Chromium at `/usr/lib64/chromium-browser/chromium-browser`; drive it with
+  `playwright-core` (pin the version) and a tiny static server over `dist/`, like Emberfall's
+  `tools/*-check.mjs`. Expose a debug hook behind a URL flag (Emberfall uses `?debug=1` and
+  `?audiodebug`) so checks can reach game state.
+- The owner can't hear or see what you can't measure: report what was not verified by ear or eye
+  and ask for a listen or a play.

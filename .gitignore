@@ -1,0 +1,6 @@
+node_modules
+dist
+.DS_Store
+.handoff/report.md
+.handoff/last-run.log
+.handoff/shots/
