@@ -1,0 +1,44 @@
+// Static game content: heroes, enemies, upgrades. Pure data, no DOM.
+// Sizes and distances are in world units (roughly CSS px at zoom 1).
+
+export interface HeroDef {
+  id: string;
+  name: string;
+  sprite: string;
+  height: number; // drawn sprite height
+  radius: number; // collision radius
+  speed: number; // units / s
+  maxHp: number;
+}
+
+export interface EnemyDef {
+  id: string;
+  name: string;
+  sprite: string;
+  height: number;
+  radius: number;
+  speed: number;
+  hp: number;
+  damage: number; // contact damage per hit
+  xp: number; // value of the gem it drops
+  mass: number; // separation push weight (heavier pushes lighter)
+}
+
+export const HEROES: Record<string, HeroDef> = {
+  pyromancer: { id: 'pyromancer', name: 'Pyromancer', sprite: 'pyromancer', height: 58, radius: 12, speed: 150, maxHp: 100 },
+};
+
+// Enemy type index is used in the sim's typed arrays, so keep this order stable.
+export const ENEMIES: EnemyDef[] = [
+  { id: 'cinder-imp', name: 'Cinder Imp', sprite: 'cinder-imp', height: 38, radius: 10, speed: 78, hp: 10, damage: 6, xp: 1, mass: 1 },
+  { id: 'ash-hound', name: 'Ash Hound', sprite: 'ash-hound', height: 40, radius: 12, speed: 104, hp: 16, damage: 8, xp: 2, mass: 1.4 },
+  { id: 'magma-brute', name: 'Magma Brute', sprite: 'magma-brute', height: 64, radius: 19, speed: 52, hp: 90, damage: 15, xp: 6, mass: 5 },
+];
+
+export const REALM = {
+  id: 'ashen-reach',
+  name: 'The Ashen Reach',
+  ground: '#170b0e',
+  groundLit: '#54221f',
+  accent: '#ff8a4c',
+};

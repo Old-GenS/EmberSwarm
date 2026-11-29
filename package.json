@@ -1,0 +1,24 @@
+{
+  "name": "emberswarm",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host 0.0.0.0",
+    "sim": "esbuild tools/sim-check.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/emberswarm/sim-check.mjs --log-level=warning && node node_modules/.cache/emberswarm/sim-check.mjs",
+    "test": "npm run sim",
+    "check:perf": "npm run build && node tools/perf-check.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "24.10.1",
+    "esbuild": "0.25.12",
+    "playwright-core": "1.65.0",
+    "typescript": "5.9.3",
+    "vite": "6.4.6"
+  },
+  "dependencies": {
+    "pixi.js": "8.23.0"
+  }
+}

@@ -1,0 +1,106 @@
+import './style.css';
+import { HEROES } from './content/defs';
+import { InputController } from './input/input';
+import { Renderer } from './render/renderer';
+import { botInput } from './sim/bot';
+import { STEP, World } from './sim/world';
+import { Hud } from './ui/hud';
+
+const params = new URLSearchParams(location.search);
+const DEBUG = params.has('debug');
+const HERO = 'pyromancer';
+
+async function boot(): Promise<void> {
+  const root = document.getElementById('game')!;
+  const renderer = new Renderer();
+  await renderer.init(root, HEROES[HERO].sprite, HEROES[HERO].height);
+  document.getElementById('loading')?.remove();
+
+  const input = new InputController(renderer.app.canvas);
+  let seed = Number(params.get('seed')) || (Date.now() % 1e9);
+  let world = newWorld(seed);
+  let paused = false;
+  let acc = 0;
+  let autopick = params.has('bot');
+  if (params.has('bot')) input.override = () => botInput(world);
+
+  function newWorld(s: number): World {
+    const w = new World(s, HERO);
+    w.invulnerable = params.has('god');
+    return w;
+  }
+
+  const hud = new Hud(
+    (i) => world.choose(i),
+    () => {
+      seed = (seed * 16807) % 2147483647 || 1;
+      world = newWorld(seed);
+      input.reset();
+      acc = 0;
+    },
+    () => (paused = false),
+  );
+
+  window.addEventListener('keydown', (e) => {
+    if ((e.code === 'Escape' || e.code === 'KeyP') && world.state === 'playing') paused = !paused;
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && world.state === 'playing') paused = true;
+  });
+
+  const cpuMs: number[] = []; // debug: JS time per frame spent in sim + sprite updates
+  renderer.app.ticker.add((ticker) => {
+    const t0 = performance.now();
+    const dt = Math.min(ticker.deltaMS / 1000, 0.1);
+    if (!paused) {
+      acc += dt;
+      let steps = 0;
+      while (acc >= STEP && steps < 5) {
+        if (autopick && world.state === 'levelup') world.choose(0);
+        world.step(input.read());
+        acc -= STEP;
+        steps++;
+      }
+      if (steps === 5) acc = 0; // fell behind: drop time rather than spiral
+    }
+    renderer.render(world, paused ? 0 : dt);
+    hud.update(world, paused);
+    world.clearEvents();
+    if (DEBUG) {
+      cpuMs.push(performance.now() - t0);
+      if (cpuMs.length > 600) cpuMs.shift();
+    }
+  });
+
+  if (DEBUG) {
+    // Debug hook for browser checks (tools/perf-check.mjs) and the console.
+    (window as unknown as { __game: unknown }).__game = {
+      get world() {
+        return world;
+      },
+      renderer,
+      input,
+      cpuMs,
+      /** Fill the screen with n enemies around the player and make the hero invulnerable. */
+      stress(n: number, hpMul = 50) {
+        world.invulnerable = true;
+        autopick = true;
+        for (let k = 0; k < n; k++) {
+          const a = (k / n) * Math.PI * 2 * 7.3;
+          const d = 60 + ((k * 37) % 420);
+          world.spawnEnemy(k % 10 === 0 ? 2 : k % 3 === 1 ? 1 : 0, hpMul, world.px + Math.cos(a) * d, world.py + Math.sin(a) * d);
+        }
+      },
+      bot(on = true) {
+        input.override = on ? () => botInput(world) : null;
+        autopick = on;
+      },
+    };
+  }
+}
+
+boot().catch((err) => {
+  console.error(err);
+  const el = document.getElementById('loading');
+  if (el) el.textContent = `Failed to start: ${err?.message ?? err}`;
+});

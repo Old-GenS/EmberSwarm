@@ -1,0 +1,155 @@
+{
+  "version": 1,
+  "units": {
+    "ash-hound": {
+      "file": "ash-hound.webp",
+      "w": 617,
+      "h": 640,
+      "footX": 394
+    },
+    "ash-seraph": {
+      "file": "ash-seraph.webp",
+      "w": 589,
+      "h": 640,
+      "footX": 291
+    },
+    "ashen-king": {
+      "file": "ashen-king.webp",
+      "w": 363,
+      "h": 640,
+      "footX": 147
+    },
+    "bramble-stalker": {
+      "file": "bramble-stalker.webp",
+      "w": 580,
+      "h": 640,
+      "footX": 125
+    },
+    "cinder-imp": {
+      "file": "cinder-imp.webp",
+      "w": 556,
+      "h": 640,
+      "footX": 279
+    },
+    "coral-sentinel": {
+      "file": "coral-sentinel.webp",
+      "w": 445,
+      "h": 640,
+      "footX": 238
+    },
+    "drowned-acolyte": {
+      "file": "drowned-acolyte.webp",
+      "w": 533,
+      "h": 640,
+      "footX": 172
+    },
+    "dusk-wyrm": {
+      "file": "dusk-wyrm.webp",
+      "w": 645,
+      "h": 640,
+      "footX": 301
+    },
+    "frost-wraith": {
+      "file": "frost-wraith.webp",
+      "w": 529,
+      "h": 640,
+      "footX": 289
+    },
+    "hollow-treant": {
+      "file": "hollow-treant.webp",
+      "w": 619,
+      "h": 640,
+      "footX": 289
+    },
+    "ice-golem": {
+      "file": "ice-golem.webp",
+      "w": 486,
+      "h": 640,
+      "footX": 229
+    },
+    "leviathan-eye": {
+      "file": "leviathan-eye.webp",
+      "w": 589,
+      "h": 640,
+      "footX": 303
+    },
+    "magma-brute": {
+      "file": "magma-brute.webp",
+      "w": 653,
+      "h": 640,
+      "footX": 274
+    },
+    "molten-warden": {
+      "file": "molten-warden.webp",
+      "w": 457,
+      "h": 640,
+      "footX": 103
+    },
+    "pale-stag": {
+      "file": "pale-stag.webp",
+      "w": 602,
+      "h": 640,
+      "footX": 253
+    },
+    "pyromancer": {
+      "file": "pyromancer.webp",
+      "w": 356,
+      "h": 640,
+      "footX": 173
+    },
+    "rime-wolf": {
+      "file": "rime-wolf.webp",
+      "w": 687,
+      "h": 640,
+      "footX": 477
+    },
+    "shadowblade": {
+      "file": "shadowblade.webp",
+      "w": 658,
+      "h": 640,
+      "footX": 422
+    },
+    "spirit-wolf": {
+      "file": "spirit-wolf.webp",
+      "w": 578,
+      "h": 640,
+      "footX": 389
+    },
+    "spiritcaller": {
+      "file": "spiritcaller.webp",
+      "w": 329,
+      "h": 640,
+      "footX": 124
+    },
+    "spore-wisp": {
+      "file": "spore-wisp.webp",
+      "w": 405,
+      "h": 640,
+      "footX": 101
+    },
+    "tide-revenant": {
+      "file": "tide-revenant.webp",
+      "w": 448,
+      "h": 640,
+      "footX": 236
+    },
+    "void-knight": {
+      "file": "void-knight.webp",
+      "w": 298,
+      "h": 640,
+      "footX": 93
+    },
+    "warden": {
+      "file": "warden.webp",
+      "w": 459,
+      "h": 640,
+      "footX": 261
+    },
+    "winters-herald": {
+      "file": "winters-herald.webp",
+      "w": 583,
+      "h": 640,
+      "footX": 292
+    }
+  }
+}

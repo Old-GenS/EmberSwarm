@@ -1,8 +1,8 @@
 # Emberswarm: notes for coding agents
 
 "Emberswarm" is a placeholder name (repo `Old-GenS/Emberswarm`, folder `~/code/emberswarm`).
-Nothing is built yet. This file is the brief: what the game is, why, what to reuse, and what was
-learned the hard way on the sister project, Emberfall.
+This file is the brief: what the game is, why, what to reuse, and what was learned the hard way on
+the sister project, Emberfall. The scaffold is built (see "Project layout" below).
 
 ## The game
 
@@ -31,14 +31,18 @@ others), Death Must Die, Balatro. What they share, and what this game must deliv
 Build an original game in this genre. Do not copy another game's names, characters, items, art or
 specific mechanics wholesale.
 
-### Open decisions (ask the owner; do not assume)
+### Decisions
 
-- **Name** — placeholder until the owner picks one.
-- **Desktop-first or phone-first.** Undecided. It decides whether a touch joystick and portrait
-  layout are designed in from day one. Ask before building controls or layout.
-- The "fun" in one sentence (e.g. "every run you build a broken combo out of upgrades that change
-  *how* your attacks work, and bosses punish builds that don't come together"). Write it in this
-  file once agreed and judge features against it.
+- **The fun (owner-approved, 2026-11-29):** *you're always dodging a screen full of danger while
+  your build snowballs; skill keeps you alive long enough for the build to pay off.* Judge every
+  feature against this: it must add danger worth dodging, or make the build snowball, or both.
+- **Platform: desktop and phone from day one.** WASD/arrows plus a floating touch joystick
+  (appears where the thumb lands). Landscape-first layout that also works in portrait; the camera
+  zoom keeps the same world area visible on any screen (`VIEW_HALF_DIAGONAL` in
+  `src/render/renderer.ts`).
+- **Build path:** the owner's agent scaffolds; gameplay chunks go to dsh via the `handoff` skill
+  with runnable Acceptance.
+- **Name:** still a placeholder. Ask the owner; do not pick one.
 
 ### First milestone: prove it's fun before making assets
 
@@ -60,6 +64,34 @@ A rough prototype, reusing Emberfall's existing art as-is:
   units (see Performance lessons). Pin an exact PixiJS version.
 - Keep game logic (simulation) separate from rendering so it can run headless for balance tests,
   like Emberfall's `tools/balance/`.
+
+## Project layout
+
+- `src/sim/` — the simulation: `world.ts` (pooled typed-array entities, spatial grid, player,
+  enemies, Ember Bolt weapon, XP gems, level-ups), `upgrades.ts`, `rng.ts` (seeded; the sim never
+  uses `Math.random` or the clock), `bot.ts` (kiting bot). Fixed step `STEP = 1/60`. No DOM.
+- `src/content/defs.ts` — heroes, enemies, realm colours (pure data).
+- `src/render/` — PixiJS 8: `bake.ts` bakes every texture once at load (downscaled units, white
+  hit-flash silhouettes, shadows, bolt orb, gem, tileable ground); `renderer.ts` mirrors sim slots
+  onto pooled sprites each frame (transforms and texture swaps only).
+- `src/input/input.ts` — keyboard + floating joystick. `src/ui/hud.ts` + `index.html` +
+  `src/style.css` — DOM HUD, level-up cards (click or 1–3), pause (Esc/P), death screen.
+- URL flags: `?debug=1` exposes `window.__game` (`world`, `stress(n)`, `bot()`, `cpuMs`);
+  `?seed=N`, `?bot=1` (autopilot + auto-pick), `?god=1` (no contact damage).
+
+Commands:
+- `npm run dev` / `npm run build` (typecheck + Vite build).
+- `npm run sim` (= `npm test`): headless runs of the sim with the bot over several seeds; prints
+  survival time, level, kills, peak enemies, step cost; fails on NaN, non-determinism or mean step
+  > 2 ms. Flags `--seeds N --minutes M`.
+- `npm run check:perf`: builds, then headless Chromium scenarios (bot play, 500-enemy stress on
+  desktop and phone viewports) with rAF stats and `cpu` (JS ms per frame in sim + sprite updates).
+  Flags `--enemies N --seconds S --shots DIR --only NAME --css '<ablation css>'`. Software raster
+  makes a near-empty 1280×720 canvas cost ~33 ms per frame here (measured: hiding the canvas gives
+  steady 16.7 ms), so read `cpu` for our code and compare fps only before/after.
+
+Baseline (2026-11-29, scaffold): sim step mean ~0.1 ms; 700-enemy stress CPU p50 4.6 ms / p95
+9.2 ms per frame (includes catch-up sim steps because headless frames are slow).
 
 ## Performance lessons from Emberfall (read before writing the renderer)
 
