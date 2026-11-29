@@ -1,9 +1,10 @@
 // Headless sim check: runs the World without a browser, driven by a simple
 // kiting bot, and reports how runs go. Fails on NaN, non-determinism, or slow steps.
-//   npm run sim                      # default: 5 seeds, 10 minutes each
+//   npm run sim                      # default: 5 seeds, 12 minutes each
 //   npm run sim -- --seeds 20 --minutes 10
 import { World, STEP } from '../src/sim/world';
-import { botInput } from '../src/sim/bot';
+import { botInput, botPick } from '../src/sim/bot';
+import { UPGRADES } from '../src/sim/upgrades';
 
 const args = process.argv.slice(2);
 const arg = (name: string, def: number) => {
@@ -11,7 +12,7 @@ const arg = (name: string, def: number) => {
   return i >= 0 ? Number(args[i + 1]) : def;
 };
 const SEEDS = arg('seeds', 5);
-const MINUTES = arg('minutes', 10);
+const MINUTES = arg('minutes', 12);
 
 interface RunResult {
   seed: number;
@@ -22,6 +23,9 @@ interface RunResult {
   peakEnemies: number;
   maxStepMs: number;
   meanStepMs: number;
+  boss: boolean;
+  won: boolean;
+  resonances: string;
 }
 
 function run(seed: number): RunResult {
@@ -31,11 +35,13 @@ function run(seed: number): RunResult {
   let maxMs = 0;
   let total = 0;
   let n = 0;
+  let boss = false;
   for (let s = 0; s < steps; s++) {
-    if (w.state === 'dead') break;
-    if (w.state === 'levelup') w.choose(seed % w.choices.length === 0 ? 0 : (s + seed) % w.choices.length);
+    if (w.state === 'dead' || w.state === 'won') break;
+    if (w.state === 'levelup') w.choose(botPick(w));
     const t0 = performance.now();
     w.step(botInput(w));
+    if (w.bossSlot >= 0) boss = true;
     const ms = performance.now() - t0;
     if (s > 60) {
       maxMs = Math.max(maxMs, ms);
@@ -47,10 +53,18 @@ function run(seed: number): RunResult {
       throw new Error(`seed ${seed}: non-finite player state at t=${w.time.toFixed(2)}`);
     }
   }
+  if ((w.state as string) === 'won') boss = true;
+  const resonances =
+    UPGRADES.filter((u) => u.kind === 'resonance' && (w.ranks[u.id] ?? 0) > 0)
+      .map((u) => u.id)
+      .join(',') || '-';
   return {
     seed,
     survived: w.time,
     died: w.state === 'dead',
+    boss,
+    won: (w.state as string) === 'won',
+    resonances,
     level: w.level,
     kills: w.kills,
     peakEnemies: peak,
@@ -66,7 +80,7 @@ for (let seed = 1; seed <= SEEDS; seed++) {
   const r = run(seed);
   results.push(r);
   console.log(
-    `seed ${String(seed).padStart(2)}  ${r.died ? 'died at' : 'alive  '} ${fmt(r.survived)}  lvl ${String(r.level).padStart(2)}  kills ${String(r.kills).padStart(5)}  peak enemies ${String(r.peakEnemies).padStart(4)}  step mean ${r.meanStepMs.toFixed(3)} ms  max ${r.maxStepMs.toFixed(2)} ms`,
+    `seed ${String(seed).padStart(2)}  ${r.died ? 'died at' : r.won ? 'won at ' : 'alive  '} ${fmt(r.survived)}  lvl ${String(r.level).padStart(2)}  kills ${String(r.kills).padStart(5)}  peak enemies ${String(r.peakEnemies).padStart(4)}  boss ${r.boss ? 'y' : 'n'}  won ${r.won ? 'y' : 'n'}  res ${r.resonances}  step mean ${r.meanStepMs.toFixed(3)} ms  max ${r.maxStepMs.toFixed(2)} ms`,
   );
 }
 

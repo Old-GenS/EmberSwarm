@@ -5,8 +5,12 @@
 // screen full of enemies costs no allocation per frame. Slots are reused; the
 // renderer keeps one sprite per slot.
 
-import { ENEMIES, HEROES, type HeroDef } from '../content/defs';
-import { UPGRADES, type UpgradeDef } from './upgrades';
+import { ENEMIES, HEROES, IMP_SPIT, type HeroDef } from '../content/defs';
+import { EVENTS } from '../content/waves';
+import { applyUpgrade, rollChoices, type UpgradeDef } from './upgrades';
+import { updateDirector } from './director';
+import { updateBoss } from './boss';
+import { onBoltHit, onEnemyKilled, updateWeapons } from './weapons';
 import { Rng } from './rng';
 
 export const STEP = 1 / 60;
@@ -14,15 +18,23 @@ export const STEP = 1 / 60;
 export const MAX_ENEMIES = 1024;
 export const MAX_BULLETS = 512;
 export const MAX_GEMS = 1024;
+export const MAX_ENEMY_SHOTS = 256;
+export const MAX_HAZARDS = 32;
+export const MAX_CHESTS = 8;
+
+export const PLAYER_IFRAMES = 0.45;
 
 const CELL = 64;
 const GRID_W = 64; // cells per side; the grid window is centred on the player
 const SPAWN_RADIUS_MIN = 520;
 const SPAWN_RADIUS_MAX = 640;
 const RECYCLE_RADIUS = 950;
-const PLAYER_IFRAMES = 0.45;
 
-export type RunState = 'playing' | 'levelup' | 'dead';
+export type RunState = 'playing' | 'levelup' | 'dead' | 'won';
+export type DamageSource = 'bolt' | 'shard' | 'orbit' | 'nova' | 'explosion' | 'burn';
+export type HazardKind = 'circle' | 'cone';
+export type BossMode = 'wait' | 'wind' | 'recover';
+export type BossKind = 'cleave' | 'eruption' | 'furnace';
 
 export interface Input {
   mx: number; // -1..1
@@ -31,8 +43,8 @@ export interface Input {
 
 export interface PlayerStats {
   damageMul: number;
-  fireRateMul: number;
-  projectiles: number;
+  cooldownMul: number;
+  areaMul: number;
   pierce: number;
   speedMul: number;
   magnet: number;
@@ -40,14 +52,34 @@ export interface PlayerStats {
   regen: number; // hp / s
 }
 
+export interface Hazard {
+  kind: HazardKind;
+  x: number;
+  y: number;
+  r: number;
+  angle: number;
+  arc: number;
+  telegraph: number;
+  total: number;
+  damage: number;
+  alive: boolean;
+  born: number;
+}
+
 /** Things that happened this frame, for the renderer and (later) audio. Cleared by the consumer. */
 export interface SimEvents {
   kills: number[]; // flat [x, y, type, ...]
   hits: number[]; // flat [x, y, ...]
-  shots: number; // bolts fired
+  explosions: number[]; // flat [x, y, r, ...]
+  novas: number[]; // flat [x, y, r, ...]
+  hazardHits: number[]; // flat [x, y, r, ...]
+  banners: string[];
+  shots: number; // player bolts fired
+  enemyShots: number; // enemy projectiles created
   playerHurt: number;
   levelUps: number;
   gemsPicked: number;
+  chests: number;
 }
 
 export class World {
@@ -56,8 +88,12 @@ export class World {
   time = 0;
   state: RunState = 'playing';
   kills = 0;
-  /** Debug: ignore contact damage (perf checks, ?god=1). */
+  /** Debug: ignore contact damage and hazard/shot damage (perf checks, ?god=1). */
   invulnerable = false;
+  /** Debug: regular spawns, rings, elites and the boss stop when false. */
+  directorEnabled = true;
+  /** Debug: no bolt/orbit/nova firing or damage when false. */
+  weaponsEnabled = true;
 
   // Player
   px = 0;
@@ -72,19 +108,33 @@ export class World {
   xpNext = xpForLevel(1);
   pendingLevels = 0;
   stats: PlayerStats;
-  ranks: Record<string, number> = {};
+  ranks: Record<string, number> = { 'ember-bolt': 1 };
   choices: UpgradeDef[] = [];
   boltCooldown = 0.5;
+  novaCooldown = 0;
 
   // Enemies
   ex = new Float32Array(MAX_ENEMIES);
   ey = new Float32Array(MAX_ENEMIES);
   ehp = new Float32Array(MAX_ENEMIES);
+  emaxHp = new Float32Array(MAX_ENEMIES);
   etype = new Uint8Array(MAX_ENEMIES);
   ealive = new Uint8Array(MAX_ENEMIES);
   eflash = new Float32Array(MAX_ENEMIES); // seconds left of hit flash (render hint)
+  eburn = new Float32Array(MAX_ENEMIES); // seconds of burn left
+  eburnDps = new Float32Array(MAX_ENEMIES);
+  eelite = new Uint8Array(MAX_ENEMIES);
+  espit = new Float32Array(MAX_ENEMIES); // seconds until next spit attempt
+  ewind = new Float32Array(MAX_ENEMIES); // seconds of spit windup left
+  ehitCd = new Float32Array(MAX_ENEMIES); // orbit per-enemy hit cooldown
+  orbitCd = new Float32Array(16); // wheel-of-cinders per-ember cooldown
+  erad = new Float32Array(MAX_ENEMIES); // collision radius (elite-scaled)
+  emass = new Float32Array(MAX_ENEMIES);
   enemyCount = 0;
   private eFree: number[] = [];
+  /** compact list of alive slots, for tight iteration over the pools */
+  aliveList: number[] = [];
+  private alivePos = new Int32Array(MAX_ENEMIES);
 
   // Bullets
   bx = new Float32Array(MAX_BULLETS);
@@ -95,9 +145,32 @@ export class World {
   bdmg = new Float32Array(MAX_BULLETS);
   bpierce = new Int16Array(MAX_BULLETS);
   blastHit = new Int32Array(MAX_BULLETS);
+  bkind = new Uint8Array(MAX_BULLETS); // 0 bolt, 1 shard
+  bchain = new Int8Array(MAX_BULLETS); // chain jumps left
   balive = new Uint8Array(MAX_BULLETS);
   bulletCount = 0;
   private bFree: number[] = [];
+
+  // Enemy shots
+  sx = new Float32Array(MAX_ENEMY_SHOTS);
+  sy = new Float32Array(MAX_ENEMY_SHOTS);
+  svx = new Float32Array(MAX_ENEMY_SHOTS);
+  svy = new Float32Array(MAX_ENEMY_SHOTS);
+  slife = new Float32Array(MAX_ENEMY_SHOTS);
+  sdmg = new Float32Array(MAX_ENEMY_SHOTS);
+  salive = new Uint8Array(MAX_ENEMY_SHOTS);
+  shotCount = 0;
+  private sFree: number[] = [];
+
+  // Hazards (fixed array of objects, allocated once)
+  hazards: Hazard[] = [];
+  // Chests
+  cx = new Float32Array(MAX_CHESTS);
+  cy = new Float32Array(MAX_CHESTS);
+  calive = new Uint8Array(MAX_CHESTS);
+  cpulled = new Uint8Array(MAX_CHESTS);
+  chestCount = 0;
+  private cFree: number[] = [];
 
   // XP gems
   gx = new Float32Array(MAX_GEMS);
@@ -115,17 +188,42 @@ export class World {
   private gridOx = 0;
   private gridOy = 0;
 
-  private spawnAcc = 0;
+  spawnAcc = 0;
+  firedEvents = new Uint8Array(0);
 
-  events: SimEvents = { kills: [], hits: [], shots: 0, playerHurt: 0, levelUps: 0, gemsPicked: 0 };
+  // Boss / director state
+  bossSlot = -1;
+  bossMode: BossMode = 'wait';
+  bossKind: BossKind = 'cleave';
+  bossTimer = 0;
+  bossStill = 0;
+  bossAttackIndex = 0;
+  bossSecond = 0;
+  bossHold = false;
+  explosionsThisStep = 0;
+
+  events: SimEvents = {
+    kills: [],
+    hits: [],
+    explosions: [],
+    novas: [],
+    hazardHits: [],
+    banners: [],
+    shots: 0,
+    enemyShots: 0,
+    playerHurt: 0,
+    levelUps: 0,
+    gemsPicked: 0,
+    chests: 0,
+  };
 
   constructor(seed = 1, heroId = 'pyromancer') {
     this.rng = new Rng(seed);
     this.hero = HEROES[heroId];
     this.stats = {
       damageMul: 1,
-      fireRateMul: 1,
-      projectiles: 1,
+      cooldownMul: 1,
+      areaMul: 1,
       pierce: 0,
       speedMul: 1,
       magnet: 70,
@@ -133,9 +231,27 @@ export class World {
       regen: 0,
     };
     this.hp = this.stats.maxHp;
+    this.firedEvents = new Uint8Array(EVENTS.length);
     for (let i = MAX_ENEMIES - 1; i >= 0; i--) this.eFree.push(i);
     for (let i = MAX_BULLETS - 1; i >= 0; i--) this.bFree.push(i);
+    for (let i = MAX_ENEMY_SHOTS - 1; i >= 0; i--) this.sFree.push(i);
     for (let i = MAX_GEMS - 1; i >= 0; i--) this.gFree.push(i);
+    for (let i = MAX_CHESTS - 1; i >= 0; i--) this.cFree.push(i);
+    for (let i = 0; i < MAX_HAZARDS; i++) {
+      this.hazards.push({
+        kind: 'circle',
+        x: 0,
+        y: 0,
+        r: 0,
+        angle: 0,
+        arc: 0,
+        telegraph: 0,
+        total: 0,
+        damage: 0,
+        alive: false,
+        born: 0,
+      });
+    }
   }
 
   // ---------------------------------------------------------------- step
@@ -144,21 +260,28 @@ export class World {
     if (this.state !== 'playing') return;
     const dt = STEP;
     this.time += dt;
+    this.explosionsThisStep = 0;
     if (this.events.kills.length > 8192) this.clearEvents(); // headless runs never consume
 
     this.movePlayer(input, dt);
-    this.spawnDirector(dt);
+    updateDirector(this, dt);
+    updateBoss(this, dt);
+    this.updateImps(dt);
     this.buildGrid();
     this.moveEnemies(dt);
-    this.fireWeapons(dt);
+    this.updateBurn(dt);
+    updateWeapons(this, dt);
     this.moveBullets(dt);
+    this.updateEnemyShots(dt);
+    this.updateHazards(dt);
     this.updateGems(dt);
+    this.updateChests(dt);
     this.contactDamage(dt);
 
     if (this.stats.regen > 0) this.hp = Math.min(this.stats.maxHp, this.hp + this.stats.regen * dt);
     if (this.hp <= 0) {
       this.hp = 0;
-      this.state = 'dead';
+      if ((this.state as RunState) !== 'won') this.state = 'dead';
       return;
     }
     if (this.pendingLevels > 0) this.openLevelUp();
@@ -168,10 +291,16 @@ export class World {
     const e = this.events;
     e.kills.length = 0;
     e.hits.length = 0;
+    e.explosions.length = 0;
+    e.novas.length = 0;
+    e.hazardHits.length = 0;
+    e.banners.length = 0;
     e.shots = 0;
+    e.enemyShots = 0;
     e.playerHurt = 0;
     e.levelUps = 0;
     e.gemsPicked = 0;
+    e.chests = 0;
   }
 
   // ---------------------------------------------------------------- player
@@ -179,7 +308,7 @@ export class World {
   private movePlayer(input: Input, dt: number): void {
     let mx = input.mx;
     let my = input.my;
-    const len = Math.hypot(mx, my);
+    const len = Math.sqrt(mx * mx + my * my);
     if (len > 1) {
       mx /= len;
       my /= len;
@@ -194,26 +323,7 @@ export class World {
     if (this.iframes > 0) this.iframes -= dt;
   }
 
-  // ---------------------------------------------------------------- spawning (placeholder director)
-
-  private spawnDirector(dt: number): void {
-    const t = this.time;
-    const rate = 0.8 + t / 40 + (t / 150) ** 2; // enemies per second
-    this.spawnAcc += rate * dt;
-    const hpMul = 1 + Math.max(0, t - 60) / 180;
-    while (this.spawnAcc >= 1) {
-      this.spawnAcc -= 1;
-      if (this.enemyCount >= 700) {
-        this.spawnAcc = 0;
-        break;
-      }
-      const r = this.rng.next();
-      let type = 0;
-      if (t > 150 && r < 0.08) type = 2;
-      else if (t > 60 && r < 0.4) type = 1;
-      this.spawnEnemy(type, hpMul);
-    }
-  }
+  // ---------------------------------------------------------------- spawning
 
   spawnEnemy(type: number, hpMul = 1, x?: number, y?: number): number {
     const i = this.eFree.pop();
@@ -228,20 +338,90 @@ export class World {
     this.ey[i] = y;
     this.etype[i] = type;
     this.ehp[i] = ENEMIES[type].hp * hpMul;
+    this.emaxHp[i] = this.ehp[i];
     this.eflash[i] = 0;
+    this.eburn[i] = 0;
+    this.eburnDps[i] = 0;
+    this.eelite[i] = 0;
+    this.ewind[i] = 0;
+    this.ehitCd[i] = 0;
+    this.erad[i] = ENEMIES[type].radius;
+    this.emass[i] = ENEMIES[type].mass;
+    this.espit[i] = type === 0 ? this.rng.range(IMP_SPIT.minGap, IMP_SPIT.maxGap) : 0;
     this.ealive[i] = 1;
+    this.alivePos[i] = this.aliveList.length;
+    this.aliveList.push(i);
     this.enemyCount++;
     return i;
   }
 
-  private killEnemy(i: number): void {
+  private killEnemy(i: number, source: DamageSource, bullet: number): void {
     const type = this.etype[i];
+    const x = this.ex[i];
+    const y = this.ey[i];
+    const elite = this.eelite[i] === 1;
+    const boss = i === this.bossSlot;
     this.ealive[i] = 0;
-    this.eFree.push(i);
+    const pos = this.alivePos[i];
+    const last = this.aliveList.pop()!;
+    if (pos < this.aliveList.length) {
+      this.aliveList[pos] = last;
+      this.alivePos[last] = pos;
+    }
     this.enemyCount--;
+    onEnemyKilled(this, i, source, bullet);
+    this.eFree.push(i);
     this.kills++;
-    this.events.kills.push(this.ex[i], this.ey[i], type);
-    this.spawnGem(this.ex[i], this.ey[i], ENEMIES[type].xp);
+    this.events.kills.push(x, y, type);
+    const def = ENEMIES[type];
+    if (boss) {
+      this.bossSlot = -1;
+      this.state = 'won';
+    }
+    if (elite) {
+      this.spawnGem(x, y, def.xp * 10);
+      this.spawnChest(x, y);
+    } else {
+      this.spawnGem(x, y, def.xp);
+    }
+  }
+
+  // ---------------------------------------------------------------- imp spit
+
+  private updateImps(dt: number): void {
+    if (this.time < IMP_SPIT.start) return;
+    for (let k = 0; k < this.aliveList.length; k++) {
+      const i = this.aliveList[k];
+      if (this.etype[i] !== 0) continue;
+      if (this.ewind[i] > 0) {
+        this.ewind[i] -= dt;
+        if (this.ewind[i] <= 0) {
+          this.ewind[i] = 0;
+          const dx = this.px - this.ex[i];
+          const dy = this.py - this.ey[i];
+          const d = Math.sqrt(dx * dx + dy * dy) || 1;
+          this.spawnEnemyShot(
+            this.ex[i],
+            this.ey[i] - 14,
+            (dx / d) * IMP_SPIT.speed,
+            (dy / d) * IMP_SPIT.speed,
+            IMP_SPIT.damage,
+            IMP_SPIT.life,
+          );
+          this.espit[i] = this.rng.range(IMP_SPIT.minGap, IMP_SPIT.maxGap);
+        }
+        continue;
+      }
+      this.espit[i] -= dt;
+      if (this.espit[i] > 0) continue;
+      const dx = this.px - this.ex[i];
+      const dy = this.py - this.ey[i];
+      if (dx * dx + dy * dy <= IMP_SPIT.range * IMP_SPIT.range) {
+        this.ewind[i] = IMP_SPIT.windup;
+      } else {
+        this.espit[i] = IMP_SPIT.retry;
+      }
+    }
   }
 
   // ---------------------------------------------------------------- grid
@@ -251,11 +431,9 @@ export class World {
     const oy = (this.gridOy = Math.floor(this.py / CELL) - GRID_W / 2);
     const start = this.cellStart;
     start.fill(0);
-    for (let i = 0; i < MAX_ENEMIES; i++) {
-      if (!this.ealive[i]) {
-        this.enemyCell[i] = -1;
-        continue;
-      }
+    const alive = this.aliveList;
+    for (let k = 0; k < alive.length; k++) {
+      const i = alive[k];
       const cx = Math.floor(this.ex[i] / CELL) - ox;
       const cy = Math.floor(this.ey[i] / CELL) - oy;
       if (cx < 0 || cy < 0 || cx >= GRID_W || cy >= GRID_W) {
@@ -269,7 +447,8 @@ export class World {
     for (let c = 0; c < GRID_W * GRID_W; c++) start[c + 1] += start[c];
     const fill = this.cellFill;
     fill.set(start.subarray(0, GRID_W * GRID_W));
-    for (let i = 0; i < MAX_ENEMIES; i++) {
+    for (let k = 0; k < alive.length; k++) {
+      const i = alive[k];
       const c = this.enemyCell[i];
       if (c >= 0) this.cellItems[fill[c]++] = i;
     }
@@ -297,14 +476,18 @@ export class World {
   private moveEnemies(dt: number): void {
     const px = this.px;
     const py = this.py;
-    for (let i = 0; i < MAX_ENEMIES; i++) {
-      if (!this.ealive[i]) continue;
+    for (let k = 0; k < this.aliveList.length; k++) {
+      const i = this.aliveList[k];
       if (this.eflash[i] > 0) this.eflash[i] -= dt;
+      if (this.ewind[i] > 0) continue; // winding up a spit: stands still
+      if (i === this.bossSlot && this.bossHold) continue;
       const def = ENEMIES[this.etype[i]];
+      const speed = def.speed * (this.eelite[i] ? 1.1 : 1);
       let dx = px - this.ex[i];
       let dy = py - this.ey[i];
-      const d = Math.hypot(dx, dy);
+      const d = Math.sqrt(dx * dx + dy * dy);
       if (d > RECYCLE_RADIUS) {
+        if (i === this.bossSlot) continue;
         // Left far behind: bring it back on the spawn ring ahead of the player.
         const a = Math.atan2(this.pvy, this.pvx) + this.rng.range(-1, 1);
         const moving = this.pvx !== 0 || this.pvy !== 0;
@@ -316,35 +499,52 @@ export class World {
       if (d > 0.001) {
         dx /= d;
         dy /= d;
-        this.ex[i] += dx * def.speed * dt;
-        this.ey[i] += dy * def.speed * dt;
+        this.ex[i] += dx * speed * dt;
+        this.ey[i] += dy * speed * dt;
       }
     }
     // Separation: push overlapping neighbours apart, heavier ones push harder.
-    for (let i = 0; i < MAX_ENEMIES; i++) {
-      if (!this.ealive[i] || this.enemyCell[i] < 0) continue;
-      const di = ENEMIES[this.etype[i]];
+    // Inlined cell walk (no per-enemy closure) because this is the hottest loop.
+    const start = this.cellStart;
+    const items = this.cellItems;
+    const ox = this.gridOx;
+    const oy = this.gridOy;
+    for (let k = 0; k < this.aliveList.length; k++) {
+      const i = this.aliveList[k];
+      if (this.enemyCell[i] < 0) continue;
+      const ri = this.erad[i];
+      const massI = this.emass[i];
       const xi = this.ex[i];
       const yi = this.ey[i];
-      this.forEachNear(xi, yi, di.radius + 20, (j) => {
-        if (j <= i) return;
-        const dj = ENEMIES[this.etype[j]];
-        const dx = this.ex[j] - xi;
-        const dy = this.ey[j] - yi;
-        const min = (di.radius + dj.radius) * 0.9;
-        const d2 = dx * dx + dy * dy;
-        if (d2 >= min * min || d2 < 1e-6) return;
-        const d = Math.sqrt(d2);
-        const push = (min - d) * 0.5;
-        const nx = dx / d;
-        const ny = dy / d;
-        const wi = dj.mass / (di.mass + dj.mass);
-        const wj = 1 - wi;
-        this.ex[i] -= nx * push * wi;
-        this.ey[i] -= ny * push * wi;
-        this.ex[j] += nx * push * wj;
-        this.ey[j] += ny * push * wj;
-      });
+      const x0 = Math.max(0, Math.floor((xi - ri - 20) / CELL) - ox);
+      const x1 = Math.min(GRID_W - 1, Math.floor((xi + ri + 20) / CELL) - ox);
+      const y0 = Math.max(0, Math.floor((yi - ri - 20) / CELL) - oy);
+      const y1 = Math.min(GRID_W - 1, Math.floor((yi + ri + 20) / CELL) - oy);
+      for (let cy = y0; cy <= y1; cy++) {
+        for (let cx = x0; cx <= x1; cx++) {
+          const c = cy * GRID_W + cx;
+          for (let k = start[c]; k < start[c + 1]; k++) {
+            const j = items[k];
+            if (j <= i) continue;
+            const rj = this.erad[j];
+            const dx = this.ex[j] - xi;
+            const dy = this.ey[j] - yi;
+            const min = (ri + rj) * 0.9;
+            const d2 = dx * dx + dy * dy;
+            if (d2 >= min * min || d2 < 1e-6) continue;
+            const d = Math.sqrt(d2);
+            const push = (min - d) * 0.5;
+            const nx = dx / d;
+            const ny = dy / d;
+            const wi = this.emass[j] / (massI + this.emass[j]);
+            const wj = 1 - wi;
+            this.ex[i] -= nx * push * wi;
+            this.ey[i] -= ny * push * wi;
+            this.ex[j] += nx * push * wj;
+            this.ey[j] += ny * push * wj;
+          }
+        }
+      }
     }
   }
 
@@ -352,8 +552,8 @@ export class World {
     if (this.iframes > 0 || this.invulnerable) return;
     const pr = this.hero.radius;
     let hit = -1;
-    this.forEachNear(this.px, this.py, pr + 24, (i) => {
-      const r = pr + ENEMIES[this.etype[i]].radius;
+    this.forEachNear(this.px, this.py, pr + 30, (i) => {
+      const r = pr + this.erad[i];
       const dx = this.ex[i] - this.px;
       const dy = this.ey[i] - this.py;
       if (dx * dx + dy * dy < r * r) {
@@ -362,57 +562,62 @@ export class World {
       }
     });
     if (hit >= 0) {
-      this.hp -= ENEMIES[this.etype[hit]].damage;
+      const def = ENEMIES[this.etype[hit]];
+      this.hp -= def.damage * (this.eelite[hit] ? 1.5 : 1);
       this.iframes = PLAYER_IFRAMES;
       this.events.playerHurt++;
     }
   }
 
-  // ---------------------------------------------------------------- weapons
+  // ---------------------------------------------------------------- damage
 
-  private fireWeapons(dt: number): void {
-    this.boltCooldown -= dt;
-    if (this.boltCooldown > 0) return;
-    const target = this.nearestEnemy(420);
-    if (target < 0) return;
-    this.boltCooldown = 0.9 / this.stats.fireRateMul;
-    const base = Math.atan2(this.ey[target] - 10 - (this.py - 18), this.ex[target] - this.px);
-    const n = this.stats.projectiles;
-    const spread = 0.16;
-    for (let k = 0; k < n; k++) {
-      const a = base + (k - (n - 1) / 2) * spread;
-      this.spawnBullet(this.px, this.py - 18, Math.cos(a) * 380, Math.sin(a) * 380, 12 * this.stats.damageMul, this.stats.pierce);
+  damageEnemy(i: number, dmg: number, kx = 0, ky = 0, source: DamageSource = 'bolt', bullet = -1): void {
+    if (!this.ealive[i]) return;
+    this.ehp[i] -= dmg;
+    if (source !== 'burn') {
+      // Burn ticks every step: flashing or logging a hit per tick would keep the enemy white.
+      this.eflash[i] = 0.08;
+      this.events.hits.push(this.ex[i], this.ey[i]);
     }
-    this.events.shots += n;
+    const kl = Math.sqrt(kx * kx + ky * ky);
+    if (kl > 0) {
+      const push = 6 / this.emass[i];
+      this.ex[i] += (kx / kl) * push;
+      this.ey[i] += (ky / kl) * push;
+    }
+    const kindled = this.ranks['kindled-wounds'] ?? 0;
+    if (source !== 'burn' && kindled > 0) {
+      this.eburn[i] = 3;
+      this.eburnDps[i] = [4, 6, 8][kindled - 1] ?? 4;
+    }
+    if (this.ehp[i] <= 0) this.killEnemy(i, source, bullet);
   }
 
-  private nearestEnemy(maxDist: number): number {
-    let best = -1;
-    let bestD = maxDist * maxDist;
-    for (let i = 0; i < MAX_ENEMIES; i++) {
-      if (!this.ealive[i]) continue;
-      const dx = this.ex[i] - this.px;
-      const dy = this.ey[i] - this.py;
-      const d = dx * dx + dy * dy;
-      if (d < bestD) {
-        bestD = d;
-        best = i;
-      }
+  private updateBurn(dt: number): void {
+    for (let k = this.aliveList.length - 1; k >= 0; k--) {
+      const i = this.aliveList[k];
+      if (this.eburn[i] <= 0) continue;
+      const dps = this.eburnDps[i];
+      this.eburn[i] -= dt;
+      this.damageEnemy(i, dps * dt, 0, 0, 'burn');
     }
-    return best;
   }
 
-  spawnBullet(x: number, y: number, vx: number, vy: number, dmg: number, pierce: number): number {
+  // ---------------------------------------------------------------- bullets
+
+  spawnBullet(x: number, y: number, vx: number, vy: number, dmg: number, pierce: number, life = 1.4, kind = 0, chain = 0): number {
     const i = this.bFree.pop();
     if (i === undefined) return -1;
     this.bx[i] = x;
     this.by[i] = y;
     this.bvx[i] = vx;
     this.bvy[i] = vy;
-    this.blife[i] = 1.4;
+    this.blife[i] = life;
     this.bdmg[i] = dmg;
     this.bpierce[i] = pierce;
     this.blastHit[i] = -1;
+    this.bkind[i] = kind;
+    this.bchain[i] = chain;
     this.balive[i] = 1;
     this.bulletCount++;
     return i;
@@ -436,9 +641,9 @@ export class World {
       const x = (this.bx[b] += this.bvx[b] * dt);
       const y = (this.by[b] += this.bvy[b] * dt);
       let hit = -1;
-      this.forEachNear(x, y, BR + 24, (i) => {
+      this.forEachNear(x, y, BR + 30, (i) => {
         if (!this.ealive[i] || i === this.blastHit[b]) return;
-        const r = BR + ENEMIES[this.etype[i]].radius;
+        const r = BR + this.erad[i];
         // Enemies are drawn standing on (ex, ey); aim at their body, a bit above the feet.
         const dx = this.ex[i] - x;
         const dy = this.ey[i] - 10 - y;
@@ -448,27 +653,128 @@ export class World {
         }
       });
       if (hit < 0) continue;
-      this.damageEnemy(hit, this.bdmg[b], this.bvx[b], this.bvy[b]);
+      const source: DamageSource = this.bkind[b] === 0 ? 'bolt' : 'shard';
+      this.damageEnemy(hit, this.bdmg[b], this.bvx[b], this.bvy[b], source, b);
+      if (this.bkind[b] === 0) onBoltHit(this, b, hit);
       this.blastHit[b] = hit;
       if (this.bpierce[b] > 0) this.bpierce[b]--;
       else this.freeBullet(b);
     }
   }
 
-  damageEnemy(i: number, dmg: number, kx = 0, ky = 0): void {
-    this.ehp[i] -= dmg;
-    this.eflash[i] = 0.08;
-    this.events.hits.push(this.ex[i], this.ey[i]);
-    const kl = Math.hypot(kx, ky);
-    if (kl > 0) {
-      const push = 6 / ENEMIES[this.etype[i]].mass;
-      this.ex[i] += (kx / kl) * push;
-      this.ey[i] += (ky / kl) * push;
+  nearestEnemy(maxDist: number): number {
+    let best = -1;
+    let bestD = maxDist * maxDist;
+    for (let k = 0; k < this.aliveList.length; k++) {
+      const i = this.aliveList[k];
+      const dx = this.ex[i] - this.px;
+      const dy = this.ey[i] - this.py;
+      const d = dx * dx + dy * dy;
+      if (d < bestD) {
+        bestD = d;
+        best = i;
+      }
     }
-    if (this.ehp[i] <= 0) this.killEnemy(i);
+    return best;
   }
 
-  // ---------------------------------------------------------------- gems & levels
+  // ---------------------------------------------------------------- enemy shots
+
+  spawnEnemyShot(x: number, y: number, vx: number, vy: number, dmg: number, life: number): number {
+    const i = this.sFree.pop();
+    if (i === undefined) return -1;
+    this.sx[i] = x;
+    this.sy[i] = y;
+    this.svx[i] = vx;
+    this.svy[i] = vy;
+    this.slife[i] = life;
+    this.sdmg[i] = dmg;
+    this.salive[i] = 1;
+    this.shotCount++;
+    this.events.enemyShots++;
+    return i;
+  }
+
+  private freeShot(i: number): void {
+    this.salive[i] = 0;
+    this.sFree.push(i);
+    this.shotCount--;
+  }
+
+  private updateEnemyShots(dt: number): void {
+    const hitR = this.hero.radius + 7;
+    const hitR2 = hitR * hitR;
+    for (let i = 0; i < MAX_ENEMY_SHOTS; i++) {
+      if (!this.salive[i]) continue;
+      this.slife[i] -= dt;
+      if (this.slife[i] <= 0) {
+        this.freeShot(i);
+        continue;
+      }
+      const x = (this.sx[i] += this.svx[i] * dt);
+      const y = (this.sy[i] += this.svy[i] * dt);
+      const dx = x - this.px;
+      const dy = y - this.py;
+      if (dx * dx + dy * dy >= hitR2) continue;
+      if (!this.invulnerable && this.iframes <= 0) {
+        this.hp -= this.sdmg[i];
+        this.iframes = PLAYER_IFRAMES;
+        this.events.playerHurt++;
+      }
+      this.freeShot(i);
+    }
+  }
+
+  // ---------------------------------------------------------------- hazards
+
+  addHazard(kind: HazardKind, x: number, y: number, r: number, angle: number, arc: number, telegraph: number, damage: number): boolean {
+    for (let i = 0; i < this.hazards.length; i++) {
+      const h = this.hazards[i];
+      if (h.alive) continue;
+      h.kind = kind;
+      h.x = x;
+      h.y = y;
+      h.r = r;
+      h.angle = angle;
+      h.arc = arc;
+      h.telegraph = telegraph;
+      h.total = telegraph;
+      h.damage = damage;
+      h.born = this.time;
+      h.alive = true;
+      return true;
+    }
+    return false;
+  }
+
+  private updateHazards(dt: number): void {
+    for (let i = 0; i < this.hazards.length; i++) {
+      const h = this.hazards[i];
+      if (!h.alive) continue;
+      h.telegraph -= dt;
+      if (h.telegraph > 0) continue;
+      if (h.damage > 0 && !this.invulnerable && this.iframes <= 0) {
+        const dx = this.px - h.x;
+        const dy = this.py - h.y;
+        const d = Math.sqrt(dx * dx + dy * dy);
+        let inside = d < h.r;
+        if (inside && h.kind === 'cone') {
+          let da = Math.atan2(dy, dx) - h.angle;
+          da = Math.atan2(Math.sin(da), Math.cos(da));
+          inside = Math.abs(da) < h.arc / 2;
+        }
+        if (inside) {
+          this.hp -= h.damage;
+          this.iframes = PLAYER_IFRAMES;
+          this.events.playerHurt++;
+        }
+      }
+      this.events.hazardHits.push(h.x, h.y, h.r);
+      h.alive = false;
+    }
+  }
+
+  // ---------------------------------------------------------------- gems, chests & levels
 
   private spawnGem(x: number, y: number, val: number): void {
     let i = this.gFree.pop();
@@ -520,6 +826,42 @@ export class World {
     }
   }
 
+  private spawnChest(x: number, y: number): void {
+    const i = this.cFree.pop();
+    if (i === undefined) return;
+    this.cx[i] = x;
+    this.cy[i] = y;
+    this.calive[i] = 1;
+    this.cpulled[i] = 0;
+    this.chestCount++;
+  }
+
+  private updateChests(dt: number): void {
+    const mag2 = this.stats.magnet * this.stats.magnet;
+    const pick2 = (this.hero.radius + 14) ** 2;
+    for (let c = 0; c < MAX_CHESTS; c++) {
+      if (!this.calive[c]) continue;
+      const dx = this.px - this.cx[c];
+      const dy = this.py - this.cy[c];
+      const d2 = dx * dx + dy * dy;
+      if (d2 < pick2) {
+        this.calive[c] = 0;
+        this.cFree.push(c);
+        this.chestCount--;
+        this.pendingLevels++;
+        this.events.chests++;
+        continue;
+      }
+      if (!this.cpulled[c] && d2 < mag2) this.cpulled[c] = 1;
+      if (this.cpulled[c]) {
+        const d = Math.sqrt(d2) || 1;
+        const sp = 420 * dt;
+        this.cx[c] += (dx / d) * Math.min(sp, d);
+        this.cy[c] += (dy / d) * Math.min(sp, d);
+      }
+    }
+  }
+
   private gainXp(v: number): void {
     this.xp += v;
     while (this.xp >= this.xpNext) {
@@ -532,11 +874,7 @@ export class World {
   }
 
   private openLevelUp(): void {
-    const pool = UPGRADES.filter((u) => (this.ranks[u.id] ?? 0) < u.maxRank);
-    const picks: UpgradeDef[] = [];
-    while (picks.length < 3 && pool.length > 0) {
-      picks.push(pool.splice(this.rng.int(pool.length), 1)[0]);
-    }
+    const picks = rollChoices(this);
     if (picks.length === 0) {
       this.pendingLevels = 0;
       return;
@@ -549,8 +887,7 @@ export class World {
     if (this.state !== 'levelup') return;
     const u = this.choices[index];
     if (!u) return;
-    this.ranks[u.id] = (this.ranks[u.id] ?? 0) + 1;
-    u.apply(this);
+    applyUpgrade(this, u.id);
     this.choices = [];
     this.pendingLevels--;
     this.state = 'playing';

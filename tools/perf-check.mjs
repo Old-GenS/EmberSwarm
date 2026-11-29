@@ -8,6 +8,7 @@ import { createServer } from 'node:http';
 import { readFile, mkdir } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { existsSync } from 'node:fs';
+import { connect } from 'node:net';
 import { chromium } from 'playwright-core';
 
 const args = process.argv.slice(2);
@@ -20,6 +21,7 @@ const SECONDS = Number(arg('seconds', 6));
 const SHOTS = arg('shots', null);
 const CSS = arg('css', null); // ablation: inject CSS, e.g. --css '#game::after{display:none}'
 const ONLY = arg('only', null); // run one scenario by name prefix
+const MAX_CPU50 = Number(arg('max-cpu50', 10)); // fail a stress scenario whose cpu p50 exceeds this
 const CHROME = process.env.CHROME_PATH || ['/usr/lib64/chromium-browser/chromium-browser', '/opt/pw-browsers/chromium', '/usr/bin/chromium'].find(existsSync);
 
 const DIST = new URL('../dist/', import.meta.url).pathname;
@@ -36,9 +38,26 @@ const server = createServer(async (req, res) => {
   }
 });
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
-const base = `http://127.0.0.1:${server.address().port}/`;
+const port = server.address().port;
+// Some microVM sandboxes block loopback TCP. Fall back to the same built files over
+// file:// (Chromium is launched with file access) so the scenarios still run.
+const loopback = await new Promise((resolve) => {
+  const s = connect({ port, host: '127.0.0.1' });
+  const done = (ok) => {
+    s.destroy();
+    resolve(ok);
+  };
+  s.on('connect', () => done(true));
+  s.on('error', () => done(false));
+  setTimeout(() => done(false), 500).unref();
+});
+const base = loopback ? `http://127.0.0.1:${port}/` : `file://${DIST}index.html`;
 
-const browser = await chromium.launch({ executablePath: CHROME, headless: true, args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const browser = await chromium.launch({
+  executablePath: CHROME,
+  headless: true,
+  args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--allow-file-access-from-files'],
+});
 let failed = false;
 const errors = [];
 
@@ -52,7 +71,29 @@ async function scenario(name, viewport, opts = {}) {
   await page.waitForFunction(() => !!window.__game, null, { timeout: 20000 });
   if (CSS) await page.addStyleTag({ content: CSS });
   if (opts.stress) await page.evaluate((n) => window.__game.stress(n), ENEMIES);
-  await page.waitForTimeout(opts.warm ?? 1000);
+  if (opts.stress) {
+    await page.evaluate(() => {
+      const g = window.__game;
+      for (const [id, ranks] of [
+        ['ember-bolt', 5],
+        ['cinder-orbit', 5],
+        ['ash-nova', 5],
+        ['forked-flame', 3],
+        ['kindled-wounds', 3],
+        ['wheel-of-cinders', 1],
+        ['funeral-pyre', 1],
+        ['splinter', 3],
+        ['pyre', 3],
+        ['cascading-ruin', 1],
+      ]) {
+        g.grant(id, ranks);
+      }
+    });
+  }
+  if (opts.boss) await page.evaluate(() => window.__game.boss());
+  // Headless frames are slow: a 1 s warm is only a few frames and still inside JIT
+  // warm-up. Give every scenario 2.5 s so the gate measures steady state.
+  await page.waitForTimeout(opts.warm ?? 2500);
   const stats = await page.evaluate(async (seconds) => {
     const frames = [];
     let last = performance.now();
@@ -92,6 +133,10 @@ async function scenario(name, viewport, opts = {}) {
     console.error(`FAIL ${name}: sim did not advance`);
     failed = true;
   }
+  if (opts.stress && stats.cpu50 > MAX_CPU50) {
+    console.error(`FAIL ${name}: cpu p50 ${stats.cpu50.toFixed(2)} ms > ${MAX_CPU50} ms`);
+    failed = true;
+  }
   if (SHOTS) {
     await mkdir(SHOTS, { recursive: true });
     await page.screenshot({ path: join(SHOTS, `${name}.png`) });
@@ -104,6 +149,7 @@ try {
   await scenario('desktop-bot', { width: 1280, height: 720 }, { bot: true, warm: 4000 });
   await scenario(`desktop-stress-${ENEMIES}`, { width: 1280, height: 720 }, { stress: true });
   await scenario(`phone-stress-${ENEMIES}`, { width: 390, height: 844 }, { stress: true, touch: true });
+  await scenario('desktop-boss', { width: 1280, height: 720 }, { boss: true, warm: 2500 });
 } finally {
   await browser.close();
   server.close();

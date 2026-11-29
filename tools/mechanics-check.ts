@@ -1,0 +1,277 @@
+// Headless mechanics checks: one scenario per design rule. Prints exactly one
+// `ok   <name>` or `FAIL <name>: <detail>` line per scenario and exits 1 on failure.
+import { applyUpgrade, rollChoices } from '../src/sim/upgrades';
+import { spawnBoss } from '../src/sim/boss';
+import { botInput, botPick } from '../src/sim/bot';
+import { MAX_ENEMIES, World, type Hazard, type Input } from '../src/sim/world';
+
+const STILL: Input = { mx: 0, my: 0 };
+
+function make(seed = 1, invulnerable = true): World {
+  const w = new World(seed);
+  w.directorEnabled = false;
+  w.invulnerable = invulnerable;
+  return w;
+}
+
+function put(w: World, type: number, hpMul: number, x: number, y: number): number {
+  const i = w.spawnEnemy(type, hpMul, w.px + x, w.py + y);
+  return i;
+}
+
+function chain(): string | null {
+  const w = make();
+  applyUpgrade(w, 'forked-flame');
+  applyUpgrade(w, 'forked-flame');
+  const ids = [put(w, 0, 100, 120, 0), put(w, 0, 100, 200, 0), put(w, 0, 100, 200, 90)];
+  const hp = ids.map((i) => w.ehp[i]);
+  const damaged = new Set<number>();
+  for (let s = 0; s < 180; s++) {
+    w.step(STILL);
+    for (let k = 0; k < ids.length; k++) if (w.ehp[ids[k]] < hp[k]) damaged.add(ids[k]);
+    w.clearEvents();
+  }
+  return damaged.size >= 3 ? null : `only ${damaged.size} of 3 imps damaged`;
+}
+
+function orbit(): string | null {
+  const w = make();
+  applyUpgrade(w, 'cinder-orbit');
+  const i = put(w, 0, 100, 64, 0);
+  const hp = w.ehp[i];
+  for (let s = 0; s < 90; s++) {
+    w.step(STILL);
+    w.clearEvents();
+  }
+  return w.ehp[i] < hp ? null : 'imp at orbit radius took no damage';
+}
+
+function nova(): string | null {
+  const w = make();
+  applyUpgrade(w, 'ash-nova');
+  const i = put(w, 0, 100, 60, 0);
+  const hp = w.ehp[i];
+  let fired = false;
+  for (let s = 0; s < 204; s++) {
+    w.step(STILL);
+    if (w.events.novas.length > 0) fired = true;
+    w.clearEvents();
+  }
+  const drop = hp - w.ehp[i];
+  if (!fired) return 'no nova event within 3.4 s';
+  if (drop < 13.8) return `imp hp dropped ${drop.toFixed(2)} < 13.8`;
+  return null;
+}
+
+function burn(): string | null {
+  const w = make();
+  w.weaponsEnabled = false;
+  applyUpgrade(w, 'kindled-wounds');
+  const i = put(w, 0, 100, 300, 0);
+  const hp = w.ehp[i];
+  w.damageEnemy(i, 1, 0, 0, 'bolt');
+  for (let s = 0; s < 120; s++) w.step(STILL);
+  const drop = hp - w.ehp[i];
+  return Math.abs(drop - 9) <= 1.5 ? null : `hp dropped ${drop.toFixed(2)}, expected 9 ± 1.5`;
+}
+
+function pyre(): string | null {
+  const w = make();
+  w.weaponsEnabled = false;
+  applyUpgrade(w, 'pyre');
+  applyUpgrade(w, 'pyre');
+  applyUpgrade(w, 'pyre');
+  const pairA: number[] = [];
+  for (let k = 0; k < 40; k++) {
+    const bx = 500 + (k % 10) * 220;
+    const by = -400 + Math.floor(k / 10) * 220;
+    const a = w.spawnEnemy(0, 1, bx - 10, by);
+    const b = w.spawnEnemy(0, 1, bx + 10, by);
+    w.ehp[a] = 1;
+    w.ehp[b] = 1;
+    pairA.push(a);
+  }
+  for (const i of pairA) w.damageEnemy(i, 999, 0, 0, 'bolt');
+  const n = w.events.explosions.length / 3;
+  return n >= 10 ? null : `only ${n} explosions from 40 kills`;
+}
+
+function splinter(): string | null {
+  const w = make();
+  applyUpgrade(w, 'splinter');
+  put(w, 0, 0.1, 100, 0); // hp = 1
+  for (let s = 0; s < 60; s++) {
+    w.step(STILL);
+    let shards = 0;
+    for (let b = 0; b < w.balive.length; b++) if (w.balive[b] && w.bkind[b] === 1) shards++;
+    w.clearEvents();
+    if (shards >= 2) return null;
+  }
+  return 'never saw 2 live shards within 1 s';
+}
+
+function resonance(): string | null {
+  const w = make();
+  w.ranks['cinder-orbit'] = 3;
+  w.ranks['forked-flame'] = 3;
+  for (let k = 0; k < 20; k++) {
+    if (!rollChoices(w).some((u) => u.id === 'wheel-of-cinders')) return 'wheel-of-cinders missing when requirements met';
+  }
+  w.ranks['forked-flame'] = 2;
+  for (let k = 0; k < 20; k++) {
+    if (rollChoices(w).some((u) => u.id === 'wheel-of-cinders')) return 'wheel-of-cinders offered without forked-flame 3';
+  }
+  return null;
+}
+
+const SCHEDULE: { text: string; at: number }[] = [
+  { text: 'They close in', at: 90 },
+  { text: 'An elite stirs', at: 120 },
+  { text: 'They close in', at: 210 },
+  { text: 'An elite stirs', at: 240 },
+  { text: 'They close in', at: 330 },
+  { text: 'An elite stirs', at: 360 },
+  { text: 'They close in', at: 450 },
+  { text: 'An elite stirs', at: 480 },
+  { text: 'The ground grows hot', at: 570 },
+  { text: 'The Molten Warden rises', at: 600 },
+];
+
+function director(): string | null {
+  const w = new World(1);
+  w.directorEnabled = true;
+  w.invulnerable = true;
+  const seen: { text: string; time: number }[] = [];
+  let lullSpawns = 0;
+  const before = new Uint8Array(MAX_ENEMIES);
+  while (w.time < 601) {
+    if (w.state === 'levelup') {
+      w.choose(botPick(w));
+      continue;
+    }
+    if (w.state !== 'playing') break;
+    const window = w.time > 570.1 && w.time < 599.9;
+    if (window) before.set(w.ealive);
+    w.step(botInput(w));
+    for (const text of w.events.banners) seen.push({ text, time: w.time });
+    if (window && w.time > 570.1 && w.time < 599.9) {
+      for (let i = 0; i < MAX_ENEMIES; i++) if (!before[i] && w.ealive[i]) lullSpawns++;
+    }
+    w.clearEvents();
+  }
+  if (seen.length !== SCHEDULE.length) return `saw ${seen.length} banners, expected ${SCHEDULE.length}`;
+  for (let i = 0; i < SCHEDULE.length; i++) {
+    if (seen[i].text !== SCHEDULE[i].text) return `banner ${i} was "${seen[i].text}", expected "${SCHEDULE[i].text}"`;
+    if (Math.abs(seen[i].time - SCHEDULE[i].at) > 0.1) return `banner "${seen[i].text}" at ${seen[i].time.toFixed(2)}, expected ${SCHEDULE[i].at}`;
+  }
+  if (lullSpawns > 0) return `${lullSpawns} regular spawns during the lull`;
+  if (w.bossSlot < 0) return 'no boss at t=601';
+  return null;
+}
+
+function bossTelegraph(): string | null {
+  const w = make(1, false);
+  w.hp = 1e6;
+  w.invulnerable = false;
+  spawnBoss(w, 150, 0);
+  let cleaveHits = 0;
+  let eruptionHits = 0;
+  let bad = '';
+  for (let s = 0; s < 2400 && !bad; s++) {
+    const snap: Hazard[] = w.hazards.filter((h) => h.alive).map((h) => ({ ...h }));
+    const px = w.px;
+    const py = w.py;
+    w.step(STILL);
+    const hits = w.events.hazardHits;
+    const used = new Set<number>();
+    for (let e = 0; e < hits.length; e += 3) {
+      let found = -1;
+      for (let k = 0; k < snap.length; k++) {
+        if (used.has(k)) continue;
+        const h = snap[k];
+        if (h.x === hits[e] && h.y === hits[e + 1] && h.r === hits[e + 2]) {
+          found = k;
+          break;
+        }
+      }
+      if (found < 0) continue;
+      used.add(found);
+      const h = snap[found];
+      if (h.damage <= 0) continue;
+      if (w.time - h.born < 0.8 - 1e-6) bad = `${h.kind} hazard hit ${(w.time - h.born).toFixed(2)} s after creation`;
+      const dx = px - h.x;
+      const dy = py - h.y;
+      const d = Math.hypot(dx, dy);
+      let inside = d < h.r;
+      if (inside && h.kind === 'cone') {
+        let da = Math.atan2(dy, dx) - h.angle;
+        da = Math.atan2(Math.sin(da), Math.cos(da));
+        inside = Math.abs(da) < h.arc / 2;
+      }
+      if (inside && h.kind === 'cone') cleaveHits++;
+      else if (inside) eruptionHits++;
+    }
+    w.clearEvents();
+  }
+  if (bad) return bad;
+  if (cleaveHits < 1) return 'no cleave connected in 40 s';
+  if (eruptionHits < 1) return 'no eruption connected in 40 s';
+  return null;
+}
+
+function bossWin(): string | null {
+  const w = make();
+  spawnBoss(w, 150, 0);
+  if (w.bossSlot < 0) return 'boss did not spawn';
+  w.ehp[w.bossSlot] = 1;
+  w.damageEnemy(w.bossSlot, 10, 0, 0, 'bolt');
+  if (w.state !== 'won') return `state is ${w.state}, expected won`;
+  const t = w.time;
+  w.step(STILL);
+  return w.time === t ? null : `time advanced to ${w.time} after winning`;
+}
+
+function impSpit(): string | null {
+  const w = make();
+  w.weaponsEnabled = false;
+  w.time = 200;
+  const i = put(w, 0, 1, 250, 0);
+  let windStep = -1;
+  let shotStep = -1;
+  for (let s = 0; s < 420; s++) {
+    w.step(STILL);
+    if (windStep < 0 && w.ewind[i] > 0) windStep = s;
+    if (shotStep < 0 && w.events.enemyShots > 0) shotStep = s;
+    w.clearEvents();
+    if (shotStep >= 0 && windStep >= 0) break;
+  }
+  if (shotStep < 0) return 'no enemy shot within 7 s';
+  if (windStep < 0) return 'no windup observed';
+  return windStep < shotStep ? null : 'windup was not observed before the shot';
+}
+
+const SCENARIOS: [string, () => string | null][] = [
+  ['chain', chain],
+  ['orbit', orbit],
+  ['nova', nova],
+  ['burn', burn],
+  ['pyre', pyre],
+  ['splinter', splinter],
+  ['resonance', resonance],
+  ['director', director],
+  ['boss-telegraph', bossTelegraph],
+  ['boss-win', bossWin],
+  ['imp-spit', impSpit],
+];
+
+let failed = false;
+for (const [name, fn] of SCENARIOS) {
+  const detail = fn();
+  if (detail) {
+    console.log(`FAIL ${name}: ${detail}`);
+    failed = true;
+  } else {
+    console.log(`ok   ${name}`);
+  }
+}
+process.exit(failed ? 1 : 0);

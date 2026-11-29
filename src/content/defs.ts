@@ -33,7 +33,24 @@ export const ENEMIES: EnemyDef[] = [
   { id: 'cinder-imp', name: 'Cinder Imp', sprite: 'cinder-imp', height: 38, radius: 10, speed: 78, hp: 10, damage: 6, xp: 1, mass: 1 },
   { id: 'ash-hound', name: 'Ash Hound', sprite: 'ash-hound', height: 40, radius: 12, speed: 104, hp: 16, damage: 8, xp: 2, mass: 1.4 },
   { id: 'magma-brute', name: 'Magma Brute', sprite: 'magma-brute', height: 64, radius: 19, speed: 52, hp: 90, damage: 15, xp: 6, mass: 5 },
+  { id: 'molten-warden', name: 'The Molten Warden', sprite: 'molten-warden', height: 110, radius: 30, speed: 46, hp: 5000, damage: 25, xp: 0, mass: 50 },
 ];
+
+/** Enemy type index of the Molten Warden (appended after the regular roster). */
+export const BOSS_TYPE = 3;
+
+/** Cinder Imp spit attack: starts at t >= 180 s, telegraphed, aimed at release. */
+export const IMP_SPIT = {
+  start: 180,
+  range: 300,
+  windup: 0.5,
+  retry: 0.5,
+  minGap: 4,
+  maxGap: 6,
+  speed: 140,
+  damage: 8,
+  life: 4,
+};
 
 export const REALM = {
   id: 'ashen-reach',

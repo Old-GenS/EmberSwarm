@@ -194,3 +194,71 @@ function hexA(hex: string, a: number): string {
   const n = parseInt(hex.slice(1), 16);
   return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
 }
+
+/** Ash Nova shockwave: a soft orange ring that peaks at 85% radius. */
+export function bakeRing(): Texture {
+  const S = 128;
+  const [c, ctx] = canvas(S, S);
+  const r = S / 2;
+  const g = ctx.createRadialGradient(r, r, 0, r, r, r);
+  g.addColorStop(0, 'rgba(255,140,60,0)');
+  g.addColorStop(0.55, 'rgba(255,140,60,0)');
+  g.addColorStop(0.85, 'rgba(255,150,70,0.95)');
+  g.addColorStop(1, 'rgba(255,140,60,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, S, S);
+  return Texture.from(c);
+}
+
+/** Enemy projectile: dark rim, hot red fill, white-hot centre. Normal blend. */
+export function bakeEnemyShot(): Texture {
+  const S = 28;
+  const [c, ctx] = canvas(S, S);
+  const r = S / 2;
+  ctx.beginPath();
+  ctx.arc(r, r, r - 1, 0, Math.PI * 2);
+  ctx.fillStyle = '#3a0508';
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(r, r, r - 4, 0, Math.PI * 2);
+  ctx.fillStyle = '#ff3b1f';
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(r, r, 4, 0, Math.PI * 2);
+  ctx.fillStyle = '#fff3dc';
+  ctx.fill();
+  return Texture.from(c);
+}
+
+/** Telegraphed circle hazard: translucent fill with a hot rim. */
+export function bakeHazardCircle(): Texture {
+  const S = 128;
+  const [c, ctx] = canvas(S, S);
+  const r = S / 2;
+  ctx.beginPath();
+  ctx.arc(r, r, r - 3, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(255,60,30,0.25)';
+  ctx.fill();
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = 'rgba(255,120,60,0.9)';
+  ctx.stroke();
+  return Texture.from(c);
+}
+
+/** Telegraph cone: a 120-degree wedge from the centre pointing +x. */
+export function bakeHazardCone(): Texture {
+  const S = 256;
+  const [c, ctx] = canvas(S, S);
+  const r = S / 2;
+  const half = Math.PI / 3; // 120 degrees total
+  ctx.beginPath();
+  ctx.moveTo(r, r);
+  ctx.arc(r, r, r - 4, -half, half);
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(255,60,30,0.25)';
+  ctx.fill();
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = 'rgba(255,120,60,0.9)';
+  ctx.stroke();
+  return Texture.from(c);
+}

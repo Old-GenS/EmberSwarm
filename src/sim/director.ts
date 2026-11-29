@@ -1,0 +1,79 @@
+// Wave director: reads src/content/waves.ts and turns the clock into spawns.
+import { ENEMIES } from '../content/defs';
+import { EVENTS, phaseAt, phaseHpMul } from '../content/waves';
+import { spawnBoss } from './boss';
+import type { World } from './world';
+
+const RING_RADIUS = 420;
+const MAX_REGULAR = 700;
+
+function fireEvent(w: World, index: number): void {
+  const e = EVENTS[index];
+  if (e.kind === 'ring') {
+    for (let k = 0; k < e.count; k++) {
+      const a = (k / e.count) * Math.PI * 2;
+      const type = e.alternating ? (k % 2 === 0 ? 0 : 1) : 0;
+      w.spawnEnemy(type, hpMulAtTime(w), w.px + Math.cos(a) * RING_RADIUS, w.py + Math.sin(a) * RING_RADIUS);
+    }
+    w.events.banners.push('They close in');
+    return;
+  }
+  if (e.kind === 'elite') {
+    const a = w.rng.next() * Math.PI * 2;
+    const d = w.rng.range(520, 640);
+    const i = w.spawnEnemy(e.enemy, 1, w.px + Math.cos(a) * d, w.py + Math.sin(a) * d);
+    if (i >= 0) {
+      const def = ENEMIES[e.enemy];
+      w.eelite[i] = 1;
+      w.erad[i] *= 1.35;
+      w.ehp[i] = def.hp * hpMulAtTime(w) * 15;
+      w.emaxHp[i] = w.ehp[i];
+    }
+    w.events.banners.push('An elite stirs');
+    return;
+  }
+  if (e.kind === 'lull') {
+    w.events.banners.push('The ground grows hot');
+    return;
+  }
+  // boss
+  const a = w.rng.next() * Math.PI * 2;
+  spawnBoss(w, w.px + Math.cos(a) * 380, w.py + Math.sin(a) * 380);
+  w.events.banners.push('The Molten Warden rises');
+}
+
+function hpMulAtTime(w: World): number {
+  const p = phaseAt(w.time);
+  return phaseHpMul(p, w.time);
+}
+
+export function updateDirector(w: World, dt: number): void {
+  if (!w.directorEnabled) return;
+  if (w.firedEvents.length !== EVENTS.length) w.firedEvents = new Uint8Array(EVENTS.length);
+  for (let k = 0; k < EVENTS.length; k++) {
+    if (!w.firedEvents[k] && w.time >= EVENTS[k].at) {
+      w.firedEvents[k] = 1;
+      fireEvent(w, k);
+    }
+  }
+
+  const p = phaseAt(w.time);
+  const u = Number.isFinite(p.to) ? Math.min(1, Math.max(0, (w.time - p.from) / (p.to - p.from))) : 0;
+  const rate = p.rate[0] + (p.rate[1] - p.rate[0]) * u;
+  const hpMul = p.hpMul[0] + (p.hpMul[1] - p.hpMul[0]) * u;
+  w.spawnAcc += rate * dt;
+  while (w.spawnAcc >= 1) {
+    w.spawnAcc -= 1;
+    if (w.enemyCount >= MAX_REGULAR) {
+      w.spawnAcc = 0;
+      break;
+    }
+    const sum = p.mix[0] + p.mix[1] + p.mix[2];
+    let type = 0;
+    if (sum > 0) {
+      const r = w.rng.next() * sum;
+      type = r < p.mix[0] ? 0 : r < p.mix[0] + p.mix[1] ? 1 : 2;
+    }
+    w.spawnEnemy(type, hpMul);
+  }
+}

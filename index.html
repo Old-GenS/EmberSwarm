@@ -20,7 +20,13 @@
         <div id="timer">0:00</div>
         <div class="hud-right"><span id="level">Lv 1</span><span class="sep">·</span><span id="kills">0</span><span class="skull">slain</span></div>
       </div>
+      <div id="boss" hidden>
+        <div id="boss-name">The Molten Warden</div>
+        <div id="boss-bar"><div id="boss-fill"></div></div>
+      </div>
     </div>
+
+    <div id="banner"></div>
 
     <div id="levelup" class="overlay" hidden>
       <h2>The embers answer</h2>
@@ -36,6 +42,12 @@
       <h2>Your flame gutters out</h2>
       <p id="death-stats"></p>
       <button id="restart" class="btn">Rise again</button>
+    </div>
+
+    <div id="victory" class="overlay" hidden>
+      <h2>The Warden falls</h2>
+      <p id="victory-stats"></p>
+      <button id="victory-restart" class="btn">Rise again</button>
     </div>
 
     <script type="module" src="/src/main.ts"></script>

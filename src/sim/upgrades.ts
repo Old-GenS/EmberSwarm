@@ -1,31 +1,255 @@
-// Level-up upgrades. Placeholder stat upgrades for the scaffold; behaviour-changing
-// upgrades (chain, orbit, split, on-kill effects) replace most of these next.
+// Level-up definition table and the two operations the world needs:
+// rollChoices (what is offered) and applyUpgrade (what taking one does).
+// Behaviour-changing upgrades are read by weapons.ts from w.ranks; only stat
+// boons mutate PlayerStats here.
 import type { World } from './world';
+
+export type UpgradeKind = 'weapon' | 'modifier' | 'stat' | 'resonance';
 
 export interface UpgradeDef {
   id: string;
   name: string;
-  desc: string;
+  kind: UpgradeKind;
   maxRank: number;
-  apply: (w: World) => void;
+  /** every entry must be reached before this upgrade can be offered */
+  requires?: [id: string, rank: number][];
+  /** describes what taking rank `rank` gives */
+  desc(rank: number): string;
 }
 
 export const UPGRADES: UpgradeDef[] = [
-  { id: 'kindling', name: 'Kindling', desc: 'Ember Bolt deals +25% damage.', maxRank: 5, apply: (w) => (w.stats.damageMul += 0.25) },
-  { id: 'quickflame', name: 'Quickflame', desc: 'Ember Bolt fires 20% faster.', maxRank: 5, apply: (w) => (w.stats.fireRateMul *= 1.2) },
-  { id: 'twin-flame', name: 'Twin Flame', desc: 'Ember Bolt fires one more bolt.', maxRank: 4, apply: (w) => (w.stats.projectiles += 1) },
-  { id: 'searing', name: 'Searing', desc: 'Bolts pierce one more enemy.', maxRank: 4, apply: (w) => (w.stats.pierce += 1) },
-  { id: 'ashwalker', name: 'Ashwalker', desc: 'Move 10% faster.', maxRank: 3, apply: (w) => (w.stats.speedMul += 0.1) },
+  {
+    id: 'ember-bolt',
+    name: 'Ember Bolt',
+    kind: 'weapon',
+    maxRank: 5,
+    desc: (r) =>
+      r === 2
+        ? 'Hurl one more bolt.'
+        : r === 3
+          ? 'Bolt damage +30%.'
+          : r === 4
+            ? 'Hurl one more bolt.'
+            : r === 5
+              ? 'Bolt cooldown ×0.75.'
+              : 'Hurl a bolt of ember at the nearest foe.',
+  },
+  {
+    id: 'cinder-orbit',
+    name: 'Cinder Orbit',
+    kind: 'weapon',
+    maxRank: 5,
+    desc: (r) =>
+      r === 2
+        ? 'One more ember circles you.'
+        : r === 3
+          ? 'Ember damage +40%.'
+          : r === 4
+            ? 'One more ember; orbit radius 80.'
+            : r === 5
+              ? 'One more ember; the orbit spins 30% faster.'
+              : 'Two embers circle you, burning what they touch.',
+  },
+  {
+    id: 'ash-nova',
+    name: 'Ash Nova',
+    kind: 'weapon',
+    maxRank: 5,
+    desc: (r) =>
+      r === 2
+        ? 'Nova radius 115.'
+        : r === 3
+          ? 'Nova damage +40%.'
+          : r === 4
+            ? 'Nova cooldown 2.4 s.'
+            : r === 5
+              ? 'Nova radius 140; damage +30%.'
+              : 'Every 3.2 s, a nova blasts nearby foes away from you.',
+  },
+  {
+    id: 'forked-flame',
+    name: 'Forked Flame',
+    kind: 'modifier',
+    maxRank: 3,
+    desc: (r) => `Bolts leap to ${r} more ${r === 1 ? 'foe' : 'foes'}.`,
+  },
+  {
+    id: 'splinter',
+    name: 'Splinter',
+    kind: 'modifier',
+    maxRank: 3,
+    desc: (r) => `Slain foes burst into ${1 + r} splinters.`,
+  },
+  {
+    id: 'kindled-wounds',
+    name: 'Kindled Wounds',
+    kind: 'modifier',
+    maxRank: 3,
+    desc: (r) => `Hits set foes burning for 3 s at ${[4, 6, 8][r - 1]} damage per second.`,
+  },
+  {
+    id: 'pyre',
+    name: 'Pyre',
+    kind: 'modifier',
+    maxRank: 3,
+    desc: (r) => `Slain foes have a ${[20, 35, 50][r - 1]}% chance to explode.`,
+  },
+  {
+    id: 'kindling',
+    name: 'Kindling',
+    kind: 'stat',
+    maxRank: 5,
+    desc: () => 'All damage +20%.',
+  },
+  {
+    id: 'quickflame',
+    name: 'Quickflame',
+    kind: 'stat',
+    maxRank: 5,
+    desc: () => 'All weapon cooldowns ×0.88.',
+  },
+  {
+    id: 'wide-ash',
+    name: 'Wide Ash',
+    kind: 'stat',
+    maxRank: 3,
+    desc: () => 'Area of effect +15%.',
+  },
+  {
+    id: 'searing',
+    name: 'Searing',
+    kind: 'stat',
+    maxRank: 3,
+    desc: () => 'Bolts pierce one more foe.',
+  },
+  {
+    id: 'ashwalker',
+    name: 'Ashwalker',
+    kind: 'stat',
+    maxRank: 3,
+    desc: () => 'Move 10% faster.',
+  },
   {
     id: 'ember-heart',
     name: 'Ember Heart',
-    desc: '+20 max health, and heal 20.',
+    kind: 'stat',
     maxRank: 5,
-    apply: (w) => {
+    desc: () => '+20 max health, and heal 20.',
+  },
+  {
+    id: 'soulpull',
+    name: 'Soulpull',
+    kind: 'stat',
+    maxRank: 3,
+    desc: () => 'Pick up embers from 40% farther.',
+  },
+  {
+    id: 'smoulder',
+    name: 'Smoulder',
+    kind: 'stat',
+    maxRank: 3,
+    desc: () => 'Regenerate 0.5 health per second.',
+  },
+  {
+    id: 'wheel-of-cinders',
+    name: 'Wheel of Cinders',
+    kind: 'resonance',
+    maxRank: 1,
+    requires: [
+      ['cinder-orbit', 3],
+      ['forked-flame', 3],
+    ],
+    desc: () => 'Embers that hit a foe loose a chained bolt at another.',
+  },
+  {
+    id: 'funeral-pyre',
+    name: 'Funeral Pyre',
+    kind: 'resonance',
+    maxRank: 1,
+    requires: [
+      ['ash-nova', 3],
+      ['kindled-wounds', 3],
+    ],
+    desc: () => 'Nova damage is doubled on burning foes; nova kills explode.',
+  },
+  {
+    id: 'cascading-ruin',
+    name: 'Cascading Ruin',
+    kind: 'resonance',
+    maxRank: 1,
+    requires: [
+      ['splinter', 2],
+      ['pyre', 2],
+    ],
+    desc: () => 'Every pyre explosion throws three splinters.',
+  },
+];
+
+const BY_ID: Record<string, UpgradeDef> = {};
+for (const u of UPGRADES) BY_ID[u.id] = u;
+
+export function upgradeById(id: string): UpgradeDef | undefined {
+  return BY_ID[id];
+}
+
+export function requirementsMet(w: World, u: UpgradeDef): boolean {
+  if (!u.requires) return true;
+  for (const [id, rank] of u.requires) if ((w.ranks[id] ?? 0) < rank) return false;
+  return true;
+}
+
+/** Apply one rank of an upgrade: increment its rank and apply stat effects. */
+export function applyUpgrade(w: World, id: string): void {
+  const u = BY_ID[id];
+  if (!u) return;
+  const cur = w.ranks[id] ?? 0;
+  if (cur >= u.maxRank) return;
+  w.ranks[id] = cur + 1;
+  switch (id) {
+    case 'kindling':
+      w.stats.damageMul += 0.2;
+      break;
+    case 'quickflame':
+      w.stats.cooldownMul *= 0.88;
+      break;
+    case 'wide-ash':
+      w.stats.areaMul += 0.15;
+      break;
+    case 'searing':
+      w.stats.pierce += 1;
+      break;
+    case 'ashwalker':
+      w.stats.speedMul += 0.1;
+      break;
+    case 'ember-heart':
       w.stats.maxHp += 20;
       w.hp = Math.min(w.stats.maxHp, w.hp + 20);
-    },
-  },
-  { id: 'soulpull', name: 'Soulpull', desc: 'Pick up embers from 40% farther.', maxRank: 3, apply: (w) => (w.stats.magnet *= 1.4) },
-  { id: 'smoulder', name: 'Smoulder', desc: 'Regenerate 0.5 health per second.', maxRank: 3, apply: (w) => (w.stats.regen += 0.5) },
-];
+      break;
+    case 'soulpull':
+      w.stats.magnet *= 1.4;
+      break;
+    case 'smoulder':
+      w.stats.regen += 0.5;
+      break;
+  }
+}
+
+/**
+ * Three distinct offers. A resonance that is available always takes the first
+ * slot; the rest are random distinct picks from the remaining pool.
+ */
+export function rollChoices(w: World): UpgradeDef[] {
+  const pool = UPGRADES.filter((u) => (w.ranks[u.id] ?? 0) < u.maxRank && requirementsMet(w, u));
+  const picks: UpgradeDef[] = [];
+  const resonances = pool.filter((u) => u.kind === 'resonance');
+  if (resonances.length > 0) {
+    const r = resonances.splice(w.rng.int(resonances.length), 1)[0];
+    picks.push(r);
+    const at = pool.indexOf(r);
+    if (at >= 0) pool.splice(at, 1);
+  }
+  while (picks.length < 3 && pool.length > 0) {
+    picks.push(pool.splice(w.rng.int(pool.length), 1)[0]);
+  }
+  return picks;
+}

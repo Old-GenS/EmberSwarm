@@ -68,27 +68,38 @@ A rough prototype, reusing Emberfall's existing art as-is:
 ## Project layout
 
 - `src/sim/` — the simulation: `world.ts` (pooled typed-array entities, spatial grid, player,
-  enemies, Ember Bolt weapon, XP gems, level-ups), `upgrades.ts`, `rng.ts` (seeded; the sim never
-  uses `Math.random` or the clock), `bot.ts` (kiting bot). Fixed step `STEP = 1/60`. No DOM.
-- `src/content/defs.ts` — heroes, enemies, realm colours (pure data).
+  enemies, bullets, enemy shots, hazards, chests, burn, XP gems, level-ups, `won`), `weapons.ts`
+  (Ember Bolt, Cinder Orbit, Ash Nova, fork/splinter/pyre and resonances), `director.ts` +
+  `src/content/waves.ts` (10-minute phase table and scheduled rings/elites/lull/boss),
+  `boss.ts` (Molten Warden cleave, eruption, furnace loop), `upgrades.ts` (weapons, modifiers, stat
+  boons, resonances), `rng.ts` (seeded; the sim never uses `Math.random` or the clock), `bot.ts`
+  (kiting/dodging bot + `BOT_PRIORITY`). Fixed step `STEP = 1/60`. No DOM.
+- `src/content/defs.ts` — heroes, enemies (including the Molten Warden), imp spit constants, realm
+  colours (pure data).
 - `src/render/` — PixiJS 8: `bake.ts` bakes every texture once at load (downscaled units, white
-  hit-flash silhouettes, shadows, bolt orb, gem, tileable ground); `renderer.ts` mirrors sim slots
-  onto pooled sprites each frame (transforms and texture swaps only).
+  hit-flash silhouettes, shadows, orbs, gem, ring, enemy shot, hazard circle/cone, tileable ground);
+  `renderer.ts` mirrors sim slots onto pooled sprites each frame (transforms and texture swaps only)
+  including orbit embers, novas, telegraphs, boss and chests.
 - `src/input/input.ts` — keyboard + floating joystick. `src/ui/hud.ts` + `index.html` +
-  `src/style.css` — DOM HUD, level-up cards (click or 1–3), pause (Esc/P), death screen.
-- URL flags: `?debug=1` exposes `window.__game` (`world`, `stress(n)`, `bot()`, `cpuMs`);
-  `?seed=N`, `?bot=1` (autopilot + auto-pick), `?god=1` (no contact damage).
+  `src/style.css` — DOM HUD, kind-tagged level-up cards (click or 1–3), banners, boss bar, pause
+  (Esc/P), death and victory screens.
+- URL flags: `?debug=1` exposes `window.__game` (`world`, `stress(n)`, `bot()`, `grant(id, ranks)`,
+  `boss()`, `cpuMs`); `?seed=N`, `?bot=1` (autopilot + `botPick`), `?god=1` (no contact damage).
 
 Commands:
 - `npm run dev` / `npm run build` (typecheck + Vite build).
-- `npm run sim` (= `npm test`): headless runs of the sim with the bot over several seeds; prints
-  survival time, level, kills, peak enemies, step cost; fails on NaN, non-determinism or mean step
-  > 2 ms. Flags `--seeds N --minutes M`.
-- `npm run check:perf`: builds, then headless Chromium scenarios (bot play, 500-enemy stress on
-  desktop and phone viewports) with rAF stats and `cpu` (JS ms per frame in sim + sprite updates).
-  Flags `--enemies N --seconds S --shots DIR --only NAME --css '<ablation css>'`. Software raster
-  makes a near-empty 1280×720 canvas cost ~33 ms per frame here (measured: hiding the canvas gives
-  steady 16.7 ms), so read `cpu` for our code and compare fps only before/after.
+- `npm run sim`: headless 12-minute runs of the sim with the bot over several seeds; prints
+  survival time, level, kills, peak enemies, whether the boss spawned/was won, resonances taken and
+  step cost; fails on NaN, non-determinism or mean step > 2 ms. Flags `--seeds N --minutes M`.
+- `npm run check:mechanics`: headless assertions for chain, orbit, nova, burn, pyre, splinter,
+  resonance offers, the wave schedule, boss telegraphs, boss win and imp spit; prints 11 lines.
+- `npm test` = `npm run sim && npm run check:mechanics`.
+- `npm run check:perf`: builds, then headless Chromium scenarios (`desktop-bot`,
+  `desktop-stress-500`, `phone-stress-500`, `desktop-boss`) with rAF stats and `cpu` (JS ms per frame
+  in sim + sprite updates). Fails when a stress scenario's cpu p50 exceeds `--max-cpu50` (default
+  10 ms). Flags `--enemies N --seconds S --shots DIR --only NAME --css '<ablation css>'`. Software
+  raster makes a near-empty 1280×720 canvas cost ~33 ms per frame here (measured: hiding the canvas
+  gives steady 16.7 ms), so read `cpu` for our code and compare fps only before/after.
 
 Baseline (2026-11-29, scaffold): sim step mean ~0.1 ms; 700-enemy stress CPU p50 4.6 ms / p95
 9.2 ms per frame (includes catch-up sim steps because headless frames are slow).

@@ -2,7 +2,9 @@ import './style.css';
 import { HEROES } from './content/defs';
 import { InputController } from './input/input';
 import { Renderer } from './render/renderer';
-import { botInput } from './sim/bot';
+import { botInput, botPick } from './sim/bot';
+import { applyUpgrade } from './sim/upgrades';
+import { spawnBoss } from './sim/boss';
 import { STEP, World } from './sim/world';
 import { Hud } from './ui/hud';
 
@@ -56,7 +58,7 @@ async function boot(): Promise<void> {
       acc += dt;
       let steps = 0;
       while (acc >= STEP && steps < 5) {
-        if (autopick && world.state === 'levelup') world.choose(0);
+        if (autopick && world.state === 'levelup') world.choose(botPick(world));
         world.step(input.read());
         acc -= STEP;
         steps++;
@@ -94,6 +96,26 @@ async function boot(): Promise<void> {
       bot(on = true) {
         input.override = on ? () => botInput(world) : null;
         autopick = on;
+      },
+      /** Grant ranks of an upgrade by id (debug/tests). */
+      grant(id: string, ranks = 1) {
+        for (let k = 0; k < ranks; k++) applyUpgrade(world, id);
+      },
+      /** Close the director, hand over the boss build, and spawn the Warden 250 right. */
+      boss() {
+        world.directorEnabled = false;
+        for (const [id, ranks] of [
+          ['ember-bolt', 5],
+          ['cinder-orbit', 5],
+          ['ash-nova', 5],
+          ['forked-flame', 3],
+          ['kindled-wounds', 3],
+          ['wheel-of-cinders', 1],
+          ['funeral-pyre', 1],
+        ] as [string, number][]) {
+          for (let k = 0; k < ranks; k++) applyUpgrade(world, id);
+        }
+        spawnBoss(world, world.px + 250, world.py);
       },
     };
   }

@@ -2,13 +2,27 @@
 // (one sprite per sim slot). It never mutates the sim.
 import { Application, Container, Sprite, Texture, TilingSprite } from 'pixi.js';
 import { ENEMIES, REALM } from '../content/defs';
-import { MAX_BULLETS, MAX_ENEMIES, MAX_GEMS, type World } from '../sim/world';
-import { bakeGem, bakeGround, bakeOrb, bakeShadow, loadFx, loadUnits, type UnitArt } from './bake';
+import { orbitPositions } from '../sim/weapons';
+import { MAX_BULLETS, MAX_CHESTS, MAX_ENEMIES, MAX_ENEMY_SHOTS, MAX_GEMS, MAX_HAZARDS, type World } from '../sim/world';
+import {
+  bakeEnemyShot,
+  bakeGem,
+  bakeGround,
+  bakeHazardCircle,
+  bakeHazardCone,
+  bakeOrb,
+  bakeRing,
+  bakeShadow,
+  loadFx,
+  loadUnits,
+  type UnitArt,
+} from './bake';
 
 /** How much of the world is visible: half the screen diagonal shows this many world units. */
 const VIEW_HALF_DIAGONAL = 500;
 const ART_OVERSAMPLE = 2.5; // baked texture px per world unit of sprite height
 const MAX_FX = 160;
+const ORBIT_SPRITES = 16;
 
 interface Fx {
   sprite: Sprite;
@@ -17,25 +31,50 @@ interface Fx {
   grow: number;
 }
 
+interface NovaFx {
+  sprite: Sprite;
+  life: number;
+  max: number;
+  r: number;
+}
+
 export class Renderer {
   readonly app = new Application();
   private world!: Container;
   private ground!: TilingSprite;
   private shadowLayer = new Container();
+  private hazardLayer = new Container();
   private gemLayer = new Container();
+  private glowLayer = new Container();
   private unitLayer = new Container();
   private bulletLayer = new Container();
+  private shotLayer = new Container();
+  private novaLayer = new Container();
   private fxLayer = new Container();
 
   private units!: Record<string, UnitArt>;
   private enemyArt: UnitArt[] = [];
   private shadowTex!: Texture;
+  private boltTex!: Texture;
+  private shotTex!: Texture;
+  private circleTex!: Texture;
+  private coneTex!: Texture;
+  private ringTex!: Texture;
+  private flareTex!: Texture;
 
   private enemySprites: Sprite[] = [];
   private enemyShadows: Sprite[] = [];
+  private eliteGlows: Sprite[] = [];
   private bulletSprites: Sprite[] = [];
   private gemSprites: Sprite[] = [];
+  private chestSprites: Sprite[] = [];
+  private shotSprites: Sprite[] = [];
+  private hazardSprites: Sprite[] = [];
+  private orbitSprites: Sprite[] = [];
+  private orbitBuf = new Float32Array(ORBIT_SPRITES * 2);
   private fx: Fx[] = [];
+  private novas: NovaFx[] = [];
+  private novaNext = 0;
   private fxTex!: Texture;
   private player!: Sprite;
   private playerShadow!: Sprite;
@@ -58,13 +97,22 @@ export class Renderer {
 
     const heights: Record<string, number> = { [heroSprite]: heroHeight * ART_OVERSAMPLE };
     for (const e of ENEMIES) heights[e.sprite] = e.height * ART_OVERSAMPLE;
-    const [units, fxTex] = await Promise.all([loadUnits(Object.keys(heights), heights), loadFx('fire-burst', 96)]);
+    const [units, fxTex, flareTex] = await Promise.all([
+      loadUnits(Object.keys(heights), heights),
+      loadFx('fire-burst', 96),
+      loadFx('holy-flare', 96),
+    ]);
     this.units = units;
     this.fxTex = fxTex;
+    this.flareTex = flareTex;
     this.enemyArt = ENEMIES.map((e) => units[e.sprite]);
     this.playerArt = units[heroSprite];
     this.shadowTex = bakeShadow();
-    const boltTex = bakeOrb(32, '#fff6dc', 'rgba(255,120,40,0.85)');
+    this.boltTex = bakeOrb(32, '#fff6dc', 'rgba(255,120,40,0.85)');
+    this.ringTex = bakeRing();
+    this.shotTex = bakeEnemyShot();
+    this.circleTex = bakeHazardCircle();
+    this.coneTex = bakeHazardCone();
     const gemTex = bakeGem();
 
     this.ground = new TilingSprite({ texture: bakeGround(7, REALM.ground, REALM.groundLit, REALM.accent), width: 1, height: 1 });
@@ -72,7 +120,17 @@ export class Renderer {
 
     this.world = new Container();
     this.unitLayer.sortableChildren = true;
-    this.world.addChild(this.shadowLayer, this.gemLayer, this.unitLayer, this.bulletLayer, this.fxLayer);
+    this.world.addChild(
+      this.shadowLayer,
+      this.hazardLayer,
+      this.gemLayer,
+      this.glowLayer,
+      this.unitLayer,
+      this.bulletLayer,
+      this.shotLayer,
+      this.novaLayer,
+      this.fxLayer,
+    );
     this.app.stage.addChild(this.world);
 
     for (let i = 0; i < MAX_ENEMIES; i++) {
@@ -86,6 +144,15 @@ export class Renderer {
       this.unitLayer.addChild(s);
       this.enemySprites.push(s);
     }
+    // Elite auras are a small reused pool, not one sprite per sim slot.
+    for (let i = 0; i < 32; i++) {
+      const gl = new Sprite(this.boltTex);
+      gl.anchor.set(0.5);
+      gl.blendMode = 'add';
+      gl.visible = false;
+      this.glowLayer.addChild(gl);
+      this.eliteGlows.push(gl);
+    }
     for (let i = 0; i < MAX_GEMS; i++) {
       const s = new Sprite(gemTex);
       s.anchor.set(0.5);
@@ -94,13 +161,51 @@ export class Renderer {
       this.gemLayer.addChild(s);
       this.gemSprites.push(s);
     }
+    for (let i = 0; i < MAX_CHESTS; i++) {
+      const s = new Sprite(this.flareTex);
+      s.anchor.set(0.5);
+      s.blendMode = 'add';
+      s.visible = false;
+      this.gemLayer.addChild(s);
+      this.chestSprites.push(s);
+    }
     for (let i = 0; i < MAX_BULLETS; i++) {
-      const s = new Sprite(boltTex);
+      const s = new Sprite(this.boltTex);
       s.anchor.set(0.5);
       s.blendMode = 'add';
       s.visible = false;
       this.bulletLayer.addChild(s);
       this.bulletSprites.push(s);
+    }
+    for (let i = 0; i < MAX_ENEMY_SHOTS; i++) {
+      const s = new Sprite(this.shotTex);
+      s.anchor.set(0.5);
+      s.visible = false;
+      this.shotLayer.addChild(s);
+      this.shotSprites.push(s);
+    }
+    for (let i = 0; i < MAX_HAZARDS; i++) {
+      const s = new Sprite(this.circleTex);
+      s.anchor.set(0.5);
+      s.visible = false;
+      this.hazardLayer.addChild(s);
+      this.hazardSprites.push(s);
+    }
+    for (let i = 0; i < ORBIT_SPRITES; i++) {
+      const s = new Sprite(this.boltTex);
+      s.anchor.set(0.5);
+      s.blendMode = 'add';
+      s.visible = false;
+      this.bulletLayer.addChild(s);
+      this.orbitSprites.push(s);
+    }
+    for (let i = 0; i < 8; i++) {
+      const s = new Sprite(this.ringTex);
+      s.anchor.set(0.5);
+      s.blendMode = 'add';
+      s.visible = false;
+      this.novaLayer.addChild(s);
+      this.novas.push({ sprite: s, life: 0, max: 0.25, r: 0 });
     }
     for (let i = 0; i < MAX_FX; i++) {
       const s = new Sprite(this.fxTex);
@@ -140,7 +245,27 @@ export class Renderer {
     const hw = sw / z / 2 + 80;
     const hh = sh / z / 2 + 100;
 
+    // Hazards (telegraphs sit on the ground under everything else).
+    for (let i = 0; i < MAX_HAZARDS; i++) {
+      const s = this.hazardSprites[i];
+      const h = w.hazards[i];
+      if (!h || !h.alive) {
+        s.visible = false;
+        continue;
+      }
+      s.visible = true;
+      s.texture = h.kind === 'cone' ? this.coneTex : this.circleTex;
+      s.position.set(h.x, h.y);
+      s.rotation = h.kind === 'cone' ? h.angle : 0;
+      const texR = h.kind === 'cone' ? 124 : 62;
+      s.scale.set(h.r / texR);
+      s.alpha = 0.35 + 0.65 * (1 - h.telegraph / h.total);
+      s.tint = h.damage === 0 ? 0xffd27a : 0xffffff;
+    }
+
     // Enemies
+    for (const g of this.eliteGlows) g.visible = false;
+    let glowNext = 0;
     for (let i = 0; i < MAX_ENEMIES; i++) {
       const s = this.enemySprites[i];
       const shd = this.enemyShadows[i];
@@ -152,11 +277,18 @@ export class Renderer {
       const type = w.etype[i];
       const def = ENEMIES[type];
       const art = this.enemyArt[type];
+      const elite = w.eelite[i] === 1;
+      const winding = w.ewind[i] > 0;
       s.visible = true;
       shd.visible = true;
       s.texture = w.eflash[i] > 0 ? art.flash : art.normal;
+      let tint = 0xffffff;
+      if (w.eburn[i] > 0) tint = 0xffa070;
+      if (elite) tint = 0xffd27a;
+      if (winding) tint = 0xff4020;
+      s.tint = tint;
       s.anchor.set(art.anchorX, 0.97);
-      const base = def.height / art.normal.height;
+      const base = (def.height / art.normal.height) * (elite ? 1.35 : 1) * (winding ? 1.15 : 1);
       // Walk bob as a transform: squash and stretch, phase offset per slot.
       const ph = t * 9 + i * 1.7;
       const bob = Math.sin(ph) * 0.05;
@@ -165,7 +297,14 @@ export class Renderer {
       s.position.set(w.ex[i], w.ey[i]);
       s.zIndex = w.ey[i];
       shd.position.set(w.ex[i], w.ey[i]);
-      shd.scale.set((def.radius * 2.4) / 64);
+      shd.scale.set((def.radius * (elite ? 1.35 : 1) * 2.4) / 64);
+      if (elite && glowNext < this.eliteGlows.length) {
+        const glow = this.eliteGlows[glowNext++];
+        glow.visible = true;
+        glow.position.set(w.ex[i], w.ey[i] - def.height * 0.4);
+        glow.scale.set(3);
+        glow.alpha = 0.475 + 0.125 * Math.sin(t * 5 + i);
+      }
     }
 
     // Player
@@ -181,7 +320,20 @@ export class Renderer {
     this.playerShadow.position.set(w.px, w.py);
     this.playerShadow.scale.set((w.hero.radius * 2.6) / 64);
 
-    // Bullets: stretched along velocity.
+    // Orbit embers
+    const on = orbitPositions(w, this.orbitBuf);
+    for (let k = 0; k < ORBIT_SPRITES; k++) {
+      const s = this.orbitSprites[k];
+      if (k >= on) {
+        s.visible = false;
+        continue;
+      }
+      s.visible = true;
+      s.position.set(this.orbitBuf[k * 2], this.orbitBuf[k * 2 + 1]);
+      s.scale.set(1.1);
+    }
+
+    // Bullets: stretched along velocity; shards are smaller.
     for (let b = 0; b < MAX_BULLETS; b++) {
       const s = this.bulletSprites[b];
       if (!w.balive[b]) {
@@ -191,7 +343,20 @@ export class Renderer {
       s.visible = true;
       s.position.set(w.bx[b], w.by[b]);
       s.rotation = Math.atan2(w.bvy[b], w.bvx[b]);
-      s.scale.set(0.95, 0.55);
+      if (w.bkind[b] === 1) s.scale.set(0.6, 0.4);
+      else s.scale.set(0.95, 0.55);
+    }
+
+    // Enemy shots
+    for (let i = 0; i < MAX_ENEMY_SHOTS; i++) {
+      const s = this.shotSprites[i];
+      if (!w.salive[i]) {
+        s.visible = false;
+        continue;
+      }
+      s.visible = true;
+      s.position.set(w.sx[i], w.sy[i]);
+      s.scale.set(1);
     }
 
     // Gems: gentle pulse.
@@ -207,9 +372,48 @@ export class Renderer {
       s.scale.set(big);
     }
 
-    // Kill bursts from sim events.
+    // Chests: holy-flare, gentle pulse.
+    for (let c = 0; c < MAX_CHESTS; c++) {
+      const s = this.chestSprites[c];
+      if (!w.calive[c]) {
+        s.visible = false;
+        continue;
+      }
+      s.visible = true;
+      s.position.set(w.cx[c], w.cy[c] - 6 + Math.sin(t * 3 + c) * 2);
+      s.scale.set(0.45 * (1 + 0.06 * Math.sin(t * 4 + c)));
+    }
+
+    // Novas: expanding ring.
+    const nv = w.events.novas;
+    for (let e = 0; e < nv.length; e += 3) {
+      const f = this.novas[this.novaNext];
+      this.novaNext = (this.novaNext + 1) % this.novas.length;
+      f.sprite.visible = true;
+      f.sprite.position.set(nv[e], nv[e + 1] - 12);
+      f.r = nv[e + 2];
+      f.max = f.life = 0.25;
+    }
+    for (const f of this.novas) {
+      if (f.life <= 0) continue;
+      f.life -= dt;
+      if (f.life <= 0) {
+        f.sprite.visible = false;
+        continue;
+      }
+      const p = 1 - f.life / f.max;
+      const r = f.r * (0.6 + 0.4 * p);
+      f.sprite.scale.set((r * 2) / 128);
+      f.sprite.alpha = 1 - p;
+    }
+
+    // Kill bursts and explosions from sim events.
     const k = w.events.kills;
     for (let e = 0; e < k.length; e += 3) this.spawnFx(k[e], k[e + 1] - 12, ENEMIES[k[e + 2]].height / 60);
+    const ex = w.events.explosions;
+    for (let e = 0; e < ex.length; e += 3) this.spawnFx(ex[e], ex[e + 1], (ex[e + 2] * 2) / 96);
+    const hz = w.events.hazardHits;
+    for (let e = 0; e < hz.length; e += 3) this.spawnFx(hz[e], hz[e + 1], (hz[e + 2] * 2) / 96);
     for (const f of this.fx) {
       if (f.life <= 0) continue;
       f.life -= dt;
