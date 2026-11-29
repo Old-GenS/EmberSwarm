@@ -7,7 +7,8 @@ import { MAX_BULLETS, MAX_CHESTS, MAX_ENEMIES, MAX_ENEMY_SHOTS, MAX_GEMS, MAX_HA
 import {
   bakeEnemyShot,
   bakeGem,
-  bakeGround,
+  bakeShade,
+  loadTexture,
   bakeHazardCircle,
   bakeHazardCone,
   bakeOrb,
@@ -20,6 +21,8 @@ import {
 
 /** How much of the world is visible: half the screen diagonal shows this many world units. */
 const VIEW_HALF_DIAGONAL = 500;
+const GROUND_TILE = 540; // world units per painted ground tile
+const SHADE_TILE = 1730;
 const ART_OVERSAMPLE = 2.5; // baked texture px per world unit of sprite height
 const MAX_FX = 160;
 const ORBIT_SPRITES = 16;
@@ -42,6 +45,7 @@ export class Renderer {
   readonly app = new Application();
   private world!: Container;
   private ground!: TilingSprite;
+  private shade!: TilingSprite;
   private shadowLayer = new Container();
   private hazardLayer = new Container();
   private gemLayer = new Container();
@@ -97,10 +101,11 @@ export class Renderer {
 
     const heights: Record<string, number> = { [heroSprite]: heroHeight * ART_OVERSAMPLE };
     for (const e of ENEMIES) heights[e.sprite] = e.height * ART_OVERSAMPLE;
-    const [units, fxTex, flareTex] = await Promise.all([
+    const [units, fxTex, flareTex, groundTex] = await Promise.all([
       loadUnits(Object.keys(heights), heights),
       loadFx('fire-burst', 96),
       loadFx('holy-flare', 96),
+      loadTexture('assets/realms/ashen-ground.webp'),
     ]);
     this.units = units;
     this.fxTex = fxTex;
@@ -115,8 +120,9 @@ export class Renderer {
     this.coneTex = bakeHazardCone();
     const gemTex = bakeGem();
 
-    this.ground = new TilingSprite({ texture: bakeGround(7, REALM.ground, REALM.groundLit, REALM.accent), width: 1, height: 1 });
-    this.app.stage.addChild(this.ground);
+    this.ground = new TilingSprite({ texture: groundTex, width: 1, height: 1 });
+    this.shade = new TilingSprite({ texture: bakeShade(7), width: 1, height: 1 });
+    this.app.stage.addChild(this.ground, this.shade);
 
     this.world = new Container();
     this.unitLayer.sortableChildren = true;
@@ -238,8 +244,14 @@ export class Renderer {
     this.world.position.set(sw / 2 - camX * z, sh / 2 - camY * z);
     this.ground.width = sw;
     this.ground.height = sh;
-    this.ground.tileScale.set(z * 0.75);
+    // One painted tile spans GROUND_TILE world units; the shade layer repeats at a
+    // non-multiple period so the two never line up.
+    this.ground.tileScale.set((z * GROUND_TILE) / this.ground.texture.width);
     this.ground.tilePosition.set(sw / 2 - camX * z, sh / 2 - camY * z);
+    this.shade.width = sw;
+    this.shade.height = sh;
+    this.shade.tileScale.set((z * SHADE_TILE) / this.shade.texture.width);
+    this.shade.tilePosition.set(sw / 2 - camX * z, sh / 2 - camY * z);
 
     // View rectangle in world units, plus margin, for culling.
     const hw = sw / z / 2 + 80;

@@ -124,75 +124,36 @@ export function bakeGem(): Texture {
   return Texture.from(c);
 }
 
-/** Tileable scorched ground: dark ash, speckles, and faintly glowing cracks. */
-export function bakeGround(seed: number, base: string, lit: string, accent: string): Texture {
-  const S = 512;
+/** A plain texture from an image file (e.g. the painted ground tile). */
+export async function loadTexture(url: string): Promise<Texture> {
+  return Texture.from(await loadImage(url));
+}
+
+/**
+ * Tileable soft light/dark blotches, drawn over the ground at a different period
+ * so the painted tile's repeat is hard to spot.
+ */
+export function bakeShade(seed: number): Texture {
+  const S = 256;
   const [c, ctx] = canvas(S, S);
   let s = seed >>> 0;
   const rnd = () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296);
-  ctx.fillStyle = base;
-  ctx.fillRect(0, 0, S, S);
-  // Draw each mark at all wrap offsets so the tile is seamless.
-  const wrap = (fn: (ox: number, oy: number) => void) => {
-    for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) fn(ox, oy);
-  };
-  for (let i = 0; i < 26; i++) {
+  for (let i = 0; i < 14; i++) {
     const x = rnd() * S;
     const y = rnd() * S;
-    const r = 40 + rnd() * 110;
-    const a = 0.05 + rnd() * 0.08;
-    wrap((ox, oy) => {
-      const g = ctx.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, r);
-      g.addColorStop(0, hexA(lit, a));
-      g.addColorStop(1, hexA(lit, 0));
-      ctx.fillStyle = g;
-      ctx.fillRect(x + ox - r, y + oy - r, r * 2, r * 2);
-    });
-  }
-  for (let i = 0; i < 900; i++) {
-    const x = rnd() * S;
-    const y = rnd() * S;
-    ctx.fillStyle = rnd() < 0.5 ? 'rgba(0,0,0,0.25)' : 'rgba(255,200,170,0.05)';
-    ctx.fillRect(x, y, 1 + rnd() * 2, 1 + rnd() * 2);
-  }
-  ctx.lineCap = 'round';
-  for (let i = 0; i < 7; i++) {
-    let x = rnd() * S;
-    let y = rnd() * S;
-    let a = rnd() * Math.PI * 2;
-    const pts: [number, number][] = [[x, y]];
-    const n = 5 + Math.floor(rnd() * 8);
-    for (let k = 0; k < n; k++) {
-      a += (rnd() - 0.5) * 1.2;
-      x += Math.cos(a) * (10 + rnd() * 22);
-      y += Math.sin(a) * (10 + rnd() * 22);
-      pts.push([x, y]);
-    }
-    wrap((ox, oy) => {
-      const path = () => {
-        ctx.beginPath();
-        pts.forEach(([px, py], k) => (k ? ctx.lineTo(px + ox, py + oy) : ctx.moveTo(px + ox, py + oy)));
-      };
-      path();
-      ctx.strokeStyle = hexA(accent, 0.1);
-      ctx.lineWidth = 6;
-      ctx.stroke();
-      path();
-      ctx.strokeStyle = 'rgba(0,0,0,0.6)';
-      ctx.lineWidth = 2;
-      ctx.stroke();
-      path();
-      ctx.strokeStyle = hexA(accent, 0.35);
-      ctx.lineWidth = 0.8;
-      ctx.stroke();
-    });
+    const r = 30 + rnd() * 70;
+    const dark = rnd() < 0.6;
+    const a = 0.25 + rnd() * 0.3;
+    for (const ox of [-S, 0, S])
+      for (const oy of [-S, 0, S]) {
+        const g = ctx.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, r);
+        g.addColorStop(0, dark ? `rgba(0,0,0,${a})` : `rgba(120,40,24,${a * 0.5})`);
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(x + ox - r, y + oy - r, r * 2, r * 2);
+      }
   }
   return Texture.from(c);
-}
-
-function hexA(hex: string, a: number): string {
-  const n = parseInt(hex.slice(1), 16);
-  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
 }
 
 /** Ash Nova shockwave: a soft orange ring that peaks at 85% radius. */
