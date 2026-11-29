@@ -1,0 +1,114 @@
+# Emberswarm sound effects, played with Toneweft's Sfx (src/audio/audio.ts). Voiced for the dark
+# gothic score: D minor, bells, low registers, cathedral reverb on magic and stingers, dry combat
+# hits. Format: node_modules/toneweft/docs/sfx-format.md
+
+# Combat
+sfx hit
+  noise bandpass 900>450 dur=0.1 vol=0.16
+  tone triangle 160>80 dur=0.1 vol=0.16 verb=0.25
+  vary pitch=6 vol=10
+  limit voices=4 gap=0.03
+
+sfx bolt
+  noise bandpass 700>420 dur=0.15 vol=0.055
+  tone triangle 220>180 dur=0.12 vol=0.035 verb=0.1
+  vary pitch=5 vol=8
+  limit voices=2 gap=0.07
+
+sfx kill
+  noise bandpass 700>250 dur=0.18 vol=0.09
+  tone triangle 90>50 dur=0.12 vol=0.10
+  noise highpass 1200>700 dur=0.12 at=0.04 vol=0.04
+  vary pitch=5 vol=8
+  limit voices=3 gap=0.05
+
+sfx ember
+  tone sine D5 dur=0.08 vol=0.035 verb=0.2
+  tone sine A5 dur=0.06 at=0.02 vol=0.018 verb=0.2
+  vary pitch=6
+  limit voices=3 gap=0.04
+
+sfx hurt
+  noise lowpass 400>120 dur=0.2 vol=0.27
+  tone sawtooth 110>45 dur=0.25 vol=0.25 verb=0.2
+  limit voices=1 gap=0.2
+
+sfx nova
+  tone sine 70>110 dur=0.35 vol=0.14 verb=0.3
+  noise bandpass 300>1200 dur=0.4 vol=0.08 q=1 verb=0.3
+  limit voices=1
+
+sfx explode
+  noise lowpass 900>100 dur=0.25 vol=0.18
+  tone sine 90>40 dur=0.3 vol=0.16 verb=0.2
+  limit voices=3 gap=0.05
+
+sfx spit
+  noise bandpass 1800>900 dur=0.12 vol=0.07 q=2
+  tone triangle 300>180 dur=0.1 vol=0.03
+  vary pitch=6 vol=8
+  limit voices=2 gap=0.08
+
+sfx telegraph
+  tone sine D4 dur=0.8 vol=0.13 verb=0.5
+  tone sine 807.1 dur=0.6 vol=0.044 verb=0.5
+  tone sine 1580 dur=0.4 vol=0.02 verb=0.5
+  limit voices=1 gap=0.3
+
+sfx slam
+  noise lowpass 500>90 dur=0.45 vol=0.20
+  tone sine 75>38 dur=0.5 vol=0.18 verb=0.2
+  noise highpass 1400>600 dur=0.3 at=0.06 vol=0.05
+  limit voices=2 gap=0.1
+
+sfx toll
+  notes sine D3 A2 step=0.28 dur=1.0 vol=0.11 verb=0.6
+  tone sine 146.83 dur=1.2 vol=0.05 verb=0.6
+  noise lowpass 120 dur=1.4 vol=0.025 verb=0.6
+  limit voices=1
+
+sfx chest
+  notes sine D4 F4 A4 step=0.04 dur=0.7 vol=0.055 verb=0.5
+  tone sine 2349.3 dur=0.35 at=0.15 vol=0.012 verb=0.5
+  limit voices=1
+
+# Stingers
+sfx boss
+  tone sawtooth 70>56 dur=1.2 vol=0.2 verb=0.25
+  tone triangle 140>126 dur=1.0 vol=0.1 at=0.1 verb=0.25
+  noise lowpass 300>150 dur=1.0 vol=0.15
+  limit voices=1
+
+sfx victory
+  tone sine 146.83 dur=1.2 vol=0.10 verb=0.5
+  tone sine 405.25 dur=0.9 vol=0.045 verb=0.5
+  tone sine 792.9 dur=0.6 vol=0.025 verb=0.5
+  notes triangle D4 F4 A4 step=0.14 dur=0.35 vol=0.06 at=0.14 verb=0.5
+  notes triangle D4 F#4 A4 D5 step=0 dur=1.0 vol=0.06 at=0.5 attack=0.06 verb=0.5
+  limit voices=1
+
+sfx defeat
+  notes sine A3 F3 D3 step=0.25 dur=0.5 vol=0.08 glide=0.97 verb=0.5
+  tone sine D2 dur=1.3 vol=0.10 verb=0.5
+  noise lowpass 200>80 dur=1.2 vol=0.05 verb=0.5
+  limit voices=1
+
+sfx levelup
+  notes triangle D4 F4 A4 D5 step=0.08 dur=0.35 vol=0.11 verb=0.4
+  tone sine 1621 dur=0.3 at=0.24 vol=0.032 verb=0.4
+  limit voices=1
+
+# Interface
+sfx click
+  tone triangle 420>380 dur=0.05 vol=0.06 verb=0.25
+  vary pitch=3
+  limit voices=2 gap=0.03
+
+sfx back
+  tone triangle 300>210 dur=0.07 vol=0.05 verb=0.25
+  vary pitch=3
+  limit voices=2 gap=0.03
+
+sfx select
+  notes triangle D4 A4 step=0.06 dur=0.18 vol=0.06 verb=0.25
+  limit voices=2 gap=0.03

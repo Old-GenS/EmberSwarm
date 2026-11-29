@@ -10,7 +10,9 @@
     "sim": "esbuild tools/sim-check.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/emberswarm/sim-check.mjs --log-level=warning && node node_modules/.cache/emberswarm/sim-check.mjs",
     "test": "npm run sim && npm run check:mechanics",
     "check:perf": "npm run build && node tools/perf-check.mjs",
-    "check:mechanics": "esbuild tools/mechanics-check.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/emberswarm/mechanics-check.mjs --log-level=warning && node node_modules/.cache/emberswarm/mechanics-check.mjs"
+    "check:mechanics": "esbuild tools/mechanics-check.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/emberswarm/mechanics-check.mjs --log-level=warning && node node_modules/.cache/emberswarm/mechanics-check.mjs",
+    "check:sfx": "toneweft check sfx && toneweft sfx sfx/emberswarm.sfx",
+    "check:audio": "npm run build && node tools/audio-check.mjs"
   },
   "devDependencies": {
     "@types/node": "24.10.1",
@@ -20,6 +22,7 @@
     "vite": "6.4.6"
   },
   "dependencies": {
-    "pixi.js": "8.23.0"
+    "pixi.js": "8.23.0",
+    "toneweft": "github:Old-GenS/toneweft#06a405d8c6d535ea872e3282c471bf65c2c568e0"
   }
 }

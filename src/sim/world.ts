@@ -80,6 +80,7 @@ export interface SimEvents {
   levelUps: number;
   gemsPicked: number;
   chests: number;
+  telegraphs: number; // damaging hazards that just appeared (boss telegraphs)
 }
 
 export class World {
@@ -215,6 +216,7 @@ export class World {
     levelUps: 0,
     gemsPicked: 0,
     chests: 0,
+    telegraphs: 0,
   };
 
   constructor(seed = 1, heroId = 'pyromancer') {
@@ -301,6 +303,7 @@ export class World {
     e.levelUps = 0;
     e.gemsPicked = 0;
     e.chests = 0;
+    e.telegraphs = 0;
   }
 
   // ---------------------------------------------------------------- player
@@ -742,6 +745,7 @@ export class World {
       h.damage = damage;
       h.born = this.time;
       h.alive = true;
+      if (damage > 0) this.events.telegraphs++;
       return true;
     }
     return false;

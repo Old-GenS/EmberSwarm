@@ -82,9 +82,14 @@ A rough prototype, reusing Emberfall's existing art as-is:
   including orbit embers, novas, telegraphs, boss and chests.
 - `src/input/input.ts` — keyboard + floating joystick. `src/ui/hud.ts` + `index.html` +
   `src/style.css` — DOM HUD, kind-tagged level-up cards (click or 1–3), banners, boss bar, pause
-  (Esc/P), death and victory screens.
+  (Esc/P or the touch pause button), sound/music toggles, death and victory screens.
+- `src/audio/` — Toneweft audio: `audio.ts` (master/music/SFX buses, reverb, `Engine` + `Sfx`,
+  Boss-layer fades, sound/music on/off), `music.ts` (song texts, loops, measured theme gains),
+  `sfx-router.ts` (sim events and run-state transitions → sounds/cues). `sfx/emberswarm.sfx` is the
+  sound bank; `music/*.song` are the Toneweft songs and `music/CUES.md` is the cue sheet.
 - URL flags: `?debug=1` exposes `window.__game` (`world`, `stress(n)`, `bot()`, `grant(id, ranks)`,
-  `boss()`, `cpuMs`); `?seed=N`, `?bot=1` (autopilot + `botPick`), `?god=1` (no contact damage).
+  `boss()`, `cpuMs`); `?audiodebug` (or `?debug=1`) also exposes `window.__audio` (`state`, `theme`,
+  `bossLayer`, `counts`); `?seed=N`, `?bot=1` (autopilot + `botPick`), `?god=1` (no contact damage).
 
 Commands:
 - `npm run dev` / `npm run build` (typecheck + Vite build).
@@ -94,6 +99,10 @@ Commands:
 - `npm run check:mechanics`: headless assertions for chain, orbit, nova, burn, pyre, splinter,
   resonance offers, the wave schedule, boss telegraphs, boss win and imp spit; prints 11 lines.
 - `npm test` = `npm run sim && npm run check:mechanics`.
+- `npm run check:sfx`: `npx toneweft check sfx` plus the rendered SFX table (length, peak, loudness,
+  repeat stacking); fails on clipping.
+- `npm run check:audio`: builds, then drives the game in headless Chromium and checks the running
+  AudioContext, run/boss/death sounds and the play-rate cap via `window.__audio`; prints 5 lines.
 - `npm run check:perf`: builds, then headless Chromium scenarios (`desktop-bot`,
   `desktop-stress-500`, `phone-stress-500`, `desktop-boss`) with rAF stats and `cpu` (JS ms per frame
   in sim + sprite updates). Fails when a stress scenario's cpu p50 exceeds `--max-cpu50` (default

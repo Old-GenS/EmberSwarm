@@ -1,4 +1,6 @@
 import './style.css';
+import { audio } from './audio/audio';
+import { SfxRouter } from './audio/sfx-router';
 import { HEROES } from './content/defs';
 import { InputController } from './input/input';
 import { Renderer } from './render/renderer';
@@ -32,6 +34,7 @@ async function boot(): Promise<void> {
     return w;
   }
 
+  const router = new SfxRouter(audio);
   const hud = new Hud(
     (i) => world.choose(i),
     () => {
@@ -41,7 +44,18 @@ async function boot(): Promise<void> {
       acc = 0;
     },
     () => (paused = false),
+    () => {
+      if (world.state === 'playing') paused = !paused;
+    },
   );
+
+  // The first real gesture unlocks AudioContext (iOS requires this inside the gesture).
+  const unlock = () => {
+    audio.init().catch((err) => console.error(err));
+  };
+  for (const event of ['pointerdown', 'touchend', 'keydown'] as const) {
+    window.addEventListener(event, unlock, { once: true, capture: true });
+  }
 
   window.addEventListener('keydown', (e) => {
     if ((e.code === 'Escape' || e.code === 'KeyP') && world.state === 'playing') paused = !paused;
@@ -65,6 +79,7 @@ async function boot(): Promise<void> {
       }
       if (steps === 5) acc = 0; // fell behind: drop time rather than spiral
     }
+    router.update(world);
     renderer.render(world, paused ? 0 : dt);
     hud.update(world, paused);
     world.clearEvents();

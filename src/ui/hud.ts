@@ -1,6 +1,7 @@
 // DOM overlay: HUD, level-up choices, banners, boss bar, pause, death and victory.
 // DOM is fine here: it changes a few times per second, not per entity.
 import { BOSS_TYPE, ENEMIES } from '../content/defs';
+import { audio } from '../audio/audio';
 import type { World } from '../sim/world';
 
 const $ = <T extends HTMLElement>(sel: string) => document.querySelector(sel) as T;
@@ -33,20 +34,76 @@ export class Hud {
   private shownChoices: unknown = null;
   private last = '';
   private bannerUntil = 0;
+  private musicOn = true;
+  private sfxOn = true;
 
   constructor(
     private onChoose: (i: number) => void,
     private onRestart: () => void,
     private onResume: () => void,
+    private onPauseToggle: () => void,
   ) {
-    $('#restart').addEventListener('click', () => this.onRestart());
-    $('#victory-restart').addEventListener('click', () => this.onRestart());
-    $('#resume').addEventListener('click', () => this.onResume());
+    try {
+      const raw = localStorage.getItem('emberswarm.audio');
+      if (raw) {
+        const saved = JSON.parse(raw) as { music?: unknown; sfx?: unknown };
+        if (typeof saved.music === 'boolean') this.musicOn = saved.music;
+        if (typeof saved.sfx === 'boolean') this.sfxOn = saved.sfx;
+      }
+    } catch { /* ignore unavailable or malformed storage */ }
+    audio.setMusicOn(this.musicOn);
+    audio.setSfxOn(this.sfxOn);
+    this.updateAudioLabels();
+
+    $('#pause-btn').addEventListener('click', () => {
+      audio.sfx('click');
+      this.onPauseToggle();
+    });
+    $('#restart').addEventListener('click', () => {
+      audio.sfx('click');
+      this.onRestart();
+    });
+    $('#victory-restart').addEventListener('click', () => {
+      audio.sfx('click');
+      this.onRestart();
+    });
+    $('#resume').addEventListener('click', () => {
+      audio.sfx('click');
+      this.onResume();
+    });
+    $('#toggle-music').addEventListener('click', () => {
+      audio.sfx('click');
+      this.musicOn = !this.musicOn;
+      audio.setMusicOn(this.musicOn);
+      this.saveAudioPrefs();
+      this.updateAudioLabels();
+    });
+    $('#toggle-sfx').addEventListener('click', () => {
+      audio.sfx('click');
+      this.sfxOn = !this.sfxOn;
+      audio.setSfxOn(this.sfxOn);
+      this.saveAudioPrefs();
+      this.updateAudioLabels();
+    });
     window.addEventListener('keydown', (e) => {
-      if (!this.levelup.hidden && /^Digit[1-3]$/.test(e.code)) this.onChoose(Number(e.code.slice(5)) - 1);
+      if (!this.levelup.hidden && /^Digit[1-3]$/.test(e.code)) {
+        audio.sfx('select');
+        this.onChoose(Number(e.code.slice(5)) - 1);
+      }
       if (!this.death.hidden && (e.code === 'Enter' || e.code === 'Space')) this.onRestart();
       if (!this.victory.hidden && (e.code === 'Enter' || e.code === 'Space')) this.onRestart();
     });
+  }
+
+  private saveAudioPrefs(): void {
+    try {
+      localStorage.setItem('emberswarm.audio', JSON.stringify({ music: this.musicOn, sfx: this.sfxOn }));
+    } catch { /* ignore unavailable storage */ }
+  }
+
+  private updateAudioLabels(): void {
+    $('#toggle-music').textContent = `Music: ${this.musicOn ? 'On' : 'Off'}`;
+    $('#toggle-sfx').textContent = `Sound: ${this.sfxOn ? 'On' : 'Off'}`;
   }
 
   update(w: World, paused: boolean): void {
@@ -87,6 +144,7 @@ export class Hud {
     }
 
     this.pause.hidden = !paused || w.state !== 'playing';
+    $('#pause-btn').hidden = w.state !== 'playing';
 
     if (w.state === 'levelup' && this.shownChoices !== w.choices) {
       this.shownChoices = w.choices;
@@ -100,7 +158,10 @@ export class Hud {
           b.querySelector('h3')!.textContent = u.name;
           b.querySelector('p')!.textContent = u.desc(rank);
           b.querySelector('.rank')!.textContent = rank === 1 ? 'New' : `Rank ${rank}`;
-          b.addEventListener('click', () => this.onChoose(i));
+          b.addEventListener('click', () => {
+            audio.sfx('select');
+            this.onChoose(i);
+          });
           return b;
         }),
       );

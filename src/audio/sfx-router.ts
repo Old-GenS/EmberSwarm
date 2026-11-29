@@ -1,0 +1,64 @@
+// Translates the sim's per-frame events and run-state transitions into Toneweft sounds/cues.
+import type { World } from '../sim/world';
+import type { RunState } from '../sim/world';
+import type { AudioEngine } from './audio';
+
+export class SfxRouter {
+  private prevState: RunState | null = null;
+  private prevWorld: World | null = null;
+
+  constructor(private audio: AudioEngine) {}
+
+  reset(): void {
+    this.prevState = null;
+    this.prevWorld = null;
+  }
+
+  /** Call once per rendered frame after the sim steps and before world.clearEvents(). */
+  update(world: World): void {
+    const first = this.prevWorld === null;
+    if (world !== this.prevWorld) {
+      // A new World object means a restart; the first update also cues the run theme.
+      if (!first) this.audio.playMusic('ashen', false);
+      this.prevState = null;
+    }
+    if (first) this.audio.playMusic('ashen', false);
+
+    const ev = world.events;
+    if (ev.shots > 0) this.audio.sfx('bolt');
+    if (ev.hits.length > 0) this.audio.sfx('hit');
+    if (ev.kills.length > 0) this.audio.sfx('kill');
+    if (ev.gemsPicked > 0) this.audio.sfx('ember');
+    if (ev.playerHurt > 0) this.audio.sfx('hurt');
+    if (ev.novas.length > 0) this.audio.sfx('nova');
+    if (ev.explosions.length > 0) this.audio.sfx('explode');
+    if (ev.enemyShots > 0) this.audio.sfx('spit');
+    if (ev.telegraphs > 0) this.audio.sfx('telegraph');
+    if (ev.hazardHits.length > 0) this.audio.sfx('slam');
+    if (ev.chests > 0) this.audio.sfx('chest');
+    if (ev.levelUps > 0) this.audio.sfx('levelup');
+
+    let bossBanner = false;
+    let otherBanner = false;
+    for (const banner of ev.banners) {
+      if (banner === 'The Molten Warden rises') bossBanner = true;
+      else otherBanner = true;
+    }
+    if (bossBanner) {
+      this.audio.sfx('boss');
+      this.audio.setBossLayer(true);
+    }
+    if (otherBanner) this.audio.sfx('toll');
+
+    if (world.state === 'dead' && this.prevState !== 'dead') {
+      this.audio.sfx('defeat');
+      this.audio.playMusic('menu');
+    } else if (world.state === 'won' && this.prevState !== 'won') {
+      this.audio.sfx('victory');
+      this.audio.playMusic('menu');
+    }
+
+    this.prevWorld = world;
+    this.prevState = world.state;
+  }
+}
