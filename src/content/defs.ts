@@ -1,6 +1,8 @@
 // Static game content: heroes, enemies, upgrades. Pure data, no DOM.
 // Sizes and distances are in world units (roughly CSS px at zoom 1).
 
+import { TUNING } from './tuning';
+
 export interface HeroDef {
   id: string;
   name: string;
@@ -33,7 +35,7 @@ export const ENEMIES: EnemyDef[] = [
   { id: 'cinder-imp', name: 'Cinder Imp', sprite: 'cinder-imp', height: 38, radius: 10, speed: 78, hp: 10, damage: 6, xp: 1, mass: 1 },
   { id: 'ash-hound', name: 'Ash Hound', sprite: 'ash-hound', height: 40, radius: 12, speed: 104, hp: 16, damage: 8, xp: 2, mass: 1.4 },
   { id: 'magma-brute', name: 'Magma Brute', sprite: 'magma-brute', height: 64, radius: 19, speed: 52, hp: 90, damage: 15, xp: 6, mass: 5 },
-  { id: 'molten-warden', name: 'The Molten Warden', sprite: 'molten-warden', height: 110, radius: 30, speed: 46, hp: 5000, damage: 25, xp: 0, mass: 50 },
+  { id: 'molten-warden', name: 'The Molten Warden', sprite: 'molten-warden', height: 110, radius: 30, speed: 46, hp: TUNING.bossHp, damage: 25, xp: 0, mass: 50 },
 ];
 
 /** Enemy type index of the Molten Warden (appended after the regular roster). */

@@ -51,7 +51,14 @@ interface Series {
   points: { x: number; y: number }[];
 }
 
-function lineChart(title: string, xMax: number, yMax: number, series: Series[], fmt: (v: number) => string): string {
+function lineChart(
+  title: string,
+  xMax: number,
+  yMax: number,
+  series: Series[],
+  fmt: (v: number) => string,
+  xFmt: (v: number) => string = fmt,
+): string {
   const W = 480;
   const H = 250;
   const l = 48;
@@ -72,7 +79,7 @@ function lineChart(title: string, xMax: number, yMax: number, series: Series[], 
   for (let i = 0; i <= 4; i++) {
     const v = (xMax * i) / 4;
     const xx = l + (pw * i) / 4;
-    parts.push(`<text x="${xx.toFixed(1)}" y="${H - 12}" text-anchor="middle" fill="#b39d8f" font-size="10">${esc(fmt(v))}</text>`);
+    parts.push(`<text x="${xx.toFixed(1)}" y="${H - 12}" text-anchor="middle" fill="#b39d8f" font-size="10">${esc(xFmt(v))}</text>`);
   }
   parts.push(`<line x1="${l}" y1="${t + ph}" x2="${W - r}" y2="${t + ph}" stroke="#5a3f49"/>`);
   for (const s of series) {
@@ -152,7 +159,14 @@ function buildCharts(data: ReportData): string[] {
     survival.push({ name: bot, color: COLORS[bot], points });
   }
   const charts: string[] = [
-    lineChart('Survival by bot (share of seeds alive)', minMax, 1, survival, (v) => (v <= 1 ? `${(v * 100).toFixed(0)}%` : `${v.toFixed(0)}m`)),
+    lineChart(
+      'Survival by bot (share of seeds alive)',
+      minMax,
+      1,
+      survival,
+      (v) => `${(v * 100).toFixed(0)}%`,
+      (v) => `${v.toFixed(0)}m`,
+    ),
   ];
 
   // 2. God-mode aliveAvg per minute.

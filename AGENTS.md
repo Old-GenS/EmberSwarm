@@ -78,6 +78,8 @@ A rough prototype, reusing Emberfall's existing art as-is:
   `STEP = 1/60`. No DOM.
 - `src/content/defs.ts` — heroes, enemies (including the Molten Warden), imp spit constants, realm
   colours (pure data).
+- `src/content/tuning.ts` — the first-pass balance knobs (XP curve, magnet, offer weighting, phase
+  rate/hp multipliers, boss hp), each with its allowed range in a comment.
 - `src/render/` — PixiJS 8: `bake.ts` bakes every texture once at load (downscaled units, white
   hit-flash silhouettes, shadows, orbs, gem, ring, enemy shot, hazard circle/cone, tileable ground);
   `renderer.ts` mirrors sim slots onto pooled sprites each frame (transforms and texture swaps only)

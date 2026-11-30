@@ -7,6 +7,7 @@
 
 import { ENEMIES, HEROES, IMP_SPIT, type HeroDef } from '../content/defs';
 import { EVENTS } from '../content/waves';
+import { TUNING } from '../content/tuning';
 import { applyUpgrade, rollChoices, type UpgradeDef } from './upgrades';
 import { updateDirector } from './director';
 import { updateBoss } from './boss';
@@ -234,7 +235,7 @@ export class World {
       areaMul: 1,
       pierce: 0,
       speedMul: 1,
-      magnet: 70,
+      magnet: TUNING.magnet,
       maxHp: this.hero.maxHp,
       regen: 0,
     };
@@ -914,5 +915,5 @@ export class World {
 }
 
 export function xpForLevel(level: number): number {
-  return Math.round(5 + (level - 1) * 4 + (level - 1) ** 1.6);
+  return Math.round(TUNING.xpBase + (level - 1) * TUNING.xpLinear + (level - 1) ** TUNING.xpPow);
 }

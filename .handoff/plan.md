@@ -1,158 +1,85 @@
-# Emberswarm: balance harness v2 (issues #2, #3, #4)
+# Emberswarm: first balance tuning pass (issue #5)
 
 ## Goal
 
-Build a balance harness that measures the two halves of the fun separately (read `AGENTS.md` first,
-especially "Decisions", "Project layout" and "When tuning balance numbers"):
+Make builds strong enough to keep up with the swarm and to come together, measured by the
+balance harness (`npm run balance`; read `AGENTS.md` first, especially "When tuning balance
+numbers"). The baseline (`.handoff/ref/baseline.json`, 20 seeds) passes 2 of 8 targets:
 
-- **Danger:** how long bots of three skill levels survive, and what kills them.
-- **Build power:** with the hero invulnerable (god mode), whether each build path keeps up with
-  the swarm and how fast it kills the boss.
+- In god mode, every build path ends up with ~690 enemies alive in minute 9 (cap 700), never kills
+  the boss within 5 minutes of its spawn, and is offered its own resonance by 6:00 in 0% of runs.
+- Cause: levelling is slow (median level 10–11 at 6:00) and offers are uniform over ~18 upgrades,
+  so a resonance's 5–6 specific picks rarely line up.
 
-Plus a `?speed=N` browser flag to watch late game quickly. This plan builds the measuring tools
-only. **It changes no game balance.** Targets are reported PASS/FAIL; failing targets are the
-expected outcome today and are not to be fixed in this run.
+This pass moves **only the knobs listed below**, within their ranges, to pass the build-power
+targets T5–T8 while keeping T1 and T4 passing and keeping the skilled bot from making the game
+too easy (T2 ≤ 80%, T3 ≤ 60%).
 
 ## Files to touch
 
-- `src/sim/world.ts` — three read-only stat counters (Step 1). Nothing else.
-- `src/sim/bot.ts` — bot tiers, skilled bot, build-path pick policies (Step 2).
-- `tools/balance/cli.ts` — new: entry point, argument parsing, worker pool, console summary.
-- `tools/balance/run.ts` — new: one run → `RunStats`.
-- `tools/balance/targets.ts` — new: target definitions and evaluation.
-- `tools/balance/report.ts` — new: JSON + self-contained HTML report, compare mode.
-- `package.json` — script `balance`.
-- `.gitignore` — add `balance-report/`.
-- `src/main.ts`, `src/ui/hud.ts`, `index.html`, `src/style.css` — `?speed=N` (Step 5).
-- `tools/perf-check.mjs` — a `desktop-speed` scenario (Step 5).
-- `AGENTS.md` — update "Project layout" and its command list only.
+- `src/content/tuning.ts` — new: every knob of this pass, in one place, with its allowed range
+  in a comment.
+- `src/sim/world.ts` — read the XP curve and magnet from `tuning.ts`.
+- `src/content/waves.ts` — read the phase rate and hp multipliers through `tuning.ts`.
+- `src/content/defs.ts` — boss hp from `tuning.ts`.
+- `src/sim/upgrades.ts` — offer weighting in `rollChoices` (Step 2).
+- `tools/balance/report.ts` — fix the survival chart's x-axis labels (first tick shows `0%`; all
+  ticks must be minutes, e.g. `0m 4m 8m 11m 15m`).
+- `AGENTS.md` — "Project layout": one line for `src/content/tuning.ts`. Do not edit other sections.
 
 ## Steps
 
 ### 0. Setup
-`npm ci`. Read `AGENTS.md`, `src/sim/world.ts`, `src/sim/bot.ts`, `src/sim/upgrades.ts`,
-`src/content/waves.ts`, `tools/sim-check.ts`, `tools/perf-check.mjs`, `src/main.ts`.
+`npm ci`. Read `AGENTS.md`, `src/sim/world.ts`, `src/sim/upgrades.ts`, `src/content/waves.ts`,
+`src/content/defs.ts`, `tools/balance/*.ts`. Run
+`npm run balance -- --seeds 20 --jobs 4 --out /tmp/start.json --compare .handoff/ref/baseline.json`
+and confirm it prints `identical: yes` (the starting tree reproduces the baseline).
 
-### 1. Stat counters (`src/sim/world.ts`)
-Add public fields, updated where the sim already does the thing; no behaviour change:
-- `spawned = 0` — incremented in `spawnEnemy` on success (all spawns, including rings, elites, boss).
-- `damageTaken = 0` — add every hp loss of the player (contact, enemy shot, hazard), after the
-  existing iframe/invulnerable checks, i.e. only damage actually applied.
-- `lastHurtBy: 'none' | 'contact' | 'shot' | 'hazard' = 'none'` — set at each of those three places.
-`npm test` must still pass unchanged (determinism included).
+### 1. Put the knobs in `src/content/tuning.ts`
+Export `TUNING` with exactly these knobs, starting at the current values (so step 1 alone changes
+nothing; rerun the Step 0 command and it must still print `identical: yes`):
 
-### 2. Bots (`src/sim/bot.ts`)
-- Keep `botInput` exactly as is (it is the **kiter**). Export
-  `export type BotId = 'still' | 'kiter' | 'skilled'` and
-  `export const BOTS: Record<BotId, (w: World) => Input>` = `{ still: () => ({mx:0,my:0}), kiter: botInput, skilled: skilledInput }`.
-- `skilledInput(w)`: sample 16 directions (every 22.5°) plus "stand still". For each candidate,
-  predict the player position after 0.35 s at full move speed and score it (lower is better):
-  - enemies: sum over alive enemies within 260 units of `contactDamage / max(d², 144)` at the
-    predicted position, using each enemy's position advanced 0.35 s straight toward the predicted
-    player position at its speed;
-  - enemy shots: sum of `3 × shotDamage / max(d², 64)` using each shot advanced 0.35 s along its
-    velocity;
-  - hazards: for each live damaging hazard whose remaining telegraph ≤ 0.9 s, +1000 if the
-    predicted position is inside it (circle: d < r + 14; cone: inside range + 14 and arc); for
-    warning-only hazards (damage 0), +0;
-  - pickups: −0.002 × (1 / (1 + d/100)) toward the nearest gem and −0.01 × same toward the
-    nearest chest, but only when the enemy+shot danger term at the current position is below
-    0.02;
-  - walls: none (the world is open).
-  Pick the lowest score; ties → the earlier candidate. Deterministic: no randomness.
-- Pick policies: export `export type PickId = 'default' | 'orbit-chain' | 'nova-burn' | 'splinter-pyre' | 'stats'`
-  and `pickBy(policy: PickId, w: World): number`. `default` = current `botPick` (`BOT_PRIORITY`).
-  The path policies use these priority lists, falling back to `BOT_PRIORITY` order for anything
-  not listed:
-  - `orbit-chain`: `wheel-of-cinders, cinder-orbit, forked-flame, ember-bolt, kindling, quickflame, wide-ash, ember-heart`
-  - `nova-burn`: `funeral-pyre, ash-nova, kindled-wounds, kindling, quickflame, wide-ash, ember-heart, ember-bolt`
-  - `splinter-pyre`: `cascading-ruin, splinter, pyre, ember-bolt, searing, kindling, quickflame, wide-ash, ember-heart`
-  - `stats`: `kindling, quickflame, ember-bolt, searing, ember-heart, smoulder, ashwalker, soulpull, wide-ash`
-    and never picks a resonance, a modifier or `cinder-orbit`/`ash-nova` unless every offered
-    choice is one of those.
-- Bots are measuring tools: you may improve `skilledInput` beyond the description above if the
-  acceptance check on bot quality fails, but it must stay deterministic and must not change the sim.
+| knob | meaning | start | allowed range |
+|---|---|---|---|
+| `xpBase` | `xpForLevel(L) = round(xpBase + (L−1)·xpLinear + (L−1)^xpPow)` | 5 | 3 – 6 |
+| `xpLinear` | as above | 4 | 1.5 – 4 |
+| `xpPow` | as above | 1.6 | 1.2 – 1.6 |
+| `magnet` | starting pickup radius (world units) | 70 | 70 – 110 |
+| `ownedWeight` | offer weight of an upgrade the player already has at rank ≥ 1 (others weigh 1; resonance rule unchanged) | 1 | 1 – 4 |
+| `rateMul` | multiplier on both `rate` endpoints of the phases from 180 s to 570 s | 1 | 0.7 – 1.0 |
+| `hpMulScale` | multiplier on both `hpMul` endpoints of the phases from 180 s onward (including 600+) | 1 | 0.6 – 1.0 |
+| `bossHp` | Molten Warden hp | 5000 | 2500 – 5000 |
 
-### 3. One run (`tools/balance/run.ts`)
-`runOne(cfg: { seed, bot: BotId, pick: PickId, god: boolean, maxMinutes: number }): RunStats`.
-New `World(seed)`; `w.invulnerable = cfg.god`; step until `dead`, `won`, or `maxMinutes`
-(default 15). On `levelup` call `w.choose(pickBy(cfg.pick, w))`. Record:
-- `endTime`, `outcome` (`'dead' | 'won' | 'timeout'`), `lastHurtBy`, `level`, `kills`, `spawned`,
-  `damageTaken`;
-- `bossSpawnTime` (first step with `bossSlot >= 0`, or null), `bossKillTime` (or null);
-- per whole minute m (0-based, up to the end): `killsM`, `spawnedM`, `damageM`, `aliveAvg`,
-  `alivePeak`, `level`, `hp`;
-- `resonanceOffered`: map resonance id → first time it appeared in `w.choices` (or absent);
-  `resonanceTaken`: id → time taken.
-No timing measurements inside `RunStats` (so results are identical across machines and job counts).
+### 2. Offer weighting (`src/sim/upgrades.ts`)
+In `rollChoices`, after the resonance slot: fill the remaining slots by weighted draws without
+replacement from the pool using `w.rng`, weight = `TUNING.ownedWeight` when `(w.ranks[id] ?? 0) >= 1`,
+else 1. With `ownedWeight = 1` the result must be identical to today's draws (same rng calls,
+same picks), so Step 1's identity check still holds — draw with one `w.rng.next()` per slot
+against the cumulative weight.
 
-### 4. CLI, targets, report (`tools/balance/cli.ts`, `targets.ts`, `report.ts`)
-Script: `"balance": "esbuild tools/balance/cli.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/emberswarm/balance.mjs --log-level=warning && node node_modules/.cache/emberswarm/balance.mjs"`.
-Use `node:worker_threads` with the same bundled file as the worker (branch on `isMainThread`).
-
-Flags: `--seeds N` (default 20; seeds 1..N), `--jobs N` (default `min(4, os.cpus().length)`),
-`--out FILE` (default `balance-report/latest.json`; the HTML goes next to it with `.html`),
-`--compare FILE` (a previous JSON), `--strict` (exit 1 when any target fails).
-
-Run matrix (every config × every seed):
-- danger: `{bot: still|kiter|skilled, pick: default, god: false}`;
-- build power: `{bot: skilled, pick: orbit-chain|nova-burn|splinter-pyre|stats, god: true}`.
-
-Targets (`targets.ts`, each with id, description, measured value, range, PASS/FAIL):
-- `T1` still bot: median death time < 120 s.
-- `T2` skilled bot: reaches the boss (bossSpawnTime not null) in 50–80% of seeds.
-- `T3` skilled bot: wins in 30–60% of seeds.
-- `T4` kiter: median death time > still bot's median (sanity: moving helps).
-- `T5` god mode, every path: median (bossKillTime − bossSpawnTime) ≤ 180 s, timeouts counting as ∞.
-- `T6` god mode: slowest path's median boss-kill duration ≤ 1.5 × fastest path's.
-- `T7` god mode, every path: `aliveAvg` in minute 9 < 600 (the build keeps up with the swarm).
-- `T8` god mode, each path with a resonance (`orbit-chain`→`wheel-of-cinders`,
-  `nova-burn`→`funeral-pyre`, `splinter-pyre`→`cascading-ruin`): its resonance offered by 360 s
-  in ≥ 50% of seeds.
-
-Console output: one line per config (median/p10/p90 end time, boss reach %, win %, median kills,
-death causes split), then the targets table, then — with `--compare` — per-target value deltas and
-a final line `identical: yes` or `identical: no` (yes when every run's `RunStats` equals the
-compared file's for the same config and seed). Exit 0 unless `--strict` and a target fails.
-
-JSON: `{ version: 1, seeds, configs: [...], runs: [{cfg, stats}], targets: [...] }`.
-HTML: one self-contained file, no external requests, inline SVG charts drawn by `report.ts`:
-1. survival curve per bot (share of seeds still alive vs minute);
-2. god-mode `aliveAvg` per minute, one line per path;
-3. god-mode kill/spawn ratio per minute, one line per path;
-4. boss-kill duration per path (median with p10–p90 whisker);
-5. resonance offer time per path (median with p10–p90 whisker);
-6. the targets table with PASS/FAIL coloured.
-Dark background, readable at 1280 px and at 390 px wide.
-
-### 5. `?speed=N` (`src/main.ts`, `src/ui/hud.ts`, `index.html`, `src/style.css`, `tools/perf-check.mjs`)
-- `?speed=N` (integer 1–16, default 1, invalid → 1): the ticker adds `dt × N` to the accumulator
-  and the per-frame step cap becomes `5 × N`. Rendering is unchanged.
-- With `?debug=1`, keys `[` and `]` halve/double the speed within 1–16.
-- When speed ≠ 1, the HUD shows a small `×N` badge next to the timer.
-- `tools/perf-check.mjs`: add scenario `desktop-speed` (1280×720): load `?debug=1&seed=1&bot=1&god=1`,
-  wait 5 s, record `world.time` as `t1`; reload with `&speed=8`, wait 5 s, record `t8`; print both
-  and FAIL if `t8 < 2 × t1`. It runs with the other scenarios and alone via `--only desktop-speed`.
-
-### 6. `AGENTS.md`
-Update "Project layout" and the command list: `npm run balance` (flags, matrix, targets, report
-files), `?speed=N`, the new world counters. Do not edit other sections.
+### 3. Tune
+Iterate: change knobs within their ranges, run
+`npm run balance -- --seeds 10 --jobs 4 --out /tmp/iter-N.json`, read targets, repeat. Keep a log
+(knob values → T1–T8 results, one line per iteration) for the report. Suggested order: XP curve
+and `ownedWeight` first (they drive T8 and everything downstream), then `hpMulScale`/`rateMul`
+for T7, then `bossHp` for T5/T6, then `magnet` if needed. Finish with the 20-seed run in
+Acceptance 4. If no combination in range passes a target, keep the best values and report which
+target fails and by how much.
 
 ## Acceptance
 
 1. `npm ci` exits 0.
 2. `npm run build` exits 0.
-3. `npm test` exits 0 (sim determinism and all 11 mechanics checks unchanged).
-4. `npm run balance -- --seeds 6 --jobs 2` exits 0; prints one line per config (7 configs), then a
-   targets table with exactly 8 rows `T1`–`T8`, each marked PASS or FAIL; writes
-   `balance-report/latest.json` and `balance-report/latest.html`.
-5. `npm run balance -- --seeds 3 --jobs 1 --out /tmp/a.json && npm run balance -- --seeds 3 --jobs 2 --out /tmp/b.json --compare /tmp/a.json`
-   both exit 0 and the second prints `identical: yes`.
-6. In the Acceptance 4 output, the skilled bot's median end time is ≥ the kiter's median end time
-   (bot quality; if not, improve `skilledInput` per Step 2 and rerun).
-7. `grep -c '<script src=\|<link href=\|https://' balance-report/latest.html` prints `0`.
-8. `npm run check:perf -- --only desktop-speed` exits 0 and prints `t1` and `t8`.
-9. `git status --porcelain` lists only files from **Files to touch** (plus `.handoff/`).
+3. `npm test` exits 0 (determinism and all 11 mechanics checks unchanged).
+4. `npm run balance -- --seeds 20 --jobs 4 --out balance-report/tuned.json --compare .handoff/ref/baseline.json`
+   exits 0 and prints the targets table and per-target deltas. Goal: T1, T4, T5, T6, T7, T8 PASS,
+   T2 ≤ 80%, T3 ≤ 60%. Any miss is reported with the measured value, not hidden.
+5. `grep -c 'allowed range' src/content/tuning.ts` prints a number ≥ 8 (every knob documents its
+   range in a comment containing the words `allowed range`).
+6. Every knob's final value is inside its range (state each in the report's final table).
+7. `grep -o '>0%</text>' balance-report/tuned.html | wc -l` prints `1` (only the survival chart's y-axis
+   label; its x-axis now reads `0m`).
+8. `git status --porcelain` lists only files from **Files to touch** (plus `.handoff/`).
 
 ## Parallel work
 
@@ -164,23 +91,34 @@ None — do it sequentially.
 - A step may touch a file outside **Files to touch** when it has to (the clone is discarded), but
   list every such file in the report under "outside the plan", one line each with why.
 - Installing dependencies and temp files outside the repo are fine. Do not add npm dependencies.
-- The only checks to run are the **Acceptance** commands; don't write or run extra end-to-end
-  tests, and don't run scripts against servers the plan doesn't set up. If something outside
-  Acceptance fails, note it in the report and finish.
-- **No balance changes.** Do not change any number in `src/content/`, `src/sim/upgrades.ts`,
-  `src/sim/weapons.ts`, `src/sim/boss.ts`, `src/sim/director.ts`, or the sim's rules. Targets are
-  measured and reported; a failing target is the expected and acceptable outcome of this run.
-  Never meet a target by removing, hiding, shrinking or making rare the feature it measures.
-- The sim stays deterministic and free of DOM, `Math.random`, `performance.now` and `Date`.
-  `RunStats` holds no timings.
+- The only checks to run are the **Acceptance** commands and the Step 0/3 balance runs; don't write
+  or run extra end-to-end tests.
+- **Only the knobs in Step 1 may change, only within their ranges.** Frozen: every upgrade effect
+  and rank table, weapon base stats, enemy stats (except the boss hp knob), gem xp values, elite
+  rules, imp spit, swarm rings, the event schedule, boss attacks, the 700 regular-enemy cap, the
+  phase mixes and times, the bots, the targets and the harness logic (except the report label fix).
+- Never meet a target by removing, hiding, shrinking or making rare the feature it measures.
+  A failing target is an acceptable outcome; a bent game is not.
+- The sim stays deterministic; `TUNING` is plain constant data.
 
 ## Out of scope
 
-Tuning any game value, new content, the dash, changes to `tools/sim-check.ts` or
-`tools/mechanics-check.ts`, CI changes, committing a baseline file.
+Skilled bot improvements (issue #16), new mechanics, the dash, changes to targets, committing
+report files.
 
 ## If blocked
 
-If a step is impossible as written (e.g. worker threads unavailable in the VM), do the rest, leave
-that piece out or failing (`--jobs 1` path must still work), and explain in `.handoff/report.md`
-exactly what blocked it and what you would need.
+If a step is impossible as written, do the rest, leave that piece out, and explain in
+`.handoff/report.md` exactly what blocked it and what you would need.
+
+## Amendments
+
+1. (Step 0, Step 3, Acceptance 4 — run time) A 20-seed balance run takes over 15 minutes in this
+   VM, which trips the stall watchdog. Now:
+   - Step 0 identity check: `npm run balance -- --seeds 3 --jobs 4 --out /tmp/start.json --compare .handoff/ref/baseline-3.json`
+     must print `identical: yes`. Same command after Step 1 and Step 2.
+   - Step 3 iterations: `--seeds 6`.
+   - Acceptance 4: `npm run balance -- --seeds 10 --jobs 4 --out balance-report/tuned.json --compare .handoff/ref/baseline.json`
+     (the reviewer reruns 20 seeds on a faster machine). `identical: no` is expected here.
+   - Before starting any balance run, append one line to `.handoff/progress.log` saying which run
+     and knob values, so a file changes while long runs execute.

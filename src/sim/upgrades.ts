@@ -2,6 +2,7 @@
 // rollChoices (what is offered) and applyUpgrade (what taking one does).
 // Behaviour-changing upgrades are read by weapons.ts from w.ranks; only stat
 // boons mutate PlayerStats here.
+import { TUNING } from '../content/tuning';
 import type { World } from './world';
 
 export type UpgradeKind = 'weapon' | 'modifier' | 'stat' | 'resonance';
@@ -249,7 +250,19 @@ export function rollChoices(w: World): UpgradeDef[] {
     if (at >= 0) pool.splice(at, 1);
   }
   while (picks.length < 3 && pool.length > 0) {
-    picks.push(pool.splice(w.rng.int(pool.length), 1)[0]);
+    // Weighted draw without replacement: one rng.next() per slot against the
+    // cumulative weight. ownedWeight = 1 reproduces the old uniform int(n) pick.
+    let total = 0;
+    for (const u of pool) total += (w.ranks[u.id] ?? 0) >= 1 ? TUNING.ownedWeight : 1;
+    let r = w.rng.next() * total;
+    let index = 0;
+    for (; index < pool.length - 1; index++) {
+      const u = pool[index];
+      const weight = (w.ranks[u.id] ?? 0) >= 1 ? TUNING.ownedWeight : 1;
+      if (r < weight) break;
+      r -= weight;
+    }
+    picks.push(pool.splice(index, 1)[0]);
   }
   return picks;
 }
