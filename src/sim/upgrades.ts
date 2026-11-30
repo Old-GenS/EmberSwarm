@@ -319,7 +319,10 @@ export function applyUpgrade(w: World, id: string): void {
  * slot; the rest are random distinct picks from the remaining pool.
  */
 export function rollChoices(w: World): UpgradeDef[] {
-  const pool = UPGRADES.filter((u) => (w.ranks[u.id] ?? 0) < u.maxRank && requirementsMet(w, u));
+  const pool = UPGRADES.filter(
+    (u) =>
+      (w.ranks[u.id] ?? 0) < u.maxRank && requirementsMet(w, u) && !w.banished.includes(u.id),
+  );
   const picks: UpgradeDef[] = [];
   const resonances = pool.filter((u) => u.kind === 'resonance');
   if (resonances.length > 0) {

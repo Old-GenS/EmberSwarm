@@ -656,6 +656,61 @@ function affixNova(): string | null {
   return shots === AFFIXES.deathNova.shots ? null : `${shots} enemy shots 0.5 s after the warning`;
 }
 
+function openPick(w: World): boolean {
+  w.pendingLevels = 1;
+  w.step(STILL);
+  return w.state === 'levelup';
+}
+
+function reroll(): string | null {
+  const w = make();
+  if (!openPick(w)) return 'level-up did not open';
+  const before = w.rerolls;
+  w.reroll();
+  if (w.rerolls !== before - 1) return `rerolls ${w.rerolls}, expected ${before - 1}`;
+  if (w.state !== 'levelup') return `state is ${w.state}, expected levelup`;
+  w.rerolls = 0;
+  const choices = w.choices;
+  const ids = w.choices.map((u) => u.id).join(',');
+  w.reroll();
+  if (w.rerolls !== 0) return `rerolls ${w.rerolls} after a free reroll`;
+  if (w.choices !== choices || w.choices.map((u) => u.id).join(',') !== ids) return 'reroll with no charges changed the offers';
+  return null;
+}
+
+function banish(): string | null {
+  const w = make();
+  if (!openPick(w)) return 'level-up did not open';
+  const id = w.choices[0].id;
+  const before = w.banishes;
+  w.banish(0);
+  if (w.banishes !== before - 1) return `banishes ${w.banishes}, expected ${before - 1}`;
+  if (!w.banished.includes(id)) return `banished list does not contain ${id}`;
+  for (let k = 0; k < 50; k++) {
+    if (rollChoices(w).some((u) => u.id === id)) return `${id} was offered again after banish`;
+  }
+  return null;
+}
+
+function skip(): string | null {
+  const w = make();
+  w.stats.maxHp = 100;
+  w.hp = 50;
+  if (!openPick(w)) return 'level-up did not open';
+  w.skip();
+  if (w.hp !== 65) return `hp ${w.hp}, expected 65`;
+  if (w.state !== 'playing') return `state is ${w.state}, expected playing`;
+  return w.pendingLevels === 0 ? null : `${w.pendingLevels} pending levels after skip`;
+}
+
+function chestReroll(): string | null {
+  const w = make();
+  const before = w.rerolls;
+  (w as unknown as { spawnChest(x: number, y: number): void }).spawnChest(w.px, w.py);
+  w.step(STILL);
+  return w.rerolls === before + 1 ? null : `rerolls ${w.rerolls}, expected ${before + 1}`;
+}
+
 const SCENARIOS: [string, () => string | null][] = [
   ['chain', chain],
   ['orbit', orbit],
@@ -687,6 +742,10 @@ const SCENARIOS: [string, () => string | null][] = [
   ['affix-trail', affixTrail],
   ['affix-warding', affixWarding],
   ['affix-nova', affixNova],
+  ['reroll', reroll],
+  ['banish', banish],
+  ['skip', skip],
+  ['chest-reroll', chestReroll],
 ];
 
 let failed = false;

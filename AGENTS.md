@@ -71,13 +71,13 @@ A rough prototype, reusing Emberfall's existing art as-is:
   dash state and invulnerability, enemies, five enemy behaviours — charger telegraph/dash, caster
   fan, bomber fuse, crawler ground patches, clot split — bullets, enemy shots, hazards, chests,
   burn, meteors, burning patches, elite affixes (haste, molten trail, warding aura, death nova),
-  XP gems, level-ups, `won`), `weapons.ts` (Ember Bolt, Ember Lance,
+  XP gems, level-ups (reroll/banish/skip charges and the banished list), `won`), `weapons.ts` (Ember Bolt, Ember Lance,
   Brimstone Bell, Cinder Orbit, Ash Nova,
   fork/splinter/pyre/ashen-echo/cinderfall and resonances), `director.ts` +
   `src/content/waves.ts` (10-minute phase table with an eight-type spawn mix and scheduled
   rings/elites with rolled affixes/lull/boss),
   `boss.ts` (Molten Warden cleave, eruption, furnace loop), `upgrades.ts` (weapons, modifiers, stat
-  boons, resonances), `rng.ts` (seeded; the sim never uses `Math.random` or the clock), `bot.ts`
+  boons, resonances; offers exclude banished ids), `rng.ts` (seeded; the sim never uses `Math.random` or the clock), `bot.ts`
   (still/kiter/skilled bots, where the skilled bot engages the boss, routes embers and spends the
   dash; `BOTS`,
   `BOT_PRIORITY`, build-path pick policies including the committed `focused` draft used by danger
@@ -97,7 +97,8 @@ A rough prototype, reusing Emberfall's existing art as-is:
   elite affix glows/warding auras.
 - `src/input/input.ts` — keyboard (WASD/arrows, Space/Shift dash) + floating joystick + touch dash
   button. `src/ui/hud.ts` + `index.html` +
-  `src/style.css` — DOM HUD, kind-tagged level-up cards (click or 1–3), banners, boss bar, dash
+  `src/style.css` — DOM HUD, kind-tagged level-up cards (click or 1–3), reroll/banish/skip buttons
+  (R/B/S, Escape cancels banish mode), banners, boss bar, dash
   cooldown ring/pip, pause
   (Esc/P or the touch pause button), sound/music toggles, death and victory screens.
 - `src/audio/` — Toneweft audio: `audio.ts` (master/music/SFX buses, reverb, `Engine` + `Sfx`,
@@ -121,7 +122,8 @@ Commands:
 - `npm run check:mechanics`: headless assertions for chain, orbit, nova, burn, pyre, splinter,
   resonance offers, the wave schedule, boss telegraphs, boss win, imp spit, lance, bell, echo,
   cinderfall, last-rite, dawn-lance, dash movement, dash invulnerability, dash cooldown, charger,
-  caster, bomber, crawler, clot and the four elite affixes; prints 30 lines.
+  caster, bomber, crawler, clot, the four elite affixes, reroll, banish, skip and chest rerolls;
+  prints 34 lines.
 - `npm test` = `npm run sim && npm run check:mechanics`.
 - `npm run balance`: headless balance harness. Flags `--seeds N` (default 20), `--seed-start N`
   (default 1; seeds are `N .. N+seeds-1`), `--jobs N` (default `min(4, cpus)`), `--out FILE`

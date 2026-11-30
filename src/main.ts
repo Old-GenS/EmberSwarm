@@ -39,6 +39,9 @@ async function boot(): Promise<void> {
   const router = new SfxRouter(audio);
   const hud = new Hud(
     (i) => world.choose(i),
+    (i) => world.banish(i),
+    () => world.reroll(),
+    () => world.skip(),
     () => {
       seed = (seed * 16807) % 2147483647 || 1;
       world = newWorld(seed);

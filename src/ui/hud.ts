@@ -36,6 +36,12 @@ export class Hud {
   private boss = $('#boss');
   private bossFill = $('#boss-fill');
   private bossName = $('#boss-name');
+  private rerollBtn = $('#reroll-btn') as HTMLButtonElement;
+  private banishBtn = $('#banish-btn') as HTMLButtonElement;
+  private skipBtn = $('#skip-btn') as HTMLButtonElement;
+  private banishMode = false;
+  private rerolls = 0;
+  private banishes = 0;
   private shownChoices: unknown = null;
   private last = '';
   private bannerUntil = 0;
@@ -44,6 +50,9 @@ export class Hud {
 
   constructor(
     private onChoose: (i: number) => void,
+    private onBanish: (i: number) => void,
+    private onReroll: () => void,
+    private onSkip: () => void,
     private onRestart: () => void,
     private onResume: () => void,
     private onPauseToggle: () => void,
@@ -90,14 +99,60 @@ export class Hud {
       this.saveAudioPrefs();
       this.updateAudioLabels();
     });
+    this.rerollBtn.addEventListener('click', () => {
+      if (this.rerolls <= 0) return;
+      audio.sfx('click');
+      this.onReroll();
+    });
+    this.banishBtn.addEventListener('click', () => {
+      if (this.banishes <= 0) return;
+      audio.sfx('click');
+      this.setBanishMode(!this.banishMode);
+    });
+    this.skipBtn.addEventListener('click', () => {
+      audio.sfx('click');
+      this.setBanishMode(false);
+      this.onSkip();
+    });
     window.addEventListener('keydown', (e) => {
-      if (!this.levelup.hidden && /^Digit[1-3]$/.test(e.code)) {
-        audio.sfx('select');
-        this.onChoose(Number(e.code.slice(5)) - 1);
+      if (!this.levelup.hidden) {
+        if (/^Digit[1-3]$/.test(e.code)) {
+          const i = Number(e.code.slice(5)) - 1;
+          if (this.banishMode) {
+            audio.sfx('click');
+            this.setBanishMode(false);
+            this.onBanish(i);
+          } else {
+            audio.sfx('select');
+            this.onChoose(i);
+          }
+        } else if (e.code === 'KeyR') {
+          if (this.rerolls > 0) {
+            audio.sfx('click');
+            this.onReroll();
+          }
+        } else if (e.code === 'KeyB') {
+          if (this.banishes > 0) {
+            audio.sfx('click');
+            this.setBanishMode(!this.banishMode);
+          }
+        } else if (e.code === 'KeyS') {
+          audio.sfx('click');
+          this.setBanishMode(false);
+          this.onSkip();
+        } else if (e.code === 'Escape' && this.banishMode) {
+          this.setBanishMode(false);
+        }
       }
       if (!this.death.hidden && (e.code === 'Enter' || e.code === 'Space')) this.onRestart();
       if (!this.victory.hidden && (e.code === 'Enter' || e.code === 'Space')) this.onRestart();
     });
+  }
+
+  private setBanishMode(on: boolean): void {
+    this.banishMode = on;
+    this.banishBtn.classList.toggle('active', on);
+    for (const card of Array.from(this.cards.children)) card.classList.toggle('banish-target', on);
   }
 
   private saveAudioPrefs(): void {
@@ -167,12 +222,23 @@ export class Hud {
       this.dashPip.classList.toggle('ready', dashReady);
     }
 
+    if (w.state === 'levelup') {
+      this.rerolls = w.rerolls;
+      this.banishes = w.banishes;
+      this.rerollBtn.textContent = `Reroll (${w.rerolls})`;
+      this.banishBtn.textContent = `Banish (${w.banishes})`;
+      this.rerollBtn.disabled = w.rerolls <= 0;
+      this.banishBtn.disabled = w.banishes <= 0;
+    } else if (this.banishMode) {
+      this.setBanishMode(false);
+    }
+
     if (w.state === 'levelup' && this.shownChoices !== w.choices) {
       this.shownChoices = w.choices;
       this.cards.replaceChildren(
         ...w.choices.map((u, i) => {
           const b = document.createElement('button');
-          b.className = `card ${u.kind}`;
+          b.className = `card ${u.kind}${this.banishMode ? ' banish-target' : ''}`;
           const rank = (w.ranks[u.id] ?? 0) + 1;
           b.innerHTML = `<span class="key">${i + 1}</span><span class="tag"></span><h3></h3><p></p><span class="rank"></span>`;
           b.querySelector('.tag')!.textContent = KIND_TAG[u.kind] ?? u.kind;
@@ -180,8 +246,14 @@ export class Hud {
           b.querySelector('p')!.textContent = u.desc(rank);
           b.querySelector('.rank')!.textContent = rank === 1 ? 'New' : `Rank ${rank}`;
           b.addEventListener('click', () => {
-            audio.sfx('select');
-            this.onChoose(i);
+            if (this.banishMode) {
+              audio.sfx('click');
+              this.setBanishMode(false);
+              this.onBanish(i);
+            } else {
+              audio.sfx('select');
+              this.onChoose(i);
+            }
           });
           return b;
         }),

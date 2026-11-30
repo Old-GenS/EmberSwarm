@@ -104,6 +104,7 @@ export interface SimEvents {
   telegraphs: number; // damaging hazards that just appeared (boss telegraphs)
   charges: number; // chargers that started a telegraph this frame
   fuses: number; // bombers that lit their fuse this frame
+  rerolls: number; // level-up rerolls spent this frame
 }
 
 export class World {
@@ -148,6 +149,12 @@ export class World {
   xp = 0;
   xpNext = xpForLevel(1);
   pendingLevels = 0;
+  /** Level-up reroll charges left; a chest grants one more. */
+  rerolls = 2;
+  /** Level-up banish charges left. */
+  banishes = 2;
+  /** Upgrade ids the player has banished; never offered again this run. */
+  banished: string[] = [];
   stats: PlayerStats;
   ranks: Record<string, number> = { 'ember-bolt': 1 };
   choices: UpgradeDef[] = [];
@@ -309,6 +316,7 @@ export class World {
     telegraphs: 0,
     charges: 0,
     fuses: 0,
+    rerolls: 0,
   };
 
   constructor(seed = 1, heroId = 'pyromancer') {
@@ -408,6 +416,7 @@ export class World {
     e.telegraphs = 0;
     e.charges = 0;
     e.fuses = 0;
+    e.rerolls = 0;
   }
 
   // ---------------------------------------------------------------- player
@@ -1341,6 +1350,7 @@ export class World {
         this.cFree.push(c);
         this.chestCount--;
         this.pendingLevels++;
+        this.rerolls++;
         this.events.chests++;
         continue;
       }
@@ -1380,6 +1390,34 @@ export class World {
     const u = this.choices[index];
     if (!u) return;
     applyUpgrade(this, u.id);
+    this.choices = [];
+    this.pendingLevels--;
+    this.state = 'playing';
+    if (this.pendingLevels > 0) this.openLevelUp();
+  }
+
+  /** Spend one reroll charge to replace the current offers. */
+  reroll(): void {
+    if (this.state !== 'levelup' || this.rerolls <= 0) return;
+    this.rerolls--;
+    this.choices = rollChoices(this);
+    this.events.rerolls++;
+  }
+
+  /** Ban a choice for the rest of the run and roll a fresh set (free). */
+  banish(index: number): void {
+    if (this.state !== 'levelup' || this.banishes <= 0) return;
+    const u = this.choices[index];
+    if (!u) return;
+    this.banishes--;
+    this.banished.push(u.id);
+    this.choices = rollChoices(this);
+  }
+
+  /** Forgo the offer for 15 hp and close this level-up. */
+  skip(): void {
+    if (this.state !== 'levelup') return;
+    this.hp = Math.min(this.stats.maxHp, this.hp + 15);
     this.choices = [];
     this.pendingLevels--;
     this.state = 'playing';
