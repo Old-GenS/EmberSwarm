@@ -176,6 +176,11 @@ function director(): string | null {
       continue;
     }
     if (w.state !== 'playing') break;
+    // Clot deaths spawn imps (a new behaviour), which are not director spawns.
+    // Keep clots alive across the lull so this still measures the rate table.
+    if (w.time > 569.9) {
+      for (let i = 0; i < MAX_ENEMIES; i++) if (w.ealive[i] && w.etype[i] === 8) w.ehp[i] = 1e9;
+    }
     const window = w.time > 570.1 && w.time < 599.9;
     if (window) before.set(w.ealive);
     w.step(botInput(w));
@@ -443,6 +448,121 @@ function dashCooldown(): string | null {
   return extra === 1 ? null : `${extra} further dashes by 2.6 s, expected 1`;
 }
 
+function charger(): string | null {
+  const w = make(1, true);
+  w.weaponsEnabled = false;
+  const i = put(w, 4, 100, 200, 0);
+  let telegraphAt = -1;
+  let dashStep = -1;
+  let dashX = 0;
+  let dashY = 0;
+  for (let s = 1; s <= 420; s++) {
+    w.step(STILL);
+    if (telegraphAt < 0 && w.echarge[i] === 1) telegraphAt = s;
+    if (w.echarge[i] === 2 && dashStep < 0) {
+      dashStep = s;
+      dashX = w.ex[i];
+      dashY = w.ey[i];
+    }
+    if (dashStep >= 0 && s - dashStep >= 36) {
+      const moved = Math.hypot(w.ex[i] - dashX, w.ey[i] - dashY);
+      if (moved >= 200) return null;
+    }
+    if (telegraphAt < 0 && s > 360) return 'no telegraph within 6 s';
+  }
+  if (telegraphAt < 0) return 'never entered telegraph';
+  if (dashStep < 0) return 'telegraph never became a dash';
+  const moved = Math.hypot(w.ex[i] - dashX, w.ey[i] - dashY);
+  return `moved only ${moved.toFixed(1)} units within 0.6 s of the dash`;
+}
+
+function caster(): string | null {
+  const w = make(1, true);
+  w.weaponsEnabled = false;
+  const i = put(w, 5, 100, 150, 0);
+  let grew = false;
+  let fan = 0;
+  for (let s = 1; s <= 360; s++) {
+    w.step(STILL);
+    const d = Math.hypot(w.ex[i] - w.px, w.ey[i] - w.py);
+    if (d > 250) grew = true;
+    if (w.events.enemyShots > fan) fan = w.events.enemyShots;
+    w.clearEvents();
+    if (grew && fan >= 3) return null;
+  }
+  if (!grew) return 'caster never opened the distance past 250';
+  return `only ${fan} enemy shots in one step`;
+}
+
+function bomber(): string | null {
+  const w = make(1, true);
+  w.weaponsEnabled = false;
+  const b = put(w, 6, 100, 120, 0);
+  const impA = put(w, 0, 1, 0, 0);
+  const impB = put(w, 0, 1, 10, 0);
+  let sawHazard = false;
+  for (let s = 1; s <= 300; s++) {
+    w.step(STILL);
+    if (w.hazards.some((h) => h.alive && h.damage === 20)) sawHazard = true;
+    w.clearEvents();
+    if (sawHazard && !w.ealive[b] && !w.ealive[impA] && !w.ealive[impB]) return null;
+  }
+  if (!sawHazard) return 'bomber never lit a hazard';
+  if (w.ealive[b]) return 'bomber survived its own fuse';
+  return 'an imp next to the blast survived';
+}
+
+function crawler(): string | null {
+  const w = make(1, true);
+  w.weaponsEnabled = false;
+  put(w, 7, 100, 300, 0);
+  for (let s = 0; s < 120; s++) {
+    w.step(STILL);
+    w.clearEvents();
+  }
+  let patches = 0;
+  let first = -1;
+  for (let i = 0; i < w.epatchAlive.length; i++) {
+    if (!w.epatchAlive[i]) continue;
+    patches++;
+    if (first < 0) first = i;
+  }
+  if (patches < 3) return `only ${patches} enemy patches after 2 s`;
+  if (first < 0) return 'no live patch to stand in';
+  w.px = w.epatchX[first];
+  w.py = w.epatchY[first];
+  w.invulnerable = false;
+  w.hp = 1e6;
+  w.iframes = 0;
+  w.lastHurtBy = 'none';
+  const hp0 = w.hp;
+  w.step(STILL);
+  if (w.hp >= hp0) return 'standing in a patch did not hurt the player';
+  return (w.lastHurtBy as string) === 'hazard' ? null : `lastHurtBy was ${w.lastHurtBy}`;
+}
+
+function clot(): string | null {
+  const w = make(1, true);
+  w.weaponsEnabled = false;
+  const c = put(w, 8, 100, 100, 0);
+  const cx = w.ex[c];
+  const cy = w.ey[c];
+  w.ehp[c] = 1;
+  w.damageEnemy(c, 10, 0, 0, 'bolt');
+  if (w.ealive[c]) return 'clot survived a killing blow';
+  let imps = 0;
+  let bad = 0;
+  for (let k = 0; k < w.aliveList.length; k++) {
+    const i = w.aliveList[k];
+    if (w.etype[i] !== 0) continue;
+    imps++;
+    const d = Math.hypot(w.ex[i] - cx, w.ey[i] - cy);
+    if (Math.abs(d - 20) > 0.5) bad++;
+  }
+  if (imps !== 3) return `${imps} imps spawned, expected exactly 3`;
+  return bad === 0 ? null : `${bad} imps were not 20 units from the clot`;
+}
+
 const SCENARIOS: [string, () => string | null][] = [
   ['chain', chain],
   ['orbit', orbit],
@@ -465,6 +585,11 @@ const SCENARIOS: [string, () => string | null][] = [
   ['dash-move', dashMove],
   ['dash-invuln', dashInvuln],
   ['dash-cooldown', dashCooldown],
+  ['charger', charger],
+  ['caster', caster],
+  ['bomber', bomber],
+  ['crawler', crawler],
+  ['clot', clot],
 ];
 
 let failed = false;

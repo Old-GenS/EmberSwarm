@@ -191,6 +191,23 @@ export function bakeEnemyShot(): Texture {
   return Texture.from(c);
 }
 
+/** Charger telegraph: a soft red-orange 256x16 line, drawn from its left edge. */
+export function bakeChargerLine(): Texture {
+  const W = 256;
+  const H = 16;
+  const [c, ctx] = canvas(W, H);
+  for (let x = 0; x < W; x++) {
+    const along = Math.sin((x / W) * Math.PI);
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, 'rgba(255,80,30,0)');
+    g.addColorStop(0.5, `rgba(255,150,90,${(0.75 * along).toFixed(3)})`);
+    g.addColorStop(1, 'rgba(255,80,30,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(x, 0, 1, H);
+  }
+  return Texture.from(c);
+}
+
 /** Telegraphed circle hazard: translucent fill with a hot rim. */
 export function bakeHazardCircle(): Texture {
   const S = 128;

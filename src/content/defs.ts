@@ -17,6 +17,8 @@ export interface EnemyDef {
   id: string;
   name: string;
   sprite: string;
+  /** Ember tint applied to the borrowed sprite (hit flash/burn/windup still take precedence). */
+  tint?: number;
   height: number;
   radius: number;
   speed: number;
@@ -36,10 +38,61 @@ export const ENEMIES: EnemyDef[] = [
   { id: 'ash-hound', name: 'Ash Hound', sprite: 'ash-hound', height: 40, radius: 12, speed: 104, hp: 16, damage: 8, xp: 2, mass: 1.4 },
   { id: 'magma-brute', name: 'Magma Brute', sprite: 'magma-brute', height: 64, radius: 19, speed: 52, hp: 90, damage: 15, xp: 6, mass: 5 },
   { id: 'molten-warden', name: 'The Molten Warden', sprite: 'molten-warden', height: 110, radius: 30, speed: 46, hp: TUNING.bossHp, damage: 25, xp: 0, mass: 50 },
+  { id: 'ember-charger', name: 'Ember Charger', sprite: 'rime-wolf', tint: 0xff9a6a, height: 42, radius: 13, speed: 70, hp: 30, damage: 12, xp: 3, mass: 1.6 },
+  { id: 'cinder-caster', name: 'Cinder Caster', sprite: 'drowned-acolyte', tint: 0xffb080, height: 46, radius: 12, speed: 60, hp: 24, damage: 6, xp: 3, mass: 1.2 },
+  { id: 'ash-bomber', name: 'Ash Bomber', sprite: 'spore-wisp', tint: 0xff7a3a, height: 34, radius: 10, speed: 95, hp: 14, damage: 0, xp: 2, mass: 0.8 },
+  { id: 'smoulder-crawler', name: 'Smoulder Crawler', sprite: 'bramble-stalker', tint: 0xff8a5a, height: 40, radius: 13, speed: 55, hp: 40, damage: 8, xp: 3, mass: 1.8 },
+  { id: 'magma-clot', name: 'Magma Clot', sprite: 'ice-golem', tint: 0xff6a3a, height: 56, radius: 17, speed: 48, hp: 70, damage: 12, xp: 5, mass: 4 },
 ];
 
 /** Enemy type index of the Molten Warden (appended after the regular roster). */
 export const BOSS_TYPE = 3;
+
+/** Behaviour constants for the Ashen Reach's five new enemy types (design values). */
+export const CHARGER = {
+  interval: 5,
+  firstMin: 2,
+  firstMax: 5,
+  range: 260,
+  telegraph: 0.6,
+  dashDistance: 240,
+  dashDuration: 0.4,
+};
+
+export const CASTER = {
+  farRange: 340,
+  nearRange: 260,
+  interval: 3.5,
+  firstMin: 2,
+  firstMax: 3.5,
+  castRange: 420,
+  windup: 0.4,
+  fanHalfAngle: (15 * Math.PI) / 180,
+  shots: 3,
+  speed: 120,
+  damage: 8,
+  life: 4,
+};
+
+export const BOMBER = {
+  range: 50,
+  fuse: 0.8,
+  radius: 70,
+  damage: 20,
+  explosionDamage: 40,
+};
+
+export const CRAWLER = {
+  interval: 0.5,
+  radius: 22,
+  life: 3,
+  damage: 5,
+};
+
+export const CLOT = {
+  imps: 3,
+  offset: 20,
+};
 
 /** Player dash: a short burst of movement with a brief invulnerability window. */
 export const DASH = {

@@ -6,6 +6,8 @@ import type { World } from './world';
 
 const RING_RADIUS = 420;
 const MAX_REGULAR = 700;
+/** Spawnable types in the order of a phase's eight-weight mix. */
+const MIX_TYPES = [0, 1, 2, 4, 5, 6, 7, 8];
 
 function fireEvent(w: World, index: number): void {
   const e = EVENTS[index];
@@ -68,11 +70,19 @@ export function updateDirector(w: World, dt: number): void {
       w.spawnAcc = 0;
       break;
     }
-    const sum = p.mix[0] + p.mix[1] + p.mix[2];
+    let sum = 0;
+    for (let k = 0; k < p.mix.length; k++) sum += p.mix[k];
     let type = 0;
     if (sum > 0) {
       const r = w.rng.next() * sum;
-      type = r < p.mix[0] ? 0 : r < p.mix[0] + p.mix[1] ? 1 : 2;
+      let acc = 0;
+      for (let k = 0; k < p.mix.length; k++) {
+        acc += p.mix[k];
+        if (r < acc) {
+          type = MIX_TYPES[k];
+          break;
+        }
+      }
     }
     w.spawnEnemy(type, hpMul);
   }

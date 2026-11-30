@@ -71,6 +71,18 @@ sfx telegraph
   tone sine 1580 dur=0.4 vol=0.02 verb=0.5
   limit voices=1 gap=0.3
 
+sfx charge
+  noise bandpass 260>1500 dur=0.35 vol=0.16 q=1.4
+  tone sine 62>105 dur=0.35 vol=0.10 verb=0.15
+  tone triangle 124>210 dur=0.3 vol=0.05
+  limit voices=2 gap=0.2
+
+sfx fuse
+  noise highpass 1400>4200 dur=0.6 vol=0.11
+  noise bandpass 2600>900 dur=0.55 vol=0.05 q=2
+  tone sine 58>44 dur=0.6 vol=0.06 verb=0.1
+  limit voices=2 gap=0.15
+
 sfx bell
   tone sine A4 dur=0.6 vol=0.035 verb=0.4
   tone sine 1214.4 dur=0.4 vol=0.012 verb=0.4

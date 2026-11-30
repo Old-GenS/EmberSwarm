@@ -10,19 +10,19 @@ export interface Phase {
   rate: [number, number];
   /** enemy hp multiplier at the start and end of the phase */
   hpMul: [number, number];
-  /** spawn weights for cinder imp / ash hound / magma brute */
-  mix: [number, number, number];
+  /** spawn weights for imp / hound / brute / charger / caster / bomber / crawler / clot */
+  mix: [number, number, number, number, number, number, number, number];
 }
 
 /** Base phase table; the exported PHASES applies the tuning multipliers once. */
 const BASE_PHASES: Phase[] = [
-  { from: 0, to: 60, rate: [0.8, 2.0], hpMul: [1.0, 1.0], mix: [100, 0, 0] },
-  { from: 60, to: 180, rate: [2.0, 4.0], hpMul: [1.0, 1.3], mix: [70, 30, 0] },
-  { from: 180, to: 300, rate: [4.0, 7.0], hpMul: [1.3, 1.8], mix: [55, 35, 10] },
-  { from: 300, to: 420, rate: [7.0, 10.0], hpMul: [1.8, 2.6], mix: [45, 35, 20] },
-  { from: 420, to: 570, rate: [10.0, 14.0], hpMul: [2.6, 3.6], mix: [40, 35, 25] },
-  { from: 570, to: 600, rate: [0, 0], hpMul: [3.6, 3.6], mix: [0, 0, 0] },
-  { from: 600, to: Infinity, rate: [1.5, 1.5], hpMul: [3.6, 3.6], mix: [60, 40, 0] },
+  { from: 0, to: 60, rate: [0.8, 2.0], hpMul: [1.0, 1.0], mix: [100, 0, 0, 0, 0, 0, 0, 0] },
+  { from: 60, to: 180, rate: [2.0, 4.0], hpMul: [1.0, 1.3], mix: [65, 25, 0, 10, 0, 0, 0, 0] },
+  { from: 180, to: 300, rate: [4.0, 7.0], hpMul: [1.3, 1.8], mix: [45, 25, 8, 10, 7, 5, 0, 0] },
+  { from: 300, to: 420, rate: [7.0, 10.0], hpMul: [1.8, 2.6], mix: [33, 22, 14, 10, 8, 7, 6, 0] },
+  { from: 420, to: 570, rate: [10.0, 14.0], hpMul: [2.6, 3.6], mix: [25, 20, 17, 10, 8, 8, 6, 6] },
+  { from: 570, to: 600, rate: [0, 0], hpMul: [3.6, 3.6], mix: [0, 0, 0, 0, 0, 0, 0, 0] },
+  { from: 600, to: Infinity, rate: [1.5, 1.5], hpMul: [3.6, 3.6], mix: [50, 30, 0, 10, 0, 10, 0, 0] },
 ];
 
 export const PHASES: Phase[] = BASE_PHASES.map((p) => {

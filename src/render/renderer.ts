@@ -1,12 +1,13 @@
 // PixiJS renderer. Reads World state each frame and mirrors it onto pooled sprites
 // (one sprite per sim slot). It never mutates the sim.
 import { Application, Container, Sprite, Texture, TilingSprite } from 'pixi.js';
-import { ENEMIES, REALM } from '../content/defs';
+import { CHARGER, ENEMIES, REALM } from '../content/defs';
 import { orbitPositions, meteorRadius } from '../sim/weapons';
 import {
   MAX_BULLETS,
   MAX_CHESTS,
   MAX_ENEMIES,
+  MAX_ENEMY_PATCHES,
   MAX_ENEMY_SHOTS,
   MAX_GEMS,
   MAX_HAZARDS,
@@ -15,6 +16,7 @@ import {
   type World,
 } from '../sim/world';
 import {
+  bakeChargerLine,
   bakeEnemyShot,
   bakeGem,
   bakeShade,
@@ -39,6 +41,7 @@ const ORBIT_SPRITES = 16;
 const DASH_GHOSTS = 4;
 const DASH_GHOST_INTERVAL = 0.04;
 const DASH_GHOST_LIFE = 0.2;
+const CHARGER_LINES = 64;
 
 interface Fx {
   sprite: Sprite;
@@ -83,6 +86,7 @@ export class Renderer {
   private shotTex!: Texture;
   private circleTex!: Texture;
   private coneTex!: Texture;
+  private chargerLineTex!: Texture;
   private ringTex!: Texture;
   private flareTex!: Texture;
 
@@ -97,6 +101,8 @@ export class Renderer {
   private meteorMarkers: Sprite[] = [];
   private meteorOrbs: Sprite[] = [];
   private patchSprites: Sprite[] = [];
+  private enemyPatchSprites: Sprite[] = [];
+  private chargerLines: Sprite[] = [];
   private orbitSprites: Sprite[] = [];
   private orbitBuf = new Float32Array(ORBIT_SPRITES * 2);
   private fx: Fx[] = [];
@@ -145,6 +151,7 @@ export class Renderer {
     this.shotTex = bakeEnemyShot();
     this.circleTex = bakeHazardCircle();
     this.coneTex = bakeHazardCone();
+    this.chargerLineTex = bakeChargerLine();
     const gemTex = bakeGem();
 
     this.ground = new TilingSprite({ texture: groundTex, width: 1, height: 1 });
@@ -245,10 +252,25 @@ export class Renderer {
     for (let i = 0; i < MAX_PATCHES; i++) {
       const p = new Sprite(this.circleTex);
       p.anchor.set(0.5);
-      p.tint = 0xff6a20;
+      p.tint = 0xffa040;
       p.visible = false;
       this.hazardLayer.addChild(p);
       this.patchSprites.push(p);
+    }
+    for (let i = 0; i < MAX_ENEMY_PATCHES; i++) {
+      const p = new Sprite(this.circleTex);
+      p.anchor.set(0.5);
+      p.tint = 0xff4a20;
+      p.visible = false;
+      this.hazardLayer.addChild(p);
+      this.enemyPatchSprites.push(p);
+    }
+    for (let i = 0; i < CHARGER_LINES; i++) {
+      const l = new Sprite(this.chargerLineTex);
+      l.anchor.set(0, 0.5);
+      l.visible = false;
+      this.hazardLayer.addChild(l);
+      this.chargerLines.push(l);
     }
     for (let i = 0; i < ORBIT_SPRITES; i++) {
       const s = new Sprite(this.boltTex);
@@ -336,6 +358,21 @@ export class Renderer {
       s.tint = h.damage === 0 ? 0xffd27a : 0xffffff;
     }
 
+    // Charger telegraph: a pooled line along the frozen dash direction.
+    let lineNext = 0;
+    for (const l of this.chargerLines) l.visible = false;
+    for (let k = 0; k < w.aliveList.length; k++) {
+      const i = w.aliveList[k];
+      if (w.echarge[i] !== 1 || lineNext >= this.chargerLines.length) continue;
+      const l = this.chargerLines[lineNext++];
+      const progress = 1 - Math.max(0, w.echargeTimer[i]) / CHARGER.telegraph;
+      l.visible = true;
+      l.position.set(w.ex[i], w.ey[i] - 8);
+      l.rotation = Math.atan2(w.echargeDirY[i], w.echargeDirX[i]);
+      l.scale.set(CHARGER.dashDistance / 256, 1.6);
+      l.alpha = 0.2 + 0.8 * progress;
+    }
+
     // Cinderfall patches: dim hot ground, fading in the last half second.
     for (let i = 0; i < MAX_PATCHES; i++) {
       const s = this.patchSprites[i];
@@ -347,6 +384,19 @@ export class Renderer {
       s.position.set(w.patchX[i], w.patchY[i]);
       s.scale.set(w.patchR[i] / 62);
       s.alpha = 0.3 * Math.min(1, w.patchLife[i] / 0.5);
+    }
+
+    // Enemy ground patches: hostile red, fading in their last half second.
+    for (let i = 0; i < MAX_ENEMY_PATCHES; i++) {
+      const s = this.enemyPatchSprites[i];
+      if (!w.epatchAlive[i]) {
+        s.visible = false;
+        continue;
+      }
+      s.visible = true;
+      s.position.set(w.epatchX[i], w.epatchY[i]);
+      s.scale.set(w.epatchR[i] / 62);
+      s.alpha = 0.35 * Math.min(1, w.epatchLife[i] / 0.5);
     }
 
     // Brimstone Bell: a gold ground marker plus the falling orb.
@@ -387,7 +437,7 @@ export class Renderer {
       s.visible = true;
       shd.visible = true;
       s.texture = w.eflash[i] > 0 ? art.flash : art.normal;
-      let tint = 0xffffff;
+      let tint = def.tint ?? 0xffffff;
       if (w.eburn[i] > 0) tint = 0xffa070;
       if (elite) tint = 0xffd27a;
       if (winding) tint = 0xff4020;

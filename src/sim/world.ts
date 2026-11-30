@@ -5,8 +5,8 @@
 // screen full of enemies costs no allocation per frame. Slots are reused; the
 // renderer keeps one sprite per slot.
 
-import { DASH, ENEMIES, HEROES, IMP_SPIT, type HeroDef } from '../content/defs';
-import { EVENTS } from '../content/waves';
+import { BOMBER, CASTER, CHARGER, CLOT, CRAWLER, DASH, ENEMIES, HEROES, IMP_SPIT, type HeroDef } from '../content/defs';
+import { EVENTS, hpMulAt } from '../content/waves';
 import { TUNING } from '../content/tuning';
 import { applyUpgrade, rollChoices, type UpgradeDef } from './upgrades';
 import { updateDirector } from './director';
@@ -24,8 +24,15 @@ export const MAX_HAZARDS = 32;
 export const MAX_CHESTS = 8;
 export const MAX_METEORS = 32;
 export const MAX_PATCHES = 32;
+export const MAX_ENEMY_PATCHES = 128;
 
 export const PLAYER_IFRAMES = 0.45;
+
+const CHARGER_TYPE = 4;
+const CASTER_TYPE = 5;
+const BOMBER_TYPE = 6;
+const CRAWLER_TYPE = 7;
+const CLOT_TYPE = 8;
 
 const CELL = 64;
 const GRID_W = 64; // cells per side; the grid window is centred on the player
@@ -70,6 +77,8 @@ export interface Hazard {
   damage: number;
   alive: boolean;
   born: number;
+  /** Enemy that owns this hazard (-1 for the boss), used by the Ash Bomber fuse. */
+  owner: number;
 }
 
 /** Things that happened this frame, for the renderer and (later) audio. Cleared by the consumer. */
@@ -91,6 +100,8 @@ export interface SimEvents {
   gemsPicked: number;
   chests: number;
   telegraphs: number; // damaging hazards that just appeared (boss telegraphs)
+  charges: number; // chargers that started a telegraph this frame
+  fuses: number; // bombers that lit their fuse this frame
 }
 
 export class World {
@@ -157,6 +168,17 @@ export class World {
   espit = new Float32Array(MAX_ENEMIES); // seconds until next spit attempt
   ewind = new Float32Array(MAX_ENEMIES); // seconds of spit windup left
   ehitCd = new Float32Array(MAX_ENEMIES); // orbit per-enemy hit cooldown
+  echarge = new Uint8Array(MAX_ENEMIES); // 0 idle, 1 telegraph, 2 dashing
+  echargeDirX = new Float32Array(MAX_ENEMIES);
+  echargeDirY = new Float32Array(MAX_ENEMIES);
+  echargeTimer = new Float32Array(MAX_ENEMIES); // seconds left in the current charge state
+  echargeCd = new Float32Array(MAX_ENEMIES); // seconds until the next telegraph attempt
+  ecastCd = new Float32Array(MAX_ENEMIES); // caster seconds until the next fan attempt
+  ecastStrafe = new Int8Array(MAX_ENEMIES); // caster fixed strafe side (-1 or +1)
+  ebombFuse = new Uint8Array(MAX_ENEMIES); // bomber has lit its fuse (stops moving)
+  ehazard = new Int16Array(MAX_ENEMIES); // bomber's fuse hazard slot (-1 when none)
+  enogem = new Uint8Array(MAX_ENEMIES); // death drops no gem (bomber's own explosion)
+  ecrawl = new Float32Array(MAX_ENEMIES); // crawler seconds until the next ground patch
   orbitCd = new Float32Array(16); // wheel-of-cinders per-ember cooldown
   erad = new Float32Array(MAX_ENEMIES); // collision radius (elite-scaled)
   emass = new Float32Array(MAX_ENEMIES);
@@ -200,6 +222,15 @@ export class World {
   patchTick = new Float32Array(MAX_PATCHES);
   patchAlive = new Uint8Array(MAX_PATCHES);
   patchNext = 0;
+
+  // Enemy ground patches (Smoulder Crawler): separate pool, ring buffer.
+  epatchX = new Float32Array(MAX_ENEMY_PATCHES);
+  epatchY = new Float32Array(MAX_ENEMY_PATCHES);
+  epatchR = new Float32Array(MAX_ENEMY_PATCHES);
+  epatchLife = new Float32Array(MAX_ENEMY_PATCHES);
+  epatchMax = new Float32Array(MAX_ENEMY_PATCHES);
+  epatchAlive = new Uint8Array(MAX_ENEMY_PATCHES);
+  epatchNext = 0;
 
   // Enemy shots
   sx = new Float32Array(MAX_ENEMY_SHOTS);
@@ -270,6 +301,8 @@ export class World {
     gemsPicked: 0,
     chests: 0,
     telegraphs: 0,
+    charges: 0,
+    fuses: 0,
   };
 
   constructor(seed = 1, heroId = 'pyromancer') {
@@ -306,6 +339,7 @@ export class World {
         damage: 0,
         alive: false,
         born: 0,
+        owner: -1,
       });
     }
   }
@@ -332,6 +366,7 @@ export class World {
     this.moveBullets(dt);
     this.updateEnemyShots(dt);
     this.updateHazards(dt);
+    this.updateEnemyPatches(dt);
     this.updateGems(dt);
     this.updateChests(dt);
     this.contactDamage(dt);
@@ -364,6 +399,8 @@ export class World {
     e.gemsPicked = 0;
     e.chests = 0;
     e.telegraphs = 0;
+    e.charges = 0;
+    e.fuses = 0;
   }
 
   // ---------------------------------------------------------------- player
@@ -448,6 +485,17 @@ export class World {
     this.eelite[i] = 0;
     this.ewind[i] = 0;
     this.ehitCd[i] = 0;
+    this.echarge[i] = 0;
+    this.echargeDirX[i] = 0;
+    this.echargeDirY[i] = 0;
+    this.echargeTimer[i] = 0;
+    this.echargeCd[i] = type === CHARGER_TYPE ? this.rng.range(CHARGER.firstMin, CHARGER.firstMax) : 0;
+    this.ecastCd[i] = type === CASTER_TYPE ? this.rng.range(CASTER.firstMin, CASTER.firstMax) : 0;
+    this.ecastStrafe[i] = type === CASTER_TYPE ? (this.rng.next() < 0.5 ? -1 : 1) : 0;
+    this.ebombFuse[i] = 0;
+    this.ehazard[i] = -1;
+    this.enogem[i] = 0;
+    this.ecrawl[i] = type === CRAWLER_TYPE ? CRAWLER.interval : 0;
     this.erad[i] = ENEMIES[type].radius;
     this.emass[i] = ENEMIES[type].mass;
     this.espit[i] = type === 0 ? this.rng.range(IMP_SPIT.minGap, IMP_SPIT.maxGap) : 0;
@@ -473,7 +521,22 @@ export class World {
       this.alivePos[last] = pos;
     }
     this.enemyCount--;
+    // Killed before the fuse ends: the hazard goes away and the gem drops normally.
+    if (type === BOMBER_TYPE) {
+      if (this.ehazard[i] >= 0) {
+        this.hazards[this.ehazard[i]].alive = false;
+        this.ehazard[i] = -1;
+      }
+      this.ebombFuse[i] = 0;
+    }
     onEnemyKilled(this, i, source, bullet);
+    if (type === CLOT_TYPE) {
+      const hpMul = hpMulAt(this.time);
+      for (let k = 0; k < CLOT.imps; k++) {
+        const a = (k / CLOT.imps) * Math.PI * 2;
+        this.spawnEnemy(0, hpMul, x + Math.cos(a) * CLOT.offset, y + Math.sin(a) * CLOT.offset);
+      }
+    }
     this.eFree.push(i);
     this.kills++;
     this.events.kills.push(x, y, type);
@@ -483,9 +546,9 @@ export class World {
       this.state = 'won';
     }
     if (elite) {
-      this.spawnGem(x, y, def.xp * 10);
+      if (!this.enogem[i]) this.spawnGem(x, y, def.xp * 10);
       this.spawnChest(x, y);
-    } else {
+    } else if (!this.enogem[i]) {
       this.spawnGem(x, y, def.xp);
     }
   }
@@ -583,9 +646,11 @@ export class World {
     for (let k = 0; k < this.aliveList.length; k++) {
       const i = this.aliveList[k];
       if (this.eflash[i] > 0) this.eflash[i] -= dt;
-      if (this.ewind[i] > 0) continue; // winding up a spit: stands still
       if (i === this.bossSlot && this.bossHold) continue;
-      const def = ENEMIES[this.etype[i]];
+      const type = this.etype[i];
+      // Spit windup stands still (the caster handles its own ewind below).
+      if (this.ewind[i] > 0 && type !== CASTER_TYPE) continue;
+      const def = ENEMIES[type];
       const speed = def.speed * (this.eelite[i] ? 1.1 : 1);
       let dx = px - this.ex[i];
       let dy = py - this.ey[i];
@@ -600,11 +665,95 @@ export class World {
         this.ey[i] = py + Math.sin(ang) * SPAWN_RADIUS_MAX;
         continue;
       }
+
+      if (type === CHARGER_TYPE) {
+        const state = this.echarge[i];
+        if (state === 1) {
+          // Telegraph: stand still, direction frozen at the start.
+          this.echargeTimer[i] -= dt;
+          if (this.echargeTimer[i] <= 0) {
+            this.echarge[i] = 2;
+            this.echargeTimer[i] = CHARGER.dashDuration;
+          }
+          continue;
+        }
+        if (state === 2) {
+          const dashSpeed = CHARGER.dashDistance / CHARGER.dashDuration;
+          this.ex[i] += this.echargeDirX[i] * dashSpeed * dt;
+          this.ey[i] += this.echargeDirY[i] * dashSpeed * dt;
+          this.echargeTimer[i] -= dt;
+          if (this.echargeTimer[i] <= 0) {
+            this.echarge[i] = 0;
+            this.echargeTimer[i] = 0;
+            this.echargeCd[i] = CHARGER.interval;
+          }
+          continue;
+        }
+        if (this.echargeCd[i] > 0) this.echargeCd[i] -= dt;
+        if (this.echargeCd[i] <= 0 && d <= CHARGER.range && d > 0.001) {
+          this.echarge[i] = 1;
+          this.echargeTimer[i] = CHARGER.telegraph;
+          this.echargeDirX[i] = dx / d;
+          this.echargeDirY[i] = dy / d;
+          this.events.charges++;
+          continue;
+        }
+      } else if (type === CASTER_TYPE) {
+        if (this.ewind[i] > 0) {
+          this.ewind[i] -= dt;
+          if (this.ewind[i] <= 0) {
+            this.ewind[i] = 0;
+            this.fireCasterFan(i);
+            this.ecastCd[i] = CASTER.interval;
+          }
+          continue;
+        }
+        this.ecastCd[i] -= dt;
+        if (this.ecastCd[i] <= 0 && d <= CASTER.castRange && d > 0.001) {
+          this.ewind[i] = CASTER.windup;
+          continue;
+        }
+      } else if (type === BOMBER_TYPE) {
+        if (this.ebombFuse[i]) continue; // planted: waits for the fuse to burn down
+        if (d <= BOMBER.range) {
+          const h = this.addHazard('circle', this.ex[i], this.ey[i], BOMBER.radius, 0, 0, BOMBER.fuse, BOMBER.damage, i);
+          if (h >= 0) {
+            this.ebombFuse[i] = 1;
+            this.ehazard[i] = h;
+            this.events.fuses++;
+            continue;
+          }
+        }
+      } else if (type === CRAWLER_TYPE) {
+        this.ecrawl[i] -= dt;
+        if (this.ecrawl[i] <= 0) {
+          this.spawnEnemyPatch(this.ex[i], this.ey[i]);
+          this.ecrawl[i] += CRAWLER.interval;
+        }
+      }
+
       if (d > 0.001) {
         dx /= d;
         dy /= d;
-        this.ex[i] += dx * speed * dt;
-        this.ey[i] += dy * speed * dt;
+        if (type === CASTER_TYPE) {
+          let mx = dx;
+          let my = dy;
+          if (d > CASTER.farRange) {
+            // close the gap
+          } else if (d < CASTER.nearRange) {
+            mx = -dx;
+            my = -dy;
+          } else {
+            // strafe around the player
+            mx = -dy * this.ecastStrafe[i];
+            my = dx * this.ecastStrafe[i];
+          }
+          this.ex[i] += mx * speed * dt;
+          this.ey[i] += my * speed * dt;
+        } else {
+          this.ex[i] += dx * speed * dt;
+          this.ey[i] += dy * speed * dt;
+        }
       }
     }
     // Separation: push overlapping neighbours apart, heavier ones push harder.
@@ -652,6 +801,71 @@ export class World {
     }
   }
 
+  private fireCasterFan(i: number): void {
+    const dx = this.px - this.ex[i];
+    const dy = this.py - this.ey[i];
+    const base = Math.atan2(dy, dx);
+    for (let k = 0; k < CASTER.shots; k++) {
+      const a = base + (k - (CASTER.shots - 1) / 2) * CASTER.fanHalfAngle;
+      this.spawnEnemyShot(this.ex[i], this.ey[i] - 14, Math.cos(a) * CASTER.speed, Math.sin(a) * CASTER.speed, CASTER.damage, CASTER.life);
+    }
+  }
+
+  private spawnEnemyPatch(x: number, y: number): void {
+    const i = this.epatchNext;
+    this.epatchNext = (this.epatchNext + 1) % MAX_ENEMY_PATCHES;
+    this.epatchX[i] = x;
+    this.epatchY[i] = y;
+    this.epatchR[i] = CRAWLER.radius;
+    this.epatchLife[i] = CRAWLER.life;
+    this.epatchMax[i] = CRAWLER.life;
+    this.epatchAlive[i] = 1;
+  }
+
+  private updateEnemyPatches(dt: number): void {
+    for (let i = 0; i < MAX_ENEMY_PATCHES; i++) {
+      if (!this.epatchAlive[i]) continue;
+      this.epatchLife[i] -= dt;
+      if (this.epatchLife[i] <= 0) {
+        this.epatchAlive[i] = 0;
+        continue;
+      }
+      if (!this.playerCanBeHurt()) continue;
+      const dx = this.px - this.epatchX[i];
+      const dy = this.py - this.epatchY[i];
+      const r = this.epatchR[i];
+      if (dx * dx + dy * dy >= r * r) continue;
+      this.hp -= CRAWLER.damage;
+      this.damageTaken += CRAWLER.damage;
+      this.lastHurtBy = 'hazard';
+      this.iframes = PLAYER_IFRAMES;
+      this.events.playerHurt++;
+      break;
+    }
+  }
+
+  /** The Ash Bomber's fuse: hurts the player via its hazard, and nearby enemies on detonation. */
+  private explodeBomber(i: number): void {
+    this.ehazard[i] = -1;
+    this.ebombFuse[i] = 0;
+    if (!this.ealive[i]) return;
+    const x = this.ex[i];
+    const y = this.ey[i];
+    const r = BOMBER.radius;
+    this.events.explosions.push(x, y, r);
+    // It dies without dropping a gem, including if a chained pyre kills it during this blast.
+    this.enogem[i] = 1;
+    // Reverse so a killed imp's slot swap cannot make the loop skip another imp.
+    for (let k = this.aliveList.length - 1; k >= 0; k--) {
+      const j = this.aliveList[k];
+      if (j === i || !this.ealive[j]) continue;
+      const dx = this.ex[j] - x;
+      const dy = this.ey[j] - y;
+      if (dx * dx + dy * dy <= r * r) this.damageEnemy(j, BOMBER.explosionDamage, 0, 0, 'explosion', -1, true);
+    }
+    this.damageEnemy(i, this.ehp[i] + 1, 0, 0, 'explosion', -1, true);
+  }
+
   private contactDamage(_dt: number): void {
     if (!this.playerCanBeHurt()) return;
     const pr = this.hero.radius;
@@ -661,6 +875,7 @@ export class World {
       const dx = this.ex[i] - this.px;
       const dy = this.ey[i] - this.py;
       if (dx * dx + dy * dy < r * r) {
+        if (ENEMIES[this.etype[i]].damage <= 0) return; // harmless contact (Ash Bomber)
         hit = i;
         return true;
       }
@@ -678,9 +893,9 @@ export class World {
 
   // ---------------------------------------------------------------- damage
 
-  damageEnemy(i: number, dmg: number, kx = 0, ky = 0, source: DamageSource = 'bolt', bullet = -1): void {
+  damageEnemy(i: number, dmg: number, kx = 0, ky = 0, source: DamageSource = 'bolt', bullet = -1, ignoreBigTarget = false): void {
     if (!this.ealive[i]) return;
-    if (this.eelite[i] === 1 || i === this.bossSlot) dmg *= TUNING.bigTargetMul[source];
+    if (!ignoreBigTarget && (this.eelite[i] === 1 || i === this.bossSlot)) dmg *= TUNING.bigTargetMul[source];
     this.ehp[i] -= dmg;
     if (source !== 'burn') {
       // Burn ticks every step: flashing or logging a hit per tick would keep the enemy white.
@@ -941,7 +1156,7 @@ export class World {
 
   // ---------------------------------------------------------------- hazards
 
-  addHazard(kind: HazardKind, x: number, y: number, r: number, angle: number, arc: number, telegraph: number, damage: number): boolean {
+  addHazard(kind: HazardKind, x: number, y: number, r: number, angle: number, arc: number, telegraph: number, damage: number, owner = -1): number {
     for (let i = 0; i < this.hazards.length; i++) {
       const h = this.hazards[i];
       if (h.alive) continue;
@@ -956,10 +1171,11 @@ export class World {
       h.damage = damage;
       h.born = this.time;
       h.alive = true;
+      h.owner = owner;
       if (damage > 0) this.events.telegraphs++;
-      return true;
+      return i;
     }
-    return false;
+    return -1;
   }
 
   private updateHazards(dt: number): void {
@@ -988,6 +1204,7 @@ export class World {
       }
       this.events.hazardHits.push(h.x, h.y, h.r);
       h.alive = false;
+      if (h.owner >= 0 && this.ealive[h.owner] && this.etype[h.owner] === BOMBER_TYPE) this.explodeBomber(h.owner);
     }
   }
 

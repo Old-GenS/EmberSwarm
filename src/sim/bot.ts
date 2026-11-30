@@ -1,6 +1,6 @@
 // A simple kiting bot, used by the headless sim check and by ?bot=1 in the browser.
 import { requirementsMet } from './upgrades';
-import { MAX_CHESTS, MAX_ENEMY_SHOTS, MAX_GEMS, type Input, type World } from './world';
+import { MAX_CHESTS, MAX_ENEMY_PATCHES, MAX_ENEMY_SHOTS, MAX_GEMS, type Input, type World } from './world';
 
 /** Preferred level-up order: resonances first, then the build that enables them. */
 export const BOT_PRIORITY: string[] = [
@@ -373,6 +373,36 @@ function enemyShotDanger(w: World, px: number, py: number, horizon: number): num
     const dx = px - (w.sx[i] + w.svx[i] * horizon);
     const dy = py - (w.sy[i] + w.svy[i] * horizon);
     score += (3 * w.sdmg[i]) / Math.max(dx * dx + dy * dy, 64);
+  }
+  return score;
+}
+
+/** Smoulder Crawler ground patches near a predicted position: 0.05 each. */
+function enemyPatchDanger(w: World, px: number, py: number): number {
+  let score = 0;
+  for (let i = 0; i < MAX_ENEMY_PATCHES; i++) {
+    if (!w.epatchAlive[i]) continue;
+    const dx = px - w.epatchX[i];
+    const dy = py - w.epatchY[i];
+    if (dx * dx + dy * dy <= 30 * 30) score += 0.05;
+  }
+  return score;
+}
+
+/** Chargers in telegraph or dash: a 240-unit line, 26 units wide, is dangerous. */
+function chargerLineDanger(w: World, px: number, py: number): number {
+  let score = 0;
+  for (let k = 0; k < w.aliveList.length; k++) {
+    const i = w.aliveList[k];
+    if (w.echarge[i] !== 1 && w.echarge[i] !== 2) continue;
+    const dx = px - w.ex[i];
+    const dy = py - w.ey[i];
+    const ux = w.echargeDirX[i];
+    const uy = w.echargeDirY[i];
+    const along = dx * ux + dy * uy;
+    if (along < 0 || along > 240) continue;
+    const perp = Math.abs(dx * uy - dy * ux);
+    if (perp <= 13) score += 0.2;
   }
   return score;
 }
