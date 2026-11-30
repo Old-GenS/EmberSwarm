@@ -1,6 +1,6 @@
 // DOM overlay: HUD, level-up choices, banners, boss bar, pause, death and victory.
 // DOM is fine here: it changes a few times per second, not per entity.
-import { BOSS_TYPE, DASH, ENEMIES } from '../content/defs';
+import { BOSS_TYPE, DASH, ENEMIES, HEROES } from '../content/defs';
 import { relicById } from '../content/relics';
 import { PACTS } from '../content/pacts';
 import { audio } from '../audio/audio';
@@ -9,6 +9,27 @@ import type { World } from '../sim/world';
 const $ = <T extends HTMLElement>(sel: string) => document.querySelector(sel) as T;
 
 const PACT_STORAGE = 'emberswarm.pacts';
+const HERO_STORAGE = 'emberswarm.hero';
+
+const HERO_SUMMARIES: Record<string, string> = {
+  pyromancer: 'Bolts of ember from afar.',
+  shadowblade: 'Close-range arcs; a dash that cuts.',
+};
+
+/** Read the hero picked on the start screen; unknown/missing storage means Pyromancer. */
+export function readSavedHero(): string {
+  try {
+    const raw = localStorage.getItem(HERO_STORAGE);
+    if (raw && HEROES[raw]) return raw;
+  } catch { /* ignore unavailable storage */ }
+  return 'pyromancer';
+}
+
+function saveHero(id: string): void {
+  try {
+    localStorage.setItem(HERO_STORAGE, id);
+  } catch { /* ignore unavailable storage */ }
+}
 
 /** Read the pacts picked on the start screen; malformed/unavailable storage is empty. */
 export function readSavedPacts(): string[] {
@@ -61,6 +82,9 @@ export class Hud {
   private victoryStats = $('#victory-stats');
   private pause = $('#pause');
   private start = $('#start');
+  private heroCards = $('#hero-cards');
+  private heroButtons = new Map<string, HTMLButtonElement>();
+  private selectedHero = 'pyromancer';
   private pactCards = $('#pact-cards');
   private pactRank = $('#pact-rank');
   private pactButtons = new Map<string, HTMLButtonElement>();
@@ -99,6 +123,7 @@ export class Hud {
     private onPauseToggle: () => void,
     private onRise: () => void,
     private onPacts: () => void,
+    initialHero = 'pyromancer',
   ) {
     try {
       const raw = localStorage.getItem('emberswarm.audio');
@@ -111,6 +136,9 @@ export class Hud {
     audio.setMusicOn(this.musicOn);
     audio.setSfxOn(this.sfxOn);
     this.updateAudioLabels();
+    if (HEROES[initialHero]) this.selectedHero = initialHero;
+    this.buildHeroCards();
+    this.syncHeroSelection();
     this.buildPactCards();
     this.syncPactSelection();
 
@@ -172,7 +200,13 @@ export class Hud {
     });
     window.addEventListener('keydown', (e) => {
       if (!this.start.hidden) {
-        if (e.code === 'Enter') {
+        if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
+          e.preventDefault();
+          const ids = Object.keys(HEROES);
+          const at = Math.max(0, ids.indexOf(this.selectedHero));
+          const dir = e.code === 'ArrowRight' ? 1 : -1;
+          this.selectHero(ids[(at + dir + ids.length) % ids.length]);
+        } else if (e.code === 'Enter') {
           e.preventDefault();
           this.rise();
         }
@@ -250,6 +284,57 @@ export class Hud {
       cards.push(b);
     }
     this.pactCards.replaceChildren(...cards);
+  }
+
+  /** Rebuild the start screen's hero cards from the content data. */
+  private buildHeroCards(): void {
+    const cards: HTMLButtonElement[] = [];
+    for (const hero of Object.values(HEROES)) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'hero-card';
+      const img = document.createElement('img');
+      img.src = hero.portrait;
+      img.alt = '';
+      const info = document.createElement('span');
+      info.className = 'hero-info';
+      const name = document.createElement('span');
+      name.className = 'hero-name';
+      name.textContent = hero.name;
+      const title = document.createElement('span');
+      title.className = 'hero-title';
+      title.textContent = hero.title;
+      const summary = document.createElement('span');
+      summary.className = 'hero-summary';
+      summary.textContent = HERO_SUMMARIES[hero.id] ?? '';
+      info.append(name, title, summary);
+      b.append(img, info);
+      b.addEventListener('click', () => {
+        audio.sfx('click');
+        this.selectHero(hero.id);
+      });
+      this.heroButtons.set(hero.id, b);
+      cards.push(b);
+    }
+    this.heroCards.replaceChildren(...cards);
+  }
+
+  private selectHero(id: string): void {
+    if (!HEROES[id]) return;
+    this.selectedHero = id;
+    saveHero(id);
+    this.syncHeroSelection();
+  }
+
+  private syncHeroSelection(): void {
+    for (const [id, button] of this.heroButtons) {
+      button.setAttribute('aria-pressed', String(id === this.selectedHero));
+    }
+  }
+
+  /** The hero the player has selected on the start screen. */
+  selectedHeroId(): string {
+    return this.selectedHero;
   }
 
   private syncPactSelection(): void {

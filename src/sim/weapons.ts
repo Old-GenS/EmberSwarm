@@ -11,6 +11,19 @@ export const EMBER_BOLT = {
   life: 1.4,
 };
 
+export const SHADE_ARC = {
+  damage: 16,
+  damageBonus: 1.3,
+  cooldown: 0.8,
+  fastCooldown: 0.6,
+  range: 110,
+  radius: 95,
+  wideRadius: 120,
+  arc: (100 * Math.PI) / 180,
+  wideArc: (140 * Math.PI) / 180,
+  knockback: 20,
+};
+
 export const ORBIT = {
   baseCount: 2,
   radius: 64,
@@ -331,12 +344,52 @@ function fireBell(w: World): void {
   }
 }
 
+/** Shade Arc: cut every foe inside a cone toward the nearest foe (or the last movement direction). */
+function fireShadeArc(w: World): void {
+  const rank = w.ranks['shade-arc'] ?? 0;
+  if (rank <= 0) return;
+  const target = w.nearestEnemy(SHADE_ARC.range);
+  const dir =
+    target >= 0
+      ? Math.atan2(w.ey[target] - w.py, w.ex[target] - w.px)
+      : Math.atan2(w.aimY, w.aimX);
+  const radius = (rank >= 5 ? SHADE_ARC.wideRadius : SHADE_ARC.radius) * w.stats.areaMul;
+  const arc = rank >= 3 ? SHADE_ARC.wideArc : SHADE_ARC.arc;
+  const dmg = SHADE_ARC.damage * (rank >= 2 ? SHADE_ARC.damageBonus : 1) * w.stats.damageMul;
+  w.events.slashes.push(w.px, w.py, dir, radius, arc);
+  const cos = Math.cos(dir);
+  const sin = Math.sin(dir);
+  w.forEachNear(w.px, w.py, radius, (i) => {
+    if (!w.ealive[i]) return;
+    const dx = w.ex[i] - w.px;
+    const dy = w.ey[i] - w.py;
+    if (dx * dx + dy * dy >= radius * radius) return;
+    const a = Math.atan2(dy, dx);
+    const delta = Math.atan2(Math.sin(a - dir), Math.cos(a - dir));
+    if (Math.abs(delta) > arc / 2) return;
+    w.damageEnemy(i, dmg, 0, 0, 'slash');
+    if (w.ealive[i]) {
+      const push = SHADE_ARC.knockback / w.emass[i];
+      w.ex[i] += cos * push;
+      w.ey[i] += sin * push;
+    }
+  });
+}
+
 /** One fixed step of all weapon behaviour. No-ops entirely when weapons are off. */
 export function updateWeapons(w: World, dt: number): void {
   if (!w.weaponsEnabled) return;
   for (let k = 0; k < w.aliveList.length; k++) { const i = w.aliveList[k]; if (w.ehitCd[i] > 0) w.ehitCd[i] -= dt; }
   for (let k = 0; k < w.orbitCd.length; k++) if (w.orbitCd[k] > 0) w.orbitCd[k] -= dt;
 
+  w.slashCooldown -= dt;
+  if (w.slashCooldown <= 0) {
+    const sr = w.ranks['shade-arc'] ?? 0;
+    if (sr > 0) {
+      w.slashCooldown = (sr >= 4 ? SHADE_ARC.fastCooldown : SHADE_ARC.cooldown) * w.stats.cooldownMul;
+      fireShadeArc(w);
+    }
+  }
   w.lanceCooldown -= dt;
   if (w.lanceCooldown <= 0) {
     const lr = w.ranks['ember-lance'] ?? 0;
@@ -354,9 +407,10 @@ export function updateWeapons(w: World, dt: number): void {
     }
   }
 
-  const r = w.ranks['ember-bolt'] ?? 1;
+  // Only heroes who own Ember Bolt fire it (the Shadowblade starts without it).
+  const r = w.ranks['ember-bolt'] ?? 0;
   w.boltCooldown -= dt;
-  if (w.boltCooldown <= 0) {
+  if (r > 0 && w.boltCooldown <= 0) {
     const target = w.nearestEnemy(EMBER_BOLT.range);
     if (target >= 0) {
       w.boltCooldown = EMBER_BOLT.cooldown * (r >= 5 ? 0.75 : 1) * w.stats.cooldownMul;

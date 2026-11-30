@@ -43,7 +43,7 @@ const SPAWN_RADIUS_MAX = 640;
 const RECYCLE_RADIUS = 950;
 
 export type RunState = 'playing' | 'levelup' | 'chest' | 'dead' | 'won';
-export type DamageSource = 'bolt' | 'shard' | 'orbit' | 'nova' | 'explosion' | 'burn' | 'lance' | 'meteor';
+export type DamageSource = 'bolt' | 'shard' | 'orbit' | 'nova' | 'explosion' | 'burn' | 'lance' | 'meteor' | 'slash';
 export type HazardKind = 'circle' | 'cone';
 export type BossMode = 'wait' | 'wind' | 'recover';
 export type BossKind = 'cleave' | 'eruption' | 'furnace';
@@ -91,6 +91,7 @@ export interface SimEvents {
   hits: number[]; // flat [x, y, ...]
   explosions: number[]; // flat [x, y, r, ...]
   novas: number[]; // flat [x, y, r, ...]
+  slashes: number[]; // flat [x, y, angle, radius, arc, ...]
   hazardHits: number[]; // flat [x, y, r, ...]
   meteors: number[]; // flat [x, y, r, ...] per impact
   banners: string[];
@@ -186,10 +187,13 @@ export class World {
   /** When > 0, the next level-up is trimmed to this many cards. */
   nextLevelupCards = 0;
   private dashTrailAcc = 0;
+  /** Umbral Step: enemies already cut by the current dash. */
+  private dashHit = new Set<number>();
   stats: PlayerStats;
   ranks: Record<string, number> = { 'ember-bolt': 1 };
   choices: UpgradeDef[] = [];
   boltCooldown = 0.5;
+  slashCooldown = 0;
   novaCooldown = 0;
   lanceCooldown = 0;
   bellCooldown = 0;
@@ -333,6 +337,7 @@ export class World {
     hits: [],
     explosions: [],
     novas: [],
+    slashes: [],
     hazardHits: [],
     meteors: [],
     banners: [],
@@ -363,7 +368,11 @@ export class World {
     this.damageTakenMul = chosen.has('pact-teeth') ? 1.3 : 1;
     this.rng = new Rng(seed);
     this.relicRng = new Rng(seed ^ 0x5eed);
-    this.hero = HEROES[heroId];
+    this.hero = HEROES[heroId] ?? HEROES.pyromancer;
+    this.ranks = { ...this.hero.startRanks };
+    // Umbral Step folds into the same multiplier relic dash costs use, so the
+    // HUD cooldown ring (DASH.cooldown × dashCooldownMul) stays truthful.
+    this.dashCooldownMul = this.hero.passive === 'umbral-step' ? 0.6 : 1;
     this.stats = {
       damageMul: 1,
       cooldownMul: 1,
@@ -443,6 +452,7 @@ export class World {
     e.hits.length = 0;
     e.explosions.length = 0;
     e.novas.length = 0;
+    e.slashes.length = 0;
     e.hazardHits.length = 0;
     e.meteors.length = 0;
     e.banners.length = 0;
@@ -488,6 +498,7 @@ export class World {
       this.dashInvuln = DASH.invuln;
       this.dashCooldown = DASH.cooldown * this.dashCooldownMul;
       this.dashTrailAcc = 0;
+      this.dashHit.clear();
       this.events.dashes++;
     }
 
@@ -497,6 +508,7 @@ export class World {
       this.pvy = this.dashDirY * dashSpeed;
       this.px += this.pvx * dt;
       this.py += this.pvy * dt;
+      this.umbralStep();
       if (this.hasRelic('cinder-heart')) {
         this.dashTrailAcc -= dt;
         while (this.dashTrailAcc <= 0) {
@@ -522,6 +534,23 @@ export class World {
       else if (mx < -0.05) this.facing = -1;
     }
     if (this.iframes > 0) this.iframes -= dt;
+  }
+
+  /**
+   * Umbral Step: a Shadowblade dash cuts every foe it passes within 24 units of,
+   * once per enemy per dash.
+   */
+  private umbralStep(): void {
+    if (this.hero.passive !== 'umbral-step') return;
+    for (let k = this.aliveList.length - 1; k >= 0; k--) {
+      const i = this.aliveList[k];
+      if (this.dashHit.has(i)) continue;
+      const dx = this.ex[i] - this.px;
+      const dy = this.ey[i] - this.py;
+      if (dx * dx + dy * dy > 24 * 24) continue;
+      this.dashHit.add(i);
+      this.damageEnemy(i, 20 * this.stats.damageMul, 0, 0, 'slash');
+    }
   }
 
   /** Restore health, scaled by healing burdens (Pact of Ash). */

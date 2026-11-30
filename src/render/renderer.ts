@@ -1,7 +1,7 @@
 // PixiJS renderer. Reads World state each frame and mirrors it onto pooled sprites
 // (one sprite per sim slot). It never mutates the sim.
 import { Application, Container, Sprite, Texture, TilingSprite } from 'pixi.js';
-import { AFFIXES, AFFIX_ORDER, CHARGER, ENEMIES, REALM } from '../content/defs';
+import { AFFIXES, AFFIX_ORDER, CHARGER, ENEMIES, HEROES, REALM, type HeroDef } from '../content/defs';
 import { orbitPositions, meteorRadius } from '../sim/weapons';
 import {
   MAX_BULLETS,
@@ -37,6 +37,8 @@ const GROUND_TILE = 540; // world units per painted ground tile
 const SHADE_TILE = 1730;
 const ART_OVERSAMPLE = 2.5; // baked texture px per world unit of sprite height
 const MAX_FX = 160;
+const MAX_SLASH_FX = 24;
+const SLASH_FX_LIFE = 0.18;
 const ORBIT_SPRITES = 16;
 const DASH_GHOSTS = 4;
 const DASH_GHOST_INTERVAL = 0.04;
@@ -61,6 +63,12 @@ interface NovaFx {
   life: number;
   max: number;
   r: number;
+}
+
+interface SlashFx {
+  sprite: Sprite;
+  life: number;
+  max: number;
 }
 
 /** The first affix in canonical AFFIX_ORDER, used for the elite glow tint. */
@@ -95,6 +103,7 @@ export class Renderer {
   private chargerLineTex!: Texture;
   private ringTex!: Texture;
   private flareTex!: Texture;
+  private slashTex!: Texture;
 
   private enemySprites: Sprite[] = [];
   private enemyShadows: Sprite[] = [];
@@ -119,6 +128,8 @@ export class Renderer {
   private lastDashTime = 0;
   private novas: NovaFx[] = [];
   private novaNext = 0;
+  private slashes: SlashFx[] = [];
+  private slashNext = 0;
   private fxTex!: Texture;
   private player!: Sprite;
   private playerShadow!: Sprite;
@@ -127,7 +138,7 @@ export class Renderer {
   zoom = 1;
   private clock = 0;
 
-  async init(parent: HTMLElement, heroSprite: string, heroHeight: number): Promise<void> {
+  async init(parent: HTMLElement, hero: HeroDef): Promise<void> {
     await this.app.init({
       resizeTo: window,
       background: REALM.ground,
@@ -139,19 +150,22 @@ export class Renderer {
     });
     parent.appendChild(this.app.canvas);
 
-    const heights: Record<string, number> = { [heroSprite]: heroHeight * ART_OVERSAMPLE };
+    const heights: Record<string, number> = {};
+    for (const h of Object.values(HEROES)) heights[h.sprite] = h.height * ART_OVERSAMPLE;
     for (const e of ENEMIES) heights[e.sprite] = e.height * ART_OVERSAMPLE;
-    const [units, fxTex, flareTex, groundTex] = await Promise.all([
+    const [units, fxTex, flareTex, slashTex, groundTex] = await Promise.all([
       loadUnits(Object.keys(heights), heights),
       loadFx('fire-burst', 96),
       loadFx('holy-flare', 96),
+      loadFx('slash', 128),
       loadTexture('assets/realms/ashen-ground.webp'),
     ]);
     this.units = units;
     this.fxTex = fxTex;
     this.flareTex = flareTex;
+    this.slashTex = slashTex;
     this.enemyArt = ENEMIES.map((e) => units[e.sprite]);
-    this.playerArt = units[heroSprite];
+    this.playerArt = units[hero.sprite];
     this.shadowTex = bakeShadow();
     this.boltTex = bakeOrb(32, '#fff6dc', 'rgba(255,120,40,0.85)');
     this.ringTex = bakeRing();
@@ -314,6 +328,14 @@ export class Renderer {
       this.fxLayer.addChild(s);
       this.fx.push({ sprite: s, life: 0, max: 1, grow: 1 });
     }
+    for (let i = 0; i < MAX_SLASH_FX; i++) {
+      const s = new Sprite(this.slashTex);
+      s.anchor.set(0.5);
+      s.blendMode = 'add';
+      s.visible = false;
+      this.fxLayer.addChild(s);
+      this.slashes.push({ sprite: s, life: 0, max: SLASH_FX_LIFE });
+    }
 
     this.playerShadow = new Sprite(this.shadowTex);
     this.playerShadow.anchor.set(0.5);
@@ -329,6 +351,16 @@ export class Renderer {
       this.ghostLayer.addChild(s);
       this.ghosts.push({ sprite: s, life: 0, max: DASH_GHOST_LIFE });
     }
+  }
+
+  /** Switch the player's baked unit art when a different hero is chosen. */
+  setHero(hero: HeroDef): void {
+    const art = this.units[hero.sprite];
+    if (!art) return;
+    this.playerArt = art;
+    this.player.texture = art.normal;
+    this.player.anchor.set(art.anchorX, 0.97);
+    for (const g of this.ghosts) g.sprite.texture = art.flash;
   }
 
   render(w: World, dt: number): void {
@@ -622,6 +654,28 @@ export class Renderer {
       const r = f.r * (0.6 + 0.4 * p);
       f.sprite.scale.set((r * 2) / 128);
       f.sprite.alpha = 1 - p;
+    }
+
+    // Shade Arc: a pooled slash arc, rotated along its cut and sized to its radius.
+    const sl = w.events.slashes;
+    for (let e = 0; e < sl.length; e += 5) {
+      const f = this.slashes[this.slashNext];
+      this.slashNext = (this.slashNext + 1) % this.slashes.length;
+      f.sprite.visible = true;
+      f.sprite.position.set(sl[e], sl[e + 1] - 12);
+      f.sprite.rotation = sl[e + 2];
+      f.sprite.scale.set((sl[e + 3] * 2) / 128);
+      f.sprite.alpha = 1;
+      f.life = f.max = SLASH_FX_LIFE;
+    }
+    for (const f of this.slashes) {
+      if (f.life <= 0) continue;
+      f.life -= dt;
+      if (f.life <= 0) {
+        f.sprite.visible = false;
+        continue;
+      }
+      f.sprite.alpha = f.life / f.max;
     }
 
     // Kill bursts and explosions from sim events.

@@ -8,6 +8,7 @@ export interface RunConfig {
   bot: BotId;
   pick: PickId;
   god: boolean;
+  hero: string;
   maxMinutes?: number;
 }
 
@@ -49,7 +50,7 @@ interface Bucket {
 }
 
 export function runOne(cfg: RunConfig): RunStats {
-  const w = new World(cfg.seed);
+  const w = new World(cfg.seed, cfg.hero);
   w.invulnerable = cfg.god;
   const maxMinutes = cfg.maxMinutes ?? 15;
   const maxSteps = Math.round((maxMinutes * 60) / STEP);

@@ -32,6 +32,7 @@ export class SfxRouter {
     if (ev.playerHurt > 0) this.audio.sfx('hurt');
     if (ev.dashes > 0) this.audio.sfx('dash');
     if (ev.novas.length > 0) this.audio.sfx('nova');
+    if (ev.slashes.length > 0) this.audio.sfx('slash');
     if (ev.explosions.length > 0) this.audio.sfx('explode');
     if (ev.lances > 0) this.audio.sfx('lance');
     if (ev.bells > 0) this.audio.sfx('bell');

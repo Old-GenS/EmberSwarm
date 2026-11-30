@@ -6,11 +6,19 @@ import { TUNING } from './tuning';
 export interface HeroDef {
   id: string;
   name: string;
+  title: string;
+  portrait: string;
   sprite: string;
   height: number; // drawn sprite height
   radius: number; // collision radius
   speed: number; // units / s
   maxHp: number;
+  /** Upgrade ranks the run starts with (the hero's starting weapon). */
+  startRanks: Record<string, number>;
+  /** Named hero passive the sim implements by id, or null. */
+  passive: string | null;
+  /** Multiplier on each upgrade's offer weight; unlisted ids weigh 1. */
+  offerWeights: Record<string, number>;
 }
 
 export interface EnemyDef {
@@ -29,7 +37,49 @@ export interface EnemyDef {
 }
 
 export const HEROES: Record<string, HeroDef> = {
-  pyromancer: { id: 'pyromancer', name: 'Pyromancer', sprite: 'pyromancer', height: 58, radius: 12, speed: 150, maxHp: 100 },
+  pyromancer: {
+    id: 'pyromancer',
+    name: 'Pyromancer',
+    title: 'Mistress of the first fire',
+    portrait: 'assets/portraits/pyromancer.jpg',
+    sprite: 'pyromancer',
+    height: 58,
+    radius: 12,
+    speed: 150,
+    maxHp: 100,
+    startRanks: { 'ember-bolt': 1 },
+    passive: null,
+    offerWeights: {},
+  },
+  shadowblade: {
+    id: 'shadowblade',
+    name: 'Shadowblade',
+    title: 'The knife between embers',
+    portrait: 'assets/portraits/shadowblade.jpg',
+    sprite: 'shadowblade',
+    height: 58,
+    radius: 12,
+    speed: 170,
+    maxHp: 85,
+    startRanks: { 'shade-arc': 1 },
+    passive: 'umbral-step',
+    offerWeights: {
+      'forked-flame': 0.4,
+      splinter: 0.4,
+      searing: 0.4,
+      'long-fuse': 0.4,
+      'ashen-echo': 0.4,
+      'ember-lance': 0.4,
+      'dawn-lance': 0.4,
+      'ember-bolt': 0.5,
+      'cinder-orbit': 1.5,
+      'ash-nova': 1.5,
+      'kindled-wounds': 1.5,
+      cinderfall: 1.5,
+      'wide-ash': 1.5,
+      ashwalker: 1.5,
+    },
+  },
 };
 
 // Enemy type index is used in the sim's typed arrays, so keep this order stable.

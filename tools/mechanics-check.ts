@@ -1,11 +1,11 @@
 // Headless mechanics checks: one scenario per design rule. Prints exactly one
 // `ok   <name>` or `FAIL <name>: <detail>` line per scenario and exits 1 on failure.
-import { applyUpgrade, rollChoices } from '../src/sim/upgrades';
+import { applyUpgrade, requirementsMet, rollChoices, UPGRADES } from '../src/sim/upgrades';
 import { spawnBoss } from '../src/sim/boss';
 import { botInput, botPick, chestPick } from '../src/sim/bot';
 import { MAX_ENEMIES, World, type Hazard, type Input } from '../src/sim/world';
 import { TUNING } from '../src/content/tuning';
-import { AFFIXES, AFFIX_ORDER, DASH } from '../src/content/defs';
+import { AFFIXES, AFFIX_ORDER, DASH, HEROES } from '../src/content/defs';
 
 const STILL: Input = { mx: 0, my: 0 };
 
@@ -879,8 +879,108 @@ function pactReward(): string | null {
   return Math.abs(ratio - 1.2) < 1e-6 ? null : `gem worth ${ratio.toFixed(3)}×, expected 1.2×`;
 }
 
-const SCENARIOS: [string, () => string | null][] = [
-  ['chain', chain],
+function shadeArc(): string | null {
+  const w = new World(7, 'shadowblade');
+  w.directorEnabled = false;
+  w.invulnerable = true;
+  const rear = put(w, 0, 100, -60, 0);
+  const front = put(w, 0, 100, 55, 0);
+  const frontHp = w.ehp[front];
+  const rearHp = w.ehp[rear];
+  let fired = false;
+  for (let s = 0; s < 120; s++) {
+    w.step(STILL);
+    const slashed = w.events.slashes.length > 0;
+    w.clearEvents();
+    if (slashed) {
+      fired = true;
+      break;
+    }
+  }
+  if (!fired) return 'no slash within 2 s';
+  if (!(w.ehp[front] < frontHp)) return 'the imp in front took no damage';
+  if (w.ehp[rear] !== rearHp) return 'the imp behind took arc damage';
+  return null;
+}
+
+function umbralStep(): string | null {
+  const w = new World(13, 'shadowblade');
+  w.directorEnabled = false;
+  w.invulnerable = true;
+  w.weaponsEnabled = false;
+  const imp = put(w, 0, 100, 60, 0);
+  const hp0 = w.ehp[imp];
+  w.step({ mx: 1, my: 0, dash: true });
+  if (Math.abs(w.dashCooldown - 1.5) > 1e-9) return `dash cooldown ${w.dashCooldown}, expected 1.5`;
+  for (let s = 0; s < 30; s++) {
+    w.step(STILL);
+    w.clearEvents();
+  }
+  const lost = hp0 - w.ehp[imp];
+  return Math.abs(lost - 20) <= 1e-6 ? null : `imp lost ${lost} hp, expected 20 once`;
+}
+
+function offerWeights(): string | null {
+  const w = new World(3, 'shadowblade');
+  w.directorEnabled = false;
+  let forked = 0;
+  let cinder = 0;
+  for (let k = 0; k < 400; k++) {
+    for (const u of rollChoices(w)) {
+      if (u.id === 'forked-flame') forked++;
+      if (u.id === 'cinder-orbit') cinder++;
+    }
+  }
+  if (cinder === 0) return 'cinder-orbit was never offered';
+  return forked < cinder / 2 ? null : `forked-flame ${forked} vs cinder-orbit ${cinder}, expected less than half`;
+}
+
+/** The pre-hero weighted draw, kept here as the reference the Pyromancer must match. */
+function legacyRoll(w: World): string {
+  const pool = UPGRADES.filter(
+    (u) =>
+      (!u.hero || u.hero === w.hero.id) &&
+      (w.ranks[u.id] ?? 0) < u.maxRank && requirementsMet(w, u) && !w.banished.includes(u.id),
+  );
+  const picks: string[] = [];
+  const resonances = pool.filter((u) => u.kind === 'resonance');
+  if (resonances.length > 0) {
+    const r = resonances.splice(w.rng.int(resonances.length), 1)[0];
+    picks.push(r.id);
+    const at = pool.indexOf(r);
+    if (at >= 0) pool.splice(at, 1);
+  }
+  while (picks.length < 3 && pool.length > 0) {
+    let total = 0;
+    for (const u of pool) total += (w.ranks[u.id] ?? 0) >= 1 ? TUNING.ownedWeight : 1;
+    let r = w.rng.next() * total;
+    let index = 0;
+    for (; index < pool.length - 1; index++) {
+      const weight = (w.ranks[pool[index].id] ?? 0) >= 1 ? TUNING.ownedWeight : 1;
+      if (r < weight) break;
+      r -= weight;
+    }
+    picks.push(pool.splice(index, 1)[0].id);
+  }
+  return picks.join(',');
+}
+
+function pyromancerSame(): string | null {
+  const w = new World(11, 'pyromancer');
+  if (JSON.stringify(w.ranks) !== JSON.stringify({ 'ember-bolt': 1 })) {
+    return `start ranks ${JSON.stringify(w.ranks)}, expected {"ember-bolt":1}`;
+  }
+  if (Object.keys(HEROES.pyromancer.offerWeights).length !== 0) return 'Pyromancer offer weights are not empty';
+  const legacy = new World(11, 'pyromancer');
+  for (let k = 0; k < 20; k++) {
+    const now = rollChoices(w).map((u) => u.id).join(',');
+    const old = legacyRoll(legacy);
+    if (now !== old) return `offer ${k + 1} is ${now}, old-way ${old}`;
+  }
+  return null;
+}
+
+const SCENARIOS: [string, () => string | null][] = [  ['chain', chain],
   ['orbit', orbit],
   ['nova', nova],
   ['burn', burn],
@@ -925,6 +1025,10 @@ const SCENARIOS: [string, () => string | null][] = [
   ['pact-teeth', pactTeeth],
   ['pact-ash', pactAsh],
   ['pact-reward', pactReward],
+  ['shade-arc', shadeArc],
+  ['umbral-step', umbralStep],
+  ['offer-weights', offerWeights],
+  ['pyromancer-same', pyromancerSame],
 ];
 
 let failed = false;

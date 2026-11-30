@@ -8,19 +8,20 @@ import { botInput, chestPick, pickBy } from './sim/bot';
 import { applyUpgrade } from './sim/upgrades';
 import { spawnBoss } from './sim/boss';
 import { STEP, World } from './sim/world';
-import { Hud, readSavedPacts } from './ui/hud';
+import { Hud, readSavedHero, readSavedPacts } from './ui/hud';
 
 const params = new URLSearchParams(location.search);
 const DEBUG = params.has('debug');
 const SKIP_START = DEBUG || params.has('bot') || params.has('god') || params.has('seed');
-const HERO = 'pyromancer';
+const urlHero = params.get('hero');
+let hero = urlHero && HEROES[urlHero] ? urlHero : readSavedHero();
 const parsedSpeed = Number(params.get('speed'));
 let speed = Number.isInteger(parsedSpeed) && parsedSpeed >= 1 && parsedSpeed <= 16 ? parsedSpeed : 1;
 
 async function boot(): Promise<void> {
   const root = document.getElementById('game')!;
   const renderer = new Renderer();
-  await renderer.init(root, HEROES[HERO].sprite, HEROES[HERO].height);
+  await renderer.init(root, HEROES[hero]);
   document.getElementById('loading')?.remove();
 
   const input = new InputController(renderer.app.canvas);
@@ -39,7 +40,7 @@ async function boot(): Promise<void> {
   }
 
   function newWorld(s: number): World {
-    const w = new World(s, HERO, pacts);
+    const w = new World(s, hero, pacts);
     w.invulnerable = params.has('god');
     return w;
   }
@@ -67,6 +68,11 @@ async function boot(): Promise<void> {
     },
     () => {
       pacts = hud.selectedPactIds();
+      const chosen = hud.selectedHeroId();
+      if (chosen !== hero) {
+        hero = chosen;
+        renderer.setHero(HEROES[hero]);
+      }
       if (started) seed = nextSeed(seed);
       started = true;
       world = newWorld(seed);
@@ -80,6 +86,7 @@ async function boot(): Promise<void> {
       paused = false;
       hud.showStartScreen();
     },
+    hero,
   );
   if (!SKIP_START) hud.showStartScreen();
 

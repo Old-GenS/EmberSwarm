@@ -25,10 +25,10 @@ function label(cfg: RunConfig): string {
   return `${cfg.god ? 'build' : 'danger'} ${cfg.bot}/${cfg.pick}`;
 }
 
-function buildConfigs(): RunConfig[] {
+function buildConfigs(hero: string): RunConfig[] {
   const out: RunConfig[] = [];
-  for (const bot of DANGER_BOTS) out.push({ bot, pick: 'focused', god: false });
-  for (const pick of BUILDS) out.push({ bot: 'skilled', pick, god: true });
+  for (const bot of DANGER_BOTS) out.push({ bot, pick: 'focused', god: false, hero });
+  for (const pick of BUILDS) out.push({ bot: 'skilled', pick, god: true, hero });
   return out;
 }
 
@@ -89,10 +89,11 @@ async function main(): Promise<void> {
   const seedStart = Math.floor(Number(value('seed-start', '1')) || 1);
   const jobs = Math.max(1, Math.floor(Number(value('jobs', String(Math.min(4, cpus().length)))) || 1));
   const out = value('out', 'balance-report/latest.json');
+  const hero = value('hero', 'pyromancer');
   const comparePath = args.includes('--compare') ? value('compare', '') : '';
   const strict = args.includes('--strict');
 
-  const configs = buildConfigs();
+  const configs = buildConfigs(hero);
   const tasks: Task[] = [];
   for (let c = 0; c < configs.length; c++) {
     for (let seed = seedStart; seed < seedStart + seeds; seed++) {

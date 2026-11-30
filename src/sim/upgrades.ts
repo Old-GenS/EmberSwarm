@@ -12,6 +12,8 @@ export interface UpgradeDef {
   name: string;
   kind: UpgradeKind;
   maxRank: number;
+  /** only offered when this hero is playing; omitted for every shared upgrade */
+  hero?: string;
   /** every entry must be reached before this upgrade can be offered */
   requires?: [id: string, rank: number][];
   /** describes what taking rank `rank` gives */
@@ -34,6 +36,23 @@ export const UPGRADES: UpgradeDef[] = [
             : r === 5
               ? 'Bolt cooldown ×0.75.'
               : 'Hurl a bolt of ember at the nearest foe.',
+  },
+  {
+    id: 'shade-arc',
+    name: 'Shade Arc',
+    kind: 'weapon',
+    maxRank: 5,
+    hero: 'shadowblade',
+    desc: (r) =>
+      r === 2
+        ? 'Arc damage +30%.'
+        : r === 3
+          ? 'The arc widens to 140°.'
+          : r === 4
+            ? 'Arc cooldown 0.6 s.'
+            : r === 5
+              ? 'The arc reaches farther.'
+              : 'Every 0.8 s, a shadow arc cuts the foes in front of you.',
   },
   {
     id: 'cinder-orbit',
@@ -321,6 +340,7 @@ export function applyUpgrade(w: World, id: string): void {
 export function rollChoices(w: World): UpgradeDef[] {
   const pool = UPGRADES.filter(
     (u) =>
+      (!u.hero || u.hero === w.hero.id) &&
       (w.ranks[u.id] ?? 0) < u.maxRank && requirementsMet(w, u) && !w.banished.includes(u.id),
   );
   const picks: UpgradeDef[] = [];
@@ -331,16 +351,17 @@ export function rollChoices(w: World): UpgradeDef[] {
     const at = pool.indexOf(r);
     if (at >= 0) pool.splice(at, 1);
   }
+  const weightOf = (u: UpgradeDef): number =>
+    ((w.ranks[u.id] ?? 0) >= 1 ? TUNING.ownedWeight : 1) * (w.hero.offerWeights[u.id] ?? 1);
   while (picks.length < 3 && pool.length > 0) {
     // Weighted draw without replacement: one rng.next() per slot against the
     // cumulative weight. ownedWeight = 1 reproduces the old uniform int(n) pick.
     let total = 0;
-    for (const u of pool) total += (w.ranks[u.id] ?? 0) >= 1 ? TUNING.ownedWeight : 1;
+    for (const u of pool) total += weightOf(u);
     let r = w.rng.next() * total;
     let index = 0;
     for (; index < pool.length - 1; index++) {
-      const u = pool[index];
-      const weight = (w.ranks[u.id] ?? 0) >= 1 ? TUNING.ownedWeight : 1;
+      const weight = weightOf(pool[index]);
       if (r < weight) break;
       r -= weight;
     }
