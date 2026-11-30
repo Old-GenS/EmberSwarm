@@ -106,9 +106,11 @@ A rough prototype, reusing Emberfall's existing art as-is:
   button. `src/ui/hud.ts` + `index.html` +
   `src/style.css` — DOM HUD, kind-tagged level-up cards (click or 1–3), reroll/banish/skip buttons
   (R/B/X, Escape cancels banish mode; held keys and keys pressed in the first 0.3 s are ignored), chest relic-choice overlay (click or 1–3), relic pills under
-  the HP bar and the full relic list on pause, banners, boss bar, dash
+  the HP bar and the full Build screen on pause (hero, upgrades grouped with rank pips and
+  current-rank text, relics, pacts, stats), banners, boss bar, dash
   cooldown ring/pip, pause
-  (Esc/P or the touch pause button), sound/music toggles, death and victory screens, and the
+  (Esc/P/Tab/I or the touch pause button), sound/music toggles, death and victory screens with a
+  compact build summary, and the
   start screen with hero cards and pact toggles (skipped by `?debug`, `?bot`, `?god` or `?seed`).
 - `src/audio/` — Toneweft audio: `audio.ts` (master/music/SFX buses, reverb, `Engine` + `Sfx`,
   Boss-layer fades, sound/music on/off), `music.ts` (song texts, loops, measured theme gains),

@@ -2,8 +2,10 @@
 // DOM is fine here: it changes a few times per second, not per entity.
 import { BOSS_TYPE, DASH, ENEMIES, HEROES } from '../content/defs';
 import { relicById } from '../content/relics';
-import { PACTS } from '../content/pacts';
+import { PACTS, pactById } from '../content/pacts';
 import { audio } from '../audio/audio';
+import { UPGRADES } from '../sim/upgrades';
+import type { UpgradeDef } from '../sim/upgrades';
 import type { World } from '../sim/world';
 
 const $ = <T extends HTMLElement>(sel: string) => document.querySelector(sel) as T;
@@ -59,6 +61,19 @@ const KIND_TAG: Record<string, string> = {
   resonance: 'Resonance',
 };
 
+/** Build-screen groups, in display order. Only groups with an owned upgrade are shown. */
+const BUILD_GROUPS: { kind: UpgradeDef['kind']; label: string }[] = [
+  { kind: 'weapon', label: 'Weapons' },
+  { kind: 'modifier', label: 'Modifiers' },
+  { kind: 'stat', label: 'Boons' },
+  { kind: 'resonance', label: 'Resonances' },
+];
+
+/** Named hero passives, written for the build screen. */
+const HERO_PASSIVES: Record<string, string> = {
+  'umbral-step': 'Umbral Step — dash cooldown ×0.6; dashing through foes cuts them',
+};
+
 /** Keys pressed this soon after a level-up or chest opens are ignored (they were meant for movement). */
 const CHOICE_GRACE_MS = 300;
 
@@ -75,15 +90,23 @@ export class Hud {
   private chest = $('#chest');
   private relicCards = $('#relic-cards');
   private relicPills = $('#relic-pills');
-  private pauseRelicsWrap = $('#pause-relics-wrap');
-  private pauseRelics = $('#pause-relics');
+  private buildHero = $('#build-hero');
+  private buildUpgrades = $('#build-upgrades');
+  private buildRelics = $('#build-relics');
+  private buildRelicList = $('#build-relic-list');
+  private buildPacts = $('#build-pacts');
+  private buildPactList = $('#build-pact-list');
+  private buildStats = $('#build-stats');
+  private pauseWasHidden = true;
   private chestRelicCount = 0;
   private shownChestChoices: unknown = null;
   private shownRelics = '';
   private death = $('#death');
   private deathStats = $('#death-stats');
+  private deathBuild = $('#death-build');
   private victory = $('#victory');
   private victoryStats = $('#victory-stats');
+  private victoryBuild = $('#victory-build');
   private pause = $('#pause');
   private start = $('#start');
   private heroCards = $('#hero-cards');
@@ -422,9 +445,72 @@ export class Hud {
       pills.push(more);
     }
     this.relicPills.replaceChildren(...pills);
+  }
 
-    this.pauseRelicsWrap.hidden = w.relics.length === 0;
-    this.pauseRelics.replaceChildren(
+  /** Rebuild the whole Build screen from the run state. Called only when the pause overlay opens. */
+  private buildScreen(w: World): void {
+    const hero = w.hero;
+    const portrait = document.createElement('img');
+    portrait.src = hero.portrait;
+    portrait.alt = '';
+    portrait.className = 'build-hero-portrait';
+    const info = document.createElement('div');
+    info.className = 'build-hero-info';
+    const name = document.createElement('span');
+    name.className = 'build-hero-name';
+    name.textContent = hero.name;
+    const title = document.createElement('span');
+    title.className = 'build-hero-title';
+    title.textContent = hero.title;
+    info.append(name, title);
+    const passive = hero.passive ? HERO_PASSIVES[hero.passive] : undefined;
+    if (passive) {
+      const line = document.createElement('span');
+      line.className = 'build-hero-passive';
+      line.textContent = passive;
+      info.append(line);
+    }
+    this.buildHero.replaceChildren(portrait, info);
+
+    const groups: HTMLElement[] = [];
+    for (const { kind, label } of BUILD_GROUPS) {
+      const owned = UPGRADES.filter((u) => u.kind === kind && (w.ranks[u.id] ?? 0) > 0).sort(
+        (a, b) =>
+          (w.ranks[b.id] ?? 0) - (w.ranks[a.id] ?? 0) || a.name.localeCompare(b.name),
+      );
+      if (owned.length === 0) continue;
+      const section = document.createElement('div');
+      section.className = 'build-section';
+      const heading = document.createElement('h3');
+      heading.textContent = label;
+      const rows = owned.map((u) => {
+        const rank = w.ranks[u.id] ?? 0;
+        const row = document.createElement('div');
+        row.className = 'build-upgrade';
+        const head = document.createElement('div');
+        head.className = 'build-upgrade-head';
+        const upgradeName = document.createElement('span');
+        upgradeName.className = 'build-upgrade-name';
+        upgradeName.textContent = u.name;
+        const pips = document.createElement('span');
+        pips.className = 'rank-pips';
+        const shownMax = u.kind === 'resonance' ? 1 : u.maxRank;
+        pips.textContent = '●'.repeat(rank) + '○'.repeat(Math.max(0, shownMax - rank));
+        pips.setAttribute('aria-label', `${rank} of ${shownMax} ranks`);
+        head.append(upgradeName, pips);
+        const now = document.createElement('p');
+        now.className = 'build-upgrade-now';
+        now.textContent = u.desc(rank);
+        row.append(head, now);
+        return row;
+      });
+      section.append(heading, ...rows);
+      groups.push(section);
+    }
+    this.buildUpgrades.replaceChildren(...groups);
+
+    this.buildRelics.hidden = w.relics.length === 0;
+    this.buildRelicList.replaceChildren(
       ...w.relics.map((id) => {
         const def = relicById(id);
         const row = document.createElement('div');
@@ -436,6 +522,67 @@ export class Hud {
         return row;
       }),
     );
+
+    this.buildPacts.hidden = w.pacts.length === 0;
+    const pactRows: HTMLElement[] = [];
+    for (const id of w.pacts) {
+      const def = pactById(id);
+      if (!def) continue;
+      const row = document.createElement('div');
+      row.className = 'build-pact';
+      row.innerHTML = '<h4></h4><p class="build-pact-burden"></p><p class="build-pact-boon"></p>';
+      row.querySelector('h4')!.textContent = def.name;
+      row.querySelector('.build-pact-burden')!.textContent = def.burden;
+      row.querySelector('.build-pact-boon')!.textContent = def.boon;
+      pactRows.push(row);
+    }
+    if (w.pactRank > 0) {
+      const rank = document.createElement('p');
+      rank.className = 'build-pact-rank';
+      rank.textContent = `Pact rank ${w.pactRank}`;
+      pactRows.push(rank);
+    }
+    this.buildPactList.replaceChildren(...pactRows);
+
+    const stats: [string, string][] = [
+      ['Damage', `×${w.stats.damageMul.toFixed(2)}`],
+      ['Cooldowns', `×${w.stats.cooldownMul.toFixed(2)}`],
+      ['Area', `×${w.stats.areaMul.toFixed(2)}`],
+      ['Move speed', `${Math.round(w.hero.speed * w.stats.speedMul)}`],
+      ['Max health', `${Math.round(w.stats.maxHp)}`],
+    ];
+    if (w.stats.armour > 0) stats.push(['Armour', `${w.stats.armour}`]);
+    stats.push(
+      ['Pickup radius', `${Math.round(w.stats.magnet)}`],
+      ['Rerolls left', `${w.rerolls}`],
+      ['Banishes left', `${w.banishes}`],
+    );
+    const cells: HTMLElement[] = [];
+    for (const [label, value] of stats) {
+      const key = document.createElement('span');
+      key.className = 'build-stat-label';
+      key.textContent = label;
+      const val = document.createElement('span');
+      val.className = 'build-stat-value';
+      val.textContent = value;
+      cells.push(key, val);
+    }
+    this.buildStats.replaceChildren(...cells);
+  }
+
+  /** One-line build summary for the death and victory screens. */
+  private buildSummary(w: World): string {
+    const parts = [w.hero.name];
+    const byRankThenName = (a: UpgradeDef, b: UpgradeDef): number =>
+      (w.ranks[b.id] ?? 0) - (w.ranks[a.id] ?? 0) || a.name.localeCompare(b.name);
+    for (const u of UPGRADES.filter((u) => u.kind === 'weapon' && (w.ranks[u.id] ?? 0) > 0).sort(byRankThenName)) {
+      parts.push(`${u.name} ${w.ranks[u.id] ?? 0}`);
+    }
+    for (const u of UPGRADES.filter((u) => u.kind === 'resonance' && (w.ranks[u.id] ?? 0) > 0).sort(byRankThenName)) {
+      parts.push(u.name);
+    }
+    if (w.relics.length > 0) parts.push(`${w.relics.length} relic${w.relics.length === 1 ? '' : 's'}`);
+    return parts.join(' · ');
   }
 
   private saveAudioPrefs(): void {
@@ -496,14 +643,17 @@ export class Hud {
     if (w.pactRank !== this.shownPactRank) {
       this.shownPactRank = w.pactRank;
       const label = `Pact rank ${w.pactRank}`;
-      for (const sel of ['#death-pact-rank', '#victory-pact-rank', '#pause-pact-rank']) {
+      for (const sel of ['#death-pact-rank', '#victory-pact-rank']) {
         const el = $(sel);
         el.textContent = label;
         el.hidden = w.pactRank === 0;
       }
     }
 
-    this.pause.hidden = !paused || w.state !== 'playing';
+    const pauseOpen = paused && w.state === 'playing';
+    if (pauseOpen && this.pauseWasHidden) this.buildScreen(w);
+    this.pauseWasHidden = !pauseOpen;
+    this.pause.hidden = !pauseOpen;
     $('#pause-btn').hidden = w.state !== 'playing';
     this.dashBtn.hidden = paused || w.state !== 'playing';
 
@@ -576,11 +726,13 @@ export class Hud {
 
     if (w.state === 'dead' && this.death.hidden) {
       this.deathStats.textContent = `Survived ${fmtTime(w.time)} · Level ${w.level} · ${w.kills} slain`;
+      this.deathBuild.textContent = this.buildSummary(w);
     }
     this.death.hidden = w.state !== 'dead';
 
     if (w.state === 'won' && this.victory.hidden) {
       this.victoryStats.textContent = `Survived ${fmtTime(w.time)} · Level ${w.level} · ${w.kills} slain`;
+      this.victoryBuild.textContent = this.buildSummary(w);
     }
     this.victory.hidden = w.state !== 'won';
   }

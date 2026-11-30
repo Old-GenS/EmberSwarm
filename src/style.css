@@ -247,14 +247,67 @@ html, body {
 .card.level .tag { color: var(--muted); }
 .card.level h3 { color: #e2d2c4; }
 
-#pause-relics-wrap { display: flex; flex-direction: column; align-items: center; gap: 8px; max-height: 46vh; overflow-y: auto; }
-#pause-relics-wrap[hidden] { display: none; }
-#pause-relics-wrap h3 { margin: 0; font: 600 0.8rem 'Cinzel', serif; letter-spacing: 0.16em; text-transform: uppercase; color: var(--muted); }
-#pause-relics { display: flex; flex-direction: column; gap: 8px; width: min(560px, 88vw); }
+/* ------------------------------------------------------------------ build screen */
+#pause { overflow-y: auto; justify-content: safe center; }
+#build-panel {
+  flex: 0 1 auto;
+  display: flex; flex-direction: column; gap: 14px; width: min(760px, 100%);
+  max-height: min(60vh, 560px); overflow-y: auto; overscroll-behavior: contain;
+  padding: 14px 16px; border: 1px solid rgba(255, 180, 100, 0.3); border-radius: 3px;
+  background: rgba(12, 6, 10, 0.78); box-shadow: 0 0 28px rgba(0, 0, 0, 0.45) inset;
+  scrollbar-width: thin; scrollbar-color: rgba(255, 160, 100, 0.45) transparent;
+}
+#build-panel::-webkit-scrollbar { width: 6px; }
+#build-panel::-webkit-scrollbar-thumb { background: rgba(255, 160, 100, 0.45); border-radius: 3px; }
+.build-hero { display: flex; align-items: center; gap: 12px; }
+.build-hero-portrait {
+  width: 56px; height: 56px; flex: none; object-fit: cover; border-radius: 2px;
+  border: 1px solid rgba(255, 190, 130, 0.35); background: rgba(0, 0, 0, 0.35);
+}
+.build-hero-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.build-hero-name { font: 600 1.15rem 'Cinzel', serif; color: #ffd9b8; }
+.build-hero-title { font: italic 1rem 'Cormorant Garamond', serif; color: var(--muted); }
+.build-hero-passive { font: 0.86rem/1.3 'Inter', sans-serif; color: #ffcf9a; }
+.build-section { display: flex; flex-direction: column; gap: 7px; }
+.build-section[hidden] { display: none; }
+.build-section h3 {
+  margin: 10px 0 0; font: 600 0.74rem 'Cinzel', serif; letter-spacing: 0.16em;
+  text-transform: uppercase; color: var(--muted);
+}
+.build-upgrade {
+  padding: 6px 10px; border: 1px solid rgba(255, 180, 100, 0.22); border-radius: 3px;
+  background: rgba(20, 10, 8, 0.58);
+}
+.build-upgrade-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.build-upgrade-name { font: 600 0.98rem 'Cinzel', serif; color: #ffd9b8; }
+.rank-pips { flex: none; font: 0.8rem 'Inter', sans-serif; letter-spacing: 0.08em; color: #ffb070; }
+.build-upgrade .build-upgrade-now { margin: 2px 0 0; font: 0.95rem/1.25 'Cormorant Garamond', serif; color: var(--ink); }
+#build-relic-list, #build-pact-list { display: flex; flex-direction: column; gap: 7px; }
 .pause-relic { padding: 7px 12px; border: 1px solid rgba(255, 180, 100, 0.28); border-radius: 3px; background: rgba(20, 10, 8, 0.6); }
 .pause-relic h4 { margin: 0 0 2px; font: 600 1rem 'Cinzel', serif; color: #ffd9b8; }
 .pause-relic p { margin: 0; font: 1.05rem/1.25 'Cormorant Garamond', serif; color: var(--ink); }
 .pause-relic .cost { font: italic 0.9rem 'Cormorant Garamond', serif; color: #d98a8a; }
+.build-pact { padding: 7px 12px; border: 1px solid rgba(255, 180, 100, 0.28); border-radius: 3px; background: rgba(20, 10, 8, 0.6); }
+.build-pact h4 { margin: 0 0 2px; font: 600 1rem 'Cinzel', serif; color: #ffd9b8; }
+.build-pact p { margin: 0; font: 0.95rem/1.3 'Cormorant Garamond', serif; }
+.build-pact p.build-pact-burden { color: #c97a74; }
+.build-pact p.build-pact-boon { color: #ffd27a; }
+#build-panel .build-pact-rank {
+  margin: 2px 0 0; font: 600 0.78rem 'Cinzel', serif; letter-spacing: 0.14em;
+  text-transform: uppercase; color: var(--ember);
+}
+.build-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 18px; }
+.build-stat-label { font: 0.86rem 'Inter', sans-serif; color: var(--muted); }
+.build-stat-value { font: 600 0.9rem 'Inter', sans-serif; color: #ffd9b8; text-align: right; }
+
+/* Compact build line under the death/victory stats, clamped to three lines. */
+.overlay .build-summary {
+  max-width: min(620px, 100%); display: -webkit-box; -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3; overflow: hidden;
+  font: 0.82rem/1.35 'Inter', sans-serif; color: var(--muted); text-align: center;
+  letter-spacing: 0.02em;
+}
+.overlay .build-summary:empty { display: none; }
 
 /* ------------------------------------------------------------------ start screen */
 #start {
@@ -342,6 +395,11 @@ html, body {
 
 @media (max-width: 860px) {
   #pact-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); width: min(560px, 100%); }
+}
+@media (max-width: 600px) {
+  #pause { padding: 16px; gap: 12px; }
+  #build-panel { width: 100%; max-height: 62vh; padding: 12px; }
+  .build-stats { gap: 4px 12px; }
 }
 @media (max-width: 540px) {
   #start { padding: 16px; }

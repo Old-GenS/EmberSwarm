@@ -66,11 +66,22 @@
 
     <div id="pause" class="overlay" hidden>
       <h2>Paused</h2>
-      <div id="pause-relics-wrap" hidden>
-        <h3>Relics</h3>
-        <div id="pause-relics"></div>
+      <div id="build-panel">
+        <div id="build-hero" class="build-hero"></div>
+        <div id="build-upgrades"></div>
+        <div id="build-relics" class="build-section" hidden>
+          <h3>Relics</h3>
+          <div id="build-relic-list"></div>
+        </div>
+        <div id="build-pacts" class="build-section" hidden>
+          <h3>Pacts</h3>
+          <div id="build-pact-list"></div>
+        </div>
+        <div class="build-section">
+          <h3>Stats</h3>
+          <div id="build-stats" class="build-stats"></div>
+        </div>
       </div>
-      <p id="pause-pact-rank" hidden></p>
       <div class="pause-toggles">
         <button id="toggle-music" class="btn small">Music: On</button>
         <button id="toggle-sfx" class="btn small">Sound: On</button>
@@ -82,6 +93,7 @@
       <h2>Your flame gutters out</h2>
       <p id="death-stats"></p>
       <p id="death-pact-rank" hidden></p>
+      <p id="death-build" class="build-summary"></p>
       <div class="overlay-actions">
         <button id="restart" class="btn">Rise again</button>
         <button class="btn small pacts-btn">Hero &amp; pacts</button>
@@ -92,6 +104,7 @@
       <h2>The Warden falls</h2>
       <p id="victory-stats"></p>
       <p id="victory-pact-rank" hidden></p>
+      <p id="victory-build" class="build-summary"></p>
       <div class="overlay-actions">
         <button id="victory-restart" class="btn">Rise again</button>
         <button class="btn small pacts-btn">Hero &amp; pacts</button>

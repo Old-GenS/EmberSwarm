@@ -99,7 +99,16 @@ async function boot(): Promise<void> {
   }
 
   window.addEventListener('keydown', (e) => {
-    if ((e.code === 'Escape' || e.code === 'KeyP') && running && world.state === 'playing') paused = !paused;
+    if (e.code === 'Tab' || e.code === 'KeyI') {
+      if (running) e.preventDefault();
+    }
+    if (
+      (e.code === 'Escape' || e.code === 'KeyP' || e.code === 'Tab' || e.code === 'KeyI') &&
+      running &&
+      world.state === 'playing'
+    ) {
+      paused = !paused;
+    }
     if (!DEBUG) return;
     if (e.code === 'BracketLeft') speed = Math.max(1, Math.floor(speed / 2));
     else if (e.code === 'BracketRight') speed = Math.min(16, speed * 2);
