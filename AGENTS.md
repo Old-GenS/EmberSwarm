@@ -44,15 +44,27 @@ specific mechanics wholesale.
   with runnable Acceptance.
 - **Name:** still a placeholder. Ask the owner; do not pick one.
 
-### First milestone: prove it's fun before making assets
+### Playtest decisions (owner, 2026-11-30)
 
-A rough prototype, reusing Emberfall's existing art as-is:
-1. One hero, one realm (The Ashen Reach), moving with WASD/arrows (plus a touch joystick if
-   phone-first).
-2. Auto-attacks; enemies swarm in and chase; enemies drop XP; level-up offers 1 of 3 upgrades.
-3. Waves escalate over ~10 minutes, then a boss (The Molten Warden).
-4. Upgrades that change behaviour (pierce, chain, orbit, split, on-kill effects) and combine.
-5. Play it. Only after the core feels good: more heroes and realms, new art, meta-progression.
+- Level-up Skip is on **X**, never a movement key; choice screens ignore held keys and keys pressed
+  in their first 0.3 s (holding S used to skip level-ups).
+- Sound effects stay **dark and quiet**: low bandpassed noise with a low sine body, no high-passed
+  hiss; new sounds sit well under `hit` (warnings a little louder than other new sounds).
+- **Pacts give power, not just embers**: each pact pairs a burden with a power boon.
+- **Elites must be killable mid-run** so relics actually appear: 5× health, they hunt the player
+  (minimum speed 95), the big-target multiplier applies to the boss only, and red/gold edge arrows
+  point to live elites and dropped chests.
+- The Shadowblade **rides a floating blade-board** (the painted units have no walk cycle).
+- A **Build screen** on pause shows the run's choices.
+
+### Status (2026-11-30)
+
+The first prototype milestone is done and well past it: M1 (harness and tuning), M2 (dash, five
+enemy behaviours, elite affixes), M3 (reroll/banish/skip, relics, pacts) and M4's hero system with
+the Shadowblade are on `main`. Open: Shadowblade balance and bot paths (#21), bots choosing relics
+(relic balance is unmeasured), M5 The Whisperwood (#14), the name (#15). Balance on seeds 1–20 for
+the Pyromancer: 8 of 11 targets; the misses (T3 skilled win rate, T6 path spread, T8 resonance
+timing) sit near their edges and swing with the seed set.
 
 ## Tech
 
@@ -100,8 +112,9 @@ A rough prototype, reusing Emberfall's existing art as-is:
 - `src/render/` — PixiJS 8: `bake.ts` bakes every texture once at load (downscaled units, white
   hit-flash silhouettes, shadows, orbs, gem, ring, enemy shot, hazard circle/cone, tileable ground);
   `renderer.ts` mirrors sim slots onto pooled sprites each frame (transforms and texture swaps only)
-  including orbit embers, novas, slash arcs, telegraphs, boss, bright relic chests with off-screen
-  arrows, charger lines, enemy ground patches and elite affix glows/warding auras.
+  including orbit embers, novas, slash arcs, telegraphs, boss, bright relic chests, off-screen edge
+  arrows for chests (gold) and live elites (red), charger lines, enemy ground patches, elite affix
+  glows/warding auras, and hero mounts (`MOUNTS`: the Shadowblade's blade-board with a wisp trail).
 - `src/input/input.ts` — keyboard (WASD/arrows, Space/Shift dash) + floating joystick + touch dash
   button. `src/ui/hud.ts` + `index.html` +
   `src/style.css` — DOM HUD, kind-tagged level-up cards (click or 1–3), reroll/banish/skip buttons
@@ -160,8 +173,22 @@ Commands:
   raster makes a near-empty 1280×720 canvas cost ~33 ms per frame here (measured: hiding the canvas
   gives steady 16.7 ms), so read `cpu` for our code and compare fps only before/after.
 
-Baseline (2026-11-29, scaffold): sim step mean ~0.1 ms; 700-enemy stress CPU p50 4.6 ms / p95
-9.2 ms per frame (includes catch-up sim steps because headless frames are slow).
+Performance (2026-11-30): sim step mean ~0.05 ms; 500-enemy stress CPU p50 about 3–8 ms per
+frame in headless Chromium (includes catch-up sim steps because headless frames are slow).
+
+### Balance workflow (learned on this project)
+
+- Tune only knobs in `src/content/tuning.ts`, each with an `allowed range` comment; freeze the rest.
+- **Tune on held-out seeds** (`--seed-start 101`, 16–20 seeds per round) and **verify on seeds 1–20**
+  (and 1–40 when results sit near target edges). 8–12 seeds per round fitted noise more than once.
+- For changes that should not move balance (UI, features bots don't use), make a 3-seed reference
+  first and require `--compare` to print `identical: yes`. Keep bot-only choices deterministic and
+  roll new randomness from a separate seeded `Rng` so bot runs stay byte-identical.
+- In dsh-vm runs, long balance runs write nothing until they finish: have dsh append to
+  `.handoff/progress.log` before each run and raise `DSH_VM_STALL_MIN` (30), or the stall watchdog
+  stops the VM. Run with `DSH_VM_CPUS=3 DSH_VM_MEMORY=4g`.
+- A danger bot that runs from everything mis-measures features that need engagement (elites,
+  chests); check such features with a targeted simulation, not just the target table.
 
 Art kept for later levels: `art/candidates/` holds Krea images generated for the Ashen Reach but not
 used (ground tiles A/C/D, the iron frame pair). Not shipped; move into `public/assets/` when a level
