@@ -4,6 +4,7 @@ import { applyUpgrade, rollChoices } from '../src/sim/upgrades';
 import { spawnBoss } from '../src/sim/boss';
 import { botInput, botPick } from '../src/sim/bot';
 import { MAX_ENEMIES, World, type Hazard, type Input } from '../src/sim/world';
+import { TUNING } from '../src/content/tuning';
 
 const STILL: Input = { mx: 0, my: 0 };
 
@@ -112,16 +113,41 @@ function splinter(): string | null {
 
 function resonance(): string | null {
   const w = make();
-  w.ranks['cinder-orbit'] = 3;
-  w.ranks['forked-flame'] = 3;
-  for (let k = 0; k < 20; k++) {
-    if (!rollChoices(w).some((u) => u.id === 'wheel-of-cinders')) return 'wheel-of-cinders missing when requirements met';
-  }
+  w.ranks['cinder-orbit'] = 2;
   w.ranks['forked-flame'] = 2;
   for (let k = 0; k < 20; k++) {
-    if (rollChoices(w).some((u) => u.id === 'wheel-of-cinders')) return 'wheel-of-cinders offered without forked-flame 3';
+    if (!rollChoices(w).some((u) => u.id === 'wheel-of-cinders')) return 'wheel-of-cinders missing at rank 2 requirements';
+  }
+  w.ranks['cinder-orbit'] = 1;
+  w.ranks['forked-flame'] = 1;
+  for (let k = 0; k < 20; k++) {
+    if (rollChoices(w).some((u) => u.id === 'wheel-of-cinders')) return 'wheel-of-cinders offered below rank 2';
   }
   return null;
+}
+
+function bigTarget(): string | null {
+  const w = make();
+  w.weaponsEnabled = false;
+  const mul = TUNING.bigTargetMul as unknown as Record<string, number>;
+  const previous = mul.bolt;
+  mul.bolt = 2;
+  try {
+    const elite = put(w, 0, 100, 100, 0);
+    const regular = put(w, 0, 100, -100, 0);
+    w.eelite[elite] = 1;
+    w.ehp[elite] = 1000;
+    w.ehp[regular] = 1000;
+    w.damageEnemy(elite, 10, 0, 0, 'bolt');
+    w.damageEnemy(regular, 10, 0, 0, 'bolt');
+    const eliteLoss = 1000 - w.ehp[elite];
+    const regularLoss = 1000 - w.ehp[regular];
+    if (Math.abs(eliteLoss - 20) > 1e-6) return `elite lost ${eliteLoss}, expected 20`;
+    if (Math.abs(regularLoss - 10) > 1e-6) return `regular lost ${regularLoss}, expected 10`;
+    return null;
+  } finally {
+    mul.bolt = previous;
+  }
 }
 
 const SCHEDULE: { text: string; at: number }[] = [
@@ -382,6 +408,7 @@ const SCENARIOS: [string, () => string | null][] = [
   ['cinderfall', cinderfall],
   ['last-rite', lastRite],
   ['dawn-lance', dawnLance],
+  ['big-target', bigTarget],
 ];
 
 let failed = false;

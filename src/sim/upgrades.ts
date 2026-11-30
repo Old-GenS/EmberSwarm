@@ -211,8 +211,8 @@ export const UPGRADES: UpgradeDef[] = [
     kind: 'resonance',
     maxRank: 1,
     requires: [
-      ['cinder-orbit', 3],
-      ['forked-flame', 3],
+      ['cinder-orbit', 2],
+      ['forked-flame', 2],
     ],
     desc: () => 'Embers that hit a foe loose a chained bolt at another.',
   },
@@ -222,8 +222,8 @@ export const UPGRADES: UpgradeDef[] = [
     kind: 'resonance',
     maxRank: 1,
     requires: [
-      ['ash-nova', 3],
-      ['kindled-wounds', 3],
+      ['ash-nova', 2],
+      ['kindled-wounds', 2],
     ],
     desc: () => 'Nova damage is doubled on burning foes; nova kills explode.',
   },
@@ -244,7 +244,7 @@ export const UPGRADES: UpgradeDef[] = [
     kind: 'resonance',
     maxRank: 1,
     requires: [
-      ['brimstone-bell', 3],
+      ['brimstone-bell', 2],
       ['pyre', 2],
     ],
     desc: () => 'Meteor kills always erupt; the bell calls one more meteor.',
@@ -255,7 +255,7 @@ export const UPGRADES: UpgradeDef[] = [
     kind: 'resonance',
     maxRank: 1,
     requires: [
-      ['ember-lance', 3],
+      ['ember-lance', 2],
       ['forked-flame', 2],
     ],
     desc: () => 'Lances split into three forking bolts when they fade.',

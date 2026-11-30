@@ -632,6 +632,7 @@ export class World {
 
   damageEnemy(i: number, dmg: number, kx = 0, ky = 0, source: DamageSource = 'bolt', bullet = -1): void {
     if (!this.ealive[i]) return;
+    if (this.eelite[i] === 1 || i === this.bossSlot) dmg *= TUNING.bigTargetMul[source];
     this.ehp[i] -= dmg;
     if (source !== 'burn') {
       // Burn ticks every step: flashing or logging a hit per tick would keep the enemy white.

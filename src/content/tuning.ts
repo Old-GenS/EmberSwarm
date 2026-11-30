@@ -5,7 +5,7 @@ export const TUNING = {
   /** XP curve base: xpForLevel(L) = round(xpBase + (L-1)*xpLinear + (L-1)^xpPow). allowed range 3–6. */
   xpBase: 3,
   /** XP curve linear term (see xpBase). allowed range 1.5–4. */
-  xpLinear: 2.0,
+  xpLinear: 1.89,
   /** XP curve power term (see xpBase). allowed range 1.2–1.6. */
   xpPow: 1.2,
   /** Starting pickup radius in world units. allowed range 70–110. */
@@ -16,6 +16,11 @@ export const TUNING = {
   rateMul: 0.7,
   /** Multiplier on both hpMul endpoints of the phases from 180 s onward (including 600+). allowed range 0.6–1.0. */
   hpMulScale: 0.6,
-  /** Molten Warden hp. allowed range 2500–5000. */
-  bossHp: 5000,
+  /** Molten Warden hp. allowed range 2500–6000. */
+  bossHp: 6000,
+  /**
+   * Per-source damage multiplier against elites and the boss only. allowed range 1.0–2.0 each.
+   * Swarm damage is unaffected.
+   */
+  bigTargetMul: { bolt: 1, shard: 1.7, orbit: 1, nova: 2, explosion: 2, burn: 2, lance: 2, meteor: 2 },
 } as const;
