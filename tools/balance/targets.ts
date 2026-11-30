@@ -90,13 +90,13 @@ export function evaluateTargets(runs: RunResult[]): TargetResult[] {
   const of = (bot: string, pick: PickId, god: boolean) => groups.get(`${bot}|${pick}|${god}`) ?? [];
 
   // T1: still bot dies quickly.
-  const still = of('still', 'default', false);
+  const still = of('still', 'focused', false);
   const stillDeaths = still.filter((s) => s.outcome === 'dead').map((s) => s.endTime);
   const stillMedian = median(stillDeaths);
   const t1 = target('T1', 'Still bot median death time < 120 s', '< 120 s', stillMedian, stillMedian < 120, ' s');
 
   // T2/T3: skilled bot reaches and beats the boss at a plausible rate.
-  const skilled = of('skilled', 'default', false);
+  const skilled = of('skilled', 'focused', false);
   const reachRate = fraction(skilled.map((s) => (s.bossSpawnTime !== null ? 1 : 0)));
   const winRate = fraction(skilled.map((s) => (s.outcome === 'won' ? 1 : 0)));
   const t2 = target(
@@ -110,7 +110,7 @@ export function evaluateTargets(runs: RunResult[]): TargetResult[] {
   const t3 = target('T3', 'Skilled bot wins in 30–60% of seeds', '30–60%', winRate, winRate >= 0.3 && winRate <= 0.6, '%');
 
   // T4: moving helps.
-  const kiter = of('kiter', 'default', false);
+  const kiter = of('kiter', 'focused', false);
   const kiterDeaths = kiter.filter((s) => s.outcome === 'dead').map((s) => s.endTime);
   const kiterMedian = median(kiterDeaths);
   const t4 = target(

@@ -149,7 +149,7 @@ function buildCharts(data: ReportData): string[] {
   const minMax = Math.max(1, ...data.runs.map((r) => Math.ceil(r.stats.endTime / 60)));
   const survival: Series[] = [];
   for (const bot of ['still', 'kiter', 'skilled'] as const) {
-    const list = data.runs.filter((r) => !r.cfg.god && r.cfg.bot === bot && r.cfg.pick === 'default').map((r) => r.stats);
+    const list = data.runs.filter((r) => !r.cfg.god && r.cfg.bot === bot && r.cfg.pick === 'focused').map((r) => r.stats);
     const points: { x: number; y: number }[] = [];
     for (let m = 0; m <= minMax; m++) {
       if (list.length === 0) break;

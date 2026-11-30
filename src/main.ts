@@ -4,7 +4,7 @@ import { SfxRouter } from './audio/sfx-router';
 import { HEROES } from './content/defs';
 import { InputController } from './input/input';
 import { Renderer } from './render/renderer';
-import { botInput, botPick } from './sim/bot';
+import { botInput, pickBy } from './sim/bot';
 import { applyUpgrade } from './sim/upgrades';
 import { spawnBoss } from './sim/boss';
 import { STEP, World } from './sim/world';
@@ -78,7 +78,7 @@ async function boot(): Promise<void> {
       let steps = 0;
       const cap = 5 * speed;
       while (acc >= STEP && steps < cap) {
-        if (autopick && world.state === 'levelup') world.choose(botPick(world));
+        if (autopick && world.state === 'levelup') world.choose(pickBy('focused', world));
         world.step(input.read());
         acc -= STEP;
         steps++;

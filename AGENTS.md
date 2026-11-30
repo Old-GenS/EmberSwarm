@@ -75,7 +75,8 @@ A rough prototype, reusing Emberfall's existing art as-is:
   `boss.ts` (Molten Warden cleave, eruption, furnace loop), `upgrades.ts` (weapons, modifiers, stat
   boons, resonances), `rng.ts` (seeded; the sim never uses `Math.random` or the clock), `bot.ts`
   (still/kiter/skilled bots, where the skilled bot engages the boss and routes embers; `BOTS`,
-  `BOT_PRIORITY`, build-path pick policies). `world.ts` also
+  `BOT_PRIORITY`, build-path pick policies including the committed `focused` draft used by danger
+  runs). `world.ts` also
   carries the read-only run counters `spawned`, `damageTaken` and `lastHurtBy`. Fixed step
   `STEP = 1/60`. No DOM.
 - `src/content/defs.ts` — heroes, enemies (including the Molten Warden), imp spit constants, realm
@@ -99,7 +100,7 @@ A rough prototype, reusing Emberfall's existing art as-is:
   (god-mode build paths); it does not tune the game.
 - URL flags: `?debug=1` exposes `window.__game` (`world`, `stress(n)`, `bot()`, `grant(id, ranks)`,
   `boss()`, `cpuMs`); `?audiodebug` (or `?debug=1`) also exposes `window.__audio` (`state`, `theme`,
-  `bossLayer`, `counts`); `?seed=N`, `?bot=1` (autopilot + `botPick`), `?god=1` (no contact damage),
+  `bossLayer`, `counts`); `?seed=N`, `?bot=1` (autopilot + `pickBy('focused')`), `?god=1` (no contact damage),
   `?speed=N` (integer 1–16, default 1; `[`/`]` halve/double with `?debug=1`).
 
 Commands:
@@ -115,7 +116,7 @@ Commands:
   (default 1; seeds are `N .. N+seeds-1`), `--jobs N` (default `min(4, cpus)`), `--out FILE`
   (default `balance-report/latest.json`; HTML beside it),
   `--compare FILE` (previous JSON: per-target deltas + `identical`), `--strict` (exit 1 on any
-  failing target). Matrix: danger (`still`/`kiter`/`skilled`, default picks, god off) and build
+  failing target). Matrix: danger (`still`/`kiter`/`skilled`, `focused` picks, god off) and build
   power (`skilled`, `orbit-chain`/`nova-burn`/`splinter-pyre`/`stats`/`lance-bell`, god on). Reports T1–T11
   PASS/FAIL with survival, swarm, boss-duration, levelling-pace and resonance charts. T9/T10 check
   the god-mode levelling curve at minutes 6 and 10; T11 requires every path's median boss kill ≥ 45 s.

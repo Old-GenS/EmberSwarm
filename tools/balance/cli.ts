@@ -27,7 +27,7 @@ function label(cfg: RunConfig): string {
 
 function buildConfigs(): RunConfig[] {
   const out: RunConfig[] = [];
-  for (const bot of DANGER_BOTS) out.push({ bot, pick: 'default', god: false });
+  for (const bot of DANGER_BOTS) out.push({ bot, pick: 'focused', god: false });
   for (const pick of BUILDS) out.push({ bot: 'skilled', pick, god: true });
   return out;
 }

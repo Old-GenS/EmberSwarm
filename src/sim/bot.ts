@@ -1,4 +1,5 @@
 // A simple kiting bot, used by the headless sim check and by ?bot=1 in the browser.
+import { requirementsMet } from './upgrades';
 import { MAX_CHESTS, MAX_ENEMY_SHOTS, MAX_GEMS, type Input, type World } from './world';
 
 /** Preferred level-up order: resonances first, then the build that enables them. */
@@ -373,9 +374,12 @@ function hazardDanger(w: World, px: number, py: number): number {
 
 // ------------------------------------------------------------ build policies
 
-export type PickId = 'default' | 'orbit-chain' | 'nova-burn' | 'splinter-pyre' | 'stats' | 'lance-bell';
+export type PickId = 'default' | 'focused' | 'orbit-chain' | 'nova-burn' | 'splinter-pyre' | 'stats' | 'lance-bell';
 
-const PATH_PRIORITY: Record<Exclude<PickId, 'default'>, string[]> = {
+type PathId = Exclude<PickId, 'default' | 'focused'>;
+type FocusedPath = Exclude<PathId, 'stats'>;
+
+const PATH_PRIORITY: Record<PathId, string[]> = {
   'orbit-chain': [
     'wheel-of-cinders',
     'cinder-orbit',
@@ -434,9 +438,93 @@ const PATH_PRIORITY: Record<Exclude<PickId, 'default'>, string[]> = {
   ],
 };
 
+/** The focused policy commits to one build path, the way a player drafts. */
+const FOCUSED_PATHS: FocusedPath[] = ['orbit-chain', 'nova-burn', 'splinter-pyre', 'lance-bell'];
+
+const PATH_CORE: Record<FocusedPath, string[]> = {
+  'orbit-chain': ['cinder-orbit', 'forked-flame', 'wheel-of-cinders'],
+  'nova-burn': ['ash-nova', 'kindled-wounds', 'funeral-pyre'],
+  'splinter-pyre': ['splinter', 'pyre', 'cascading-ruin'],
+  'lance-bell': ['ember-lance', 'brimstone-bell', 'dawn-lance', 'last-rite'],
+};
+
+const FOCUSED_FALLBACK: string[] = [
+  'kindling',
+  'quickflame',
+  'ember-bolt',
+  'wide-ash',
+  'ember-heart',
+  'searing',
+  'long-fuse',
+  'smoulder',
+  'ashwalker',
+  'soulpull',
+];
+
+/** Earliest index in `choices` whose id appears in `ids`, or Infinity. */
+function earliestOffered(w: World, ids: string[]): number {
+  for (let i = 0; i < w.choices.length; i++) {
+    if (ids.includes(w.choices[i].id)) return i;
+  }
+  return Infinity;
+}
+
+/**
+ * Commit to the build path with the most core ranks, break ties by an offered
+ * core id (earliest choice wins), then fixed path order, and draft the earliest
+ * offered id in that path's priority list. Resonances always come first.
+ */
+function focusedPick(w: World): number {
+  for (let i = 0; i < w.choices.length; i++) {
+    const u = w.choices[i];
+    if (u.kind === 'resonance' && requirementsMet(w, u)) return i;
+  }
+
+  let bestPath = FOCUSED_PATHS[0];
+  let bestScore = -1;
+  let bestCoreOffer = Infinity;
+  for (const path of FOCUSED_PATHS) {
+    let score = 0;
+    for (const id of PATH_CORE[path]) score += w.ranks[id] ?? 0;
+    const coreOffer = earliestOffered(w, PATH_CORE[path]);
+    if (score > bestScore || (score === bestScore && coreOffer < bestCoreOffer)) {
+      bestPath = path;
+      bestScore = score;
+      bestCoreOffer = coreOffer;
+    }
+  }
+
+  let best = -1;
+  let bestRank = Infinity;
+  const preferred = PATH_PRIORITY[bestPath];
+  for (let i = 0; i < w.choices.length; i++) {
+    const rank = preferred.indexOf(w.choices[i].id);
+    const r = rank < 0 ? Infinity : rank;
+    if (r < bestRank) {
+      bestRank = r;
+      best = i;
+    }
+  }
+  if (best >= 0) return best;
+
+  best = -1;
+  bestRank = Infinity;
+  for (let i = 0; i < w.choices.length; i++) {
+    const rank = FOCUSED_FALLBACK.indexOf(w.choices[i].id);
+    const r = rank < 0 ? Infinity : rank;
+    if (r < bestRank) {
+      bestRank = r;
+      best = i;
+    }
+  }
+  if (best >= 0) return best;
+  return botPick(w);
+}
+
 /** The build-path pick policy for the balance harness. */
 export function pickBy(policy: PickId, w: World): number {
   if (policy === 'default') return botPick(w);
+  if (policy === 'focused') return focusedPick(w);
   const preferred = PATH_PRIORITY[policy];
   let best = -1;
   let bestRank = Infinity;
