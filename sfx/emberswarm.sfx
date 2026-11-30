@@ -16,18 +16,19 @@ sfx bolt
   limit voices=2 gap=0.07
 
 sfx lance
-  noise bandpass 1400>500 dur=0.25 vol=0.07 q=0.8 verb=0.15
-  tone triangle 220>110 dur=0.22 vol=0.05
+  noise bandpass 820>260 dur=0.25 vol=0.06 q=0.9 verb=0.15
+  tone triangle 150>75 dur=0.22 vol=0.04
   limit voices=2 gap=0.1
 
 sfx slash
-  noise highpass 2600>780 dur=0.14 vol=0.14
-  vary pitch=8 vol=10
-  limit voices=4 gap=0.03
+  noise bandpass 1000>320 dur=0.13 vol=0.09 q=1.1
+  tone triangle 150>80 dur=0.1 vol=0.04
+  vary pitch=7 vol=10
+  limit voices=3 gap=0.04
 
 sfx dash
-  noise bandpass 1400>350 dur=0.2 vol=0.11 q=1.2
-  tone sine 82>45 dur=0.18 vol=0.09 verb=0.15
+  noise bandpass 620>170 dur=0.2 vol=0.055 q=1.1
+  tone sine 70>36 dur=0.18 vol=0.055 verb=0.15
   limit voices=1 gap=0.2
 
 sfx kill
@@ -59,9 +60,9 @@ sfx explode
   limit voices=3 gap=0.05
 
 sfx meteor
-  noise lowpass 700>120 dur=0.3 vol=0.13
-  tone sine 95>40 dur=0.3 vol=0.12 verb=0.15
-  noise highpass 1800>700 dur=0.18 at=0.08 vol=0.04
+  noise lowpass 520>90 dur=0.3 vol=0.08
+  tone sine 80>36 dur=0.3 vol=0.08 verb=0.15
+  noise bandpass 700>300 dur=0.18 at=0.08 vol=0.03 q=1
   limit voices=3 gap=0.06
 
 sfx spit
@@ -77,21 +78,21 @@ sfx telegraph
   limit voices=1 gap=0.3
 
 sfx charge
-  noise bandpass 260>1500 dur=0.35 vol=0.16 q=1.4
-  tone sine 62>105 dur=0.35 vol=0.10 verb=0.15
-  tone triangle 124>210 dur=0.3 vol=0.05
+  noise bandpass 180>620 dur=0.35 vol=0.085 q=1.2
+  tone sine 46>72 dur=0.35 vol=0.07 verb=0.15
+  tone triangle 92>140 dur=0.3 vol=0.03
   limit voices=2 gap=0.2
 
 sfx fuse
-  noise highpass 1400>4200 dur=0.6 vol=0.11
-  noise bandpass 2600>900 dur=0.55 vol=0.05 q=2
-  tone sine 58>44 dur=0.6 vol=0.06 verb=0.1
+  noise bandpass 700>380 dur=0.6 vol=0.07 q=1.6
+  noise lowpass 260 dur=0.55 vol=0.05
+  tone sine 52>40 dur=0.6 vol=0.07 verb=0.1
   limit voices=2 gap=0.15
 
 sfx bell
-  tone sine A4 dur=0.6 vol=0.035 verb=0.4
-  tone sine 1214.4 dur=0.4 vol=0.012 verb=0.4
-  tone sine 2202.4 dur=0.25 vol=0.005 verb=0.4
+  tone sine A3 dur=0.7 vol=0.034 verb=0.4
+  tone sine 607.2 dur=0.45 vol=0.012 verb=0.4
+  tone sine 1188 dur=0.25 vol=0.004 verb=0.4
   limit voices=1 gap=0.5
 
 sfx slam
