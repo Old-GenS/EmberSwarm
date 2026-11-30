@@ -208,6 +208,25 @@ export function bakeChargerLine(): Texture {
   return Texture.from(c);
 }
 
+/** Off-screen chest pointer: a small gold triangle that points along +x. */
+export function bakeChestArrow(): Texture {
+  const S = 32;
+  const [c, ctx] = canvas(S, S);
+  ctx.translate(S / 2, S / 2);
+  ctx.beginPath();
+  ctx.moveTo(13, 0);
+  ctx.lineTo(-9, -9);
+  ctx.lineTo(-4, 0);
+  ctx.lineTo(-9, 9);
+  ctx.closePath();
+  ctx.fillStyle = '#ffd27a';
+  ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = '#fff3cc';
+  ctx.stroke();
+  return Texture.from(c);
+}
+
 /** Telegraphed circle hazard: translucent fill with a hot rim. */
 export function bakeHazardCircle(): Texture {
   const S = 128;

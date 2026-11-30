@@ -1,5 +1,5 @@
 // Wave director: reads src/content/waves.ts and turns the clock into spawns.
-import { AFFIXES, AFFIX_ORDER, ENEMIES, type AffixId } from '../content/defs';
+import { AFFIXES, AFFIX_ORDER, ELITE_HP_MUL, ENEMIES, type AffixId } from '../content/defs';
 import { EVENTS, phaseAt, phaseHpMul } from '../content/waves';
 import { spawnBoss } from './boss';
 import type { World } from './world';
@@ -29,7 +29,7 @@ function fireEvent(w: World, index: number): void {
       const def = ENEMIES[e.enemy];
       w.eelite[i] = 1;
       w.erad[i] *= 1.35;
-      w.ehp[i] = def.hp * hpMulAtTime(w) * 15 * w.pactHpMul;
+      w.ehp[i] = def.hp * hpMulAtTime(w) * ELITE_HP_MUL * w.pactHpMul;
       w.emaxHp[i] = w.ehp[i];
       // 2:00 and 4:00 get one affix; 6:00 and 8:00 get two distinct ones.
       const count = EVENTS[index].at >= 360 ? 2 : 1;

@@ -1,117 +1,86 @@
-# Emberswarm: hero system and the Shadowblade (issues #12, #13)
+# Emberswarm: killable elites, visible relic chests, pacts that give power
 
 ## Goal
 
-Add heroes (read `AGENTS.md` "Decisions" and the design-doc direction: a hero = a starting weapon,
-a passive, and a lean in which upgrades get offered). Keep the Pyromancer exactly as today and add
-the **Shadowblade**: fast, close-range, built around an arc slash and an aggressive dash. Choose
-the hero on the start screen. With the Pyromancer, balance-harness results must stay **identical**.
-All numbers are design values: use them exactly. Original names only.
+Two playtest findings from the owner (read `AGENTS.md` "Decisions" first):
+
+1. **The owner never saw a relic.** Elites are too tanky: 15× health, and `bigTargetMul.bolt = 0.5`
+   (meant for the boss) also halves the Pyromancer's bolts against elites. In simulated runs half
+   the elites survive to the end and many runs never drop a chest. Make elites killable mid-run and
+   make their chests easy to notice.
+2. **Pacts don't feed the power fantasy.** Each pact gives only +10% embers. Replace that with a real
+   power boon, so more pacts means more danger **and** more power.
+
+All numbers are design values: use them exactly.
 
 ## Files to touch
 
-- `src/content/defs.ts` — `HeroDef` gains `startRanks`, `passive`, `offerWeights`; the Shadowblade.
-- `src/content/tuning.ts` — `bigTargetMul.slash` (1.0, `allowed range 0.5–2.0`).
-- `src/sim/world.ts` — start ranks from the hero; `'slash'` damage source; the passive.
-- `src/sim/weapons.ts` — the `shade-arc` weapon.
-- `src/sim/upgrades.ts` — `shade-arc` definition; `rollChoices` multiplies each candidate's weight
-  by `hero.offerWeights[id] ?? 1` (on top of `ownedWeight`).
-- `src/render/renderer.ts` — Shadowblade sprite (already in `public/assets/units/`), slash fx.
-- `sfx/emberswarm.sfx`, `src/audio/sfx-router.ts` — `slash` sound.
-- `src/main.ts`, `src/ui/hud.ts`, `index.html`, `src/style.css` — hero select on the start screen;
-  `?hero=` URL flag (default `pyromancer`).
-- `tools/balance/cli.ts`, `tools/balance/run.ts` — `--hero ID` (default `pyromancer`).
-- `tools/mechanics-check.ts` — four new scenarios (49 total).
+- `src/sim/director.ts` — elite health multiplier.
+- `src/sim/world.ts` — big-target multiplier applies to the boss only; armour; pact boons; chest
+  drop banner event.
+- `src/content/pacts.ts` — pact boons replace the ember bonus.
+- `src/content/defs.ts` — `ELITE_HP_MUL = 8` constant (used by the director).
+- `src/render/renderer.ts`, `src/render/bake.ts` — brighter chest, off-screen chest arrow.
+- `src/ui/hud.ts` — pact cards show the boon line (and the burden); pause/death/victory unchanged
+  apart from text.
+- `tools/mechanics-check.ts` — update scenarios that encode the old elite health, big-target-on-elite
+  or ember-bonus behaviour; replace `pact-reward` with `pact-boons`; add `elite-hp` (50 total).
 - `AGENTS.md` — "Project layout" and command list only.
 
 ## Steps
 
 ### 0. Setup
-`npm ci`. Read `AGENTS.md`, `src/content/defs.ts`, `src/sim/world.ts` (constructor, `ranks`,
-`damageEnemy`, dash), `src/sim/weapons.ts`, `src/sim/upgrades.ts` (`rollChoices`, weights),
-`src/render/renderer.ts`, `src/main.ts`, `src/ui/hud.ts` (start screen), `index.html`,
-`src/style.css`, `sfx/emberswarm.sfx`, `src/audio/sfx-router.ts`, `tools/balance/*.ts`,
-`tools/mechanics-check.ts`.
+`npm ci`. Read `AGENTS.md`, `src/sim/director.ts` (elite spawn), `src/sim/world.ts` (`damageEnemy`,
+chests, player damage sites, `stats`, dash cooldown), `src/content/pacts.ts`, `src/render/renderer.ts`
+(chest sprites), `src/ui/hud.ts` (pact cards), `tools/mechanics-check.ts`. Record
+`npm run balance -- --seed-start 101 --seeds 12 --jobs 3 --out /tmp/before.json`.
 
-### 1. Hero model
-- `HeroDef` adds `startRanks: Record<string, number>`, `passive: string | null`,
-  `offerWeights: Record<string, number>`, `portrait: string`, `title: string`.
-- Pyromancer: `startRanks { 'ember-bolt': 1 }`, `passive null`, `offerWeights {}`, portrait
-  `assets/portraits/pyromancer.jpg`, title `Mistress of the first fire` — behaviour identical to today.
-- **Shadowblade**: sprite `shadowblade`, height 58, radius 12, speed 170, maxHp 85,
-  `startRanks { 'shade-arc': 1 }`, passive `umbral-step`, portrait `assets/portraits/shadowblade.jpg`,
-  title `The knife between embers`. `offerWeights`: 0.4 for `forked-flame`, `splinter`, `searing`,
-  `long-fuse`, `ashen-echo`, `ember-lance`, `dawn-lance`; 0.5 for `ember-bolt`; 1.5 for
-  `cinder-orbit`, `ash-nova`, `kindled-wounds`, `cinderfall`, `wide-ash`, `ashwalker`.
-- `World` reads ranks from `hero.startRanks` (Pyromancer gives today's `{ 'ember-bolt': 1 }`).
+### 1. Elites
+- Elite health = type hp × phase hp multiplier × **8** (was 15) × pact multiplier. Other elite rules
+  unchanged.
+- `bigTargetMul` applies only when the target is the boss (`i === bossSlot`), no longer to elites.
+- When an elite dies (its chest drops), push the banner `A reliquary falls` (the router already plays
+  `toll` for non-boss banners).
 
-### 2. Shade Arc (weapon, max 5, kind `weapon`)
-Every 0.8 s (× `cooldownMul`): if a living enemy is within 110 units, slash toward the nearest one
-(else along the last movement direction): every enemy whose centre is within radius 95
-(× `areaMul`) and inside a 100° arc centred on that direction takes 16 × `damageMul` damage,
-`source 'slash'` (add to `DamageSource`; it gets `bigTargetMul.slash`). Small knockback 20 / mass.
-Push `events.slashes` (flat x, y, angle, radius, arc). R2: damage +30%. R3: arc 140°. R4: cooldown
-0.6 s. R5: radius 120. Descriptions: R1 "Every 0.8 s, a shadow arc cuts the foes in front of you."
-R2 "Arc damage +30%." R3 "The arc widens to 140°." R4 "Arc cooldown 0.6 s." R5 "The arc reaches farther."
-Kindled Wounds, Pyre and resonances work on slash hits like any other source.
+### 2. Chest visibility
+- Chest sprite: scale 0.45 → 0.65, additive glow pulsing between 0.6 and 1.0 alpha, plus a pooled soft
+  gold ring under it (existing nova ring texture, tint `0xffd27a`, alpha 0.35).
+- Off-screen arrow: for each live chest outside the visible view, a pooled gold arrow sprite (bake a
+  32×32 triangle once) placed 28 px inside the screen edge on the line from the screen centre to the
+  chest, rotated to point at it, gently pulsing. Hidden when the chest is on screen.
 
-### 3. Passive: Umbral Step (Shadowblade only)
-Dash cooldown ×0.6. While dashing, every enemy the player passes within 24 units takes 20 ×
-`damageMul` damage (`source 'slash'`), at most once per enemy per dash.
+### 3. Pacts give power
+Remove `PACT_EMBER_BONUS` and the ember-value effect. Each pact keeps its burden and adds a boon:
+| id | burden (unchanged) | boon |
+|---|---|---|
+| `pact-embers` | enemies +25% health | `damageMul` ×1.2 |
+| `pact-haste` | enemies +15% speed | `speedMul` ×1.15 and dash cooldown ×0.85 |
+| `pact-teeth` | enemies +30% damage | `maxHp` +50 (start at full) and **armour 2**: every hit on the player is reduced by 2 after all multipliers, minimum 1 |
+| `pact-horde` | +25% regular spawns | `cooldownMul` ×0.85 |
+| `pact-ash` | healing halved | `areaMul` +0.2 and `magnet` ×1.3 |
+Boons apply when the world is created. Armour is a new player stat (`stats.armour`, default 0) applied
+at every player damage site. With no pacts nothing changes.
+Pact cards show two lines: the burden (muted red) and the boon (ember gold).
 
-### 4. Visuals and sound
-- Shadowblade uses its own unit art (load it like the Pyromancer; the hero sprite comes from the
-  hero def).
-- Slash fx: a pooled sprite with `assets/fx/slash.webp` (load it like `fire-burst`), additive,
-  rotated to the arc direction, scaled to the radius, fading over 0.18 s.
-- Sound `slash` copied from Emberfall's bank exactly:
-  ```
-  sfx slash
-    noise highpass 2600>780 dur=0.14 vol=0.14
-    vary pitch=8 vol=10
-    limit voices=4 gap=0.03
-  ```
-  Router: `events.slashes.length > 0` → `slash`.
-
-### 5. Hero select
-- Start screen gains a hero row above the pacts: two cards with portrait, name, title and a one-line
-  summary (Pyromancer: "Bolts of ember from afar."; Shadowblade: "Close-range arcs; a dash that
-  cuts."). Selected card highlighted (gold frame). Keys `←`/`→`. Persist in
-  `localStorage['emberswarm.hero']` (try/catch). Restart keeps the hero; the death/victory `Pacts`
-  button (now labelled `Hero & pacts`) returns to the start screen.
-- `?hero=shadowblade` selects the hero for test URLs (which skip the start screen).
-- Phone: hero cards side by side at 390 px (portrait 72 px), pacts below, no horizontal scroll.
-
-### 6. Harness
-`--hero ID` (default `pyromancer`) passed to every run's `World`. Bots unchanged; with
-`--hero shadowblade` the build paths still run (bolt-based paths will just be weak — that is a
-finding, not a bug).
-
-### 7. Mechanics checks (46–49)
-46. `shade-arc`: Shadowblade, two imps hpMul 100 at 60 units in front and 60 behind (relative to the
-    nearest-enemy direction — put the front one slightly closer); after one slash the front imp lost
-    hp and the rear one did not.
-47. `umbral-step`: Shadowblade dash cooldown is 1.5 s; dashing through an imp hpMul 100 damages it once.
-48. `offer-weights`: Shadowblade, 400 `rollChoices` calls from a fresh world: `forked-flame` is
-    offered less than half as often as `cinder-orbit`.
-49. `pyromancer-same`: a Pyromancer world's start ranks equal `{ 'ember-bolt': 1 }` and its first 20
-    `rollChoices` match a world built the old way (no hero weights) for the same seed.
-Prints 49 `ok` lines.
+### 4. Mechanics checks
+- Update any existing scenario whose expected numbers depend on 15× elite health, big-target damage on
+  elites, or the ember bonus, so it checks the new rules (say which ones in the report).
+- Replace `pact-reward` with `pact-boons`: each pact's boon is present (damage ×1.2, speed ×1.15 and
+  dash cooldown 2.5 × 0.85, max hp +50 and a 10-damage hit becoming 8, cooldown ×0.85, area +0.2 and
+  magnet ×1.3), and a pactless world has none of them.
+- Add `elite-hp`: an elite brute spawned at 120 s has 8× the hp of a regular brute at that time, and
+  a bolt hit on it is not reduced by `bigTargetMul`.
+Total: 49 today, `pact-reward` replaced by `pact-boons`, plus `elite-hp` = exactly 50 `ok` lines.
 
 ## Acceptance
 
 1. `npm ci` exits 0.
 2. `npm run build` exits 0.
-3. `npm test` exits 0; `npm run check:mechanics` prints exactly 49 lines starting with `ok   `.
-4. `npm run balance -- --seed-start 101 --seeds 3 --jobs 3 --out /tmp/after.json --compare .handoff/ref/pact-101-3.json`
-   prints `identical: yes` (Pyromancer default).
-5. `npx toneweft check sfx` exits 0; `npx toneweft sfx sfx/emberswarm.sfx` exits 0 with 26 sounds
-   and no `clip`/`spam-clip` (if it fails only because its browser cannot reach its own local
-   server, say so and continue).
-6. `npm run check:audio` exits 0; `npm run check:perf` exits 0.
-7. `npm run balance -- --hero shadowblade --seed-start 101 --seeds 6 --jobs 3 --out /tmp/shadow.json`
-   exits 0; report its table (no target required to pass).
-8. `git diff --stat` shows only files from **Files to touch** (plus `.handoff/`).
+3. `npm test` exits 0; `npm run check:mechanics` prints exactly 50 lines starting with `ok   `.
+4. `npm run check:audio` exits 0; `npm run check:perf` exits 0.
+5. `npm run balance -- --seed-start 101 --seeds 12 --jobs 3 --out /tmp/after.json` exits 0; report the
+   before (Step 0) and after tables. No target is required to pass.
+6. `git diff --stat` shows only files from **Files to touch** (plus `.handoff/`).
 
 ## Parallel work
 
@@ -122,15 +91,15 @@ None — do it sequentially.
 - Do not commit, push, or switch branches.
 - A step may touch a file outside **Files to touch** when it has to (the clone is discarded), but
   list every such file in the report under "outside the plan", one line each with why.
-- Do not add npm dependencies. Do not change existing tuning values, upgrades, enemies, relics,
-  pacts, targets, bots or harness measurements.
+- Do not add npm dependencies. Do not change tuning knob values, upgrades, other enemies, relics,
+  bots, targets or harness logic.
 - The sim stays deterministic and DOM-free.
 - Before starting any balance or perf run, append one line to `.handoff/progress.log`.
-- The only checks to run are the Acceptance commands.
+- The only checks to run are the Acceptance commands (plus Step 0's baseline).
 
 ## Out of scope
 
-More heroes, Shadowblade-specific bot build paths, Shadowblade balance tuning, new art.
+Retuning (a follow-up pass), new relics, bots picking relics, new sounds.
 
 ## If blocked
 

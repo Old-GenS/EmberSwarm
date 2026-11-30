@@ -5,7 +5,8 @@ import { spawnBoss } from '../src/sim/boss';
 import { botInput, botPick, chestPick } from '../src/sim/bot';
 import { MAX_ENEMIES, World, type Hazard, type Input } from '../src/sim/world';
 import { TUNING } from '../src/content/tuning';
-import { AFFIXES, AFFIX_ORDER, DASH, HEROES } from '../src/content/defs';
+import { AFFIXES, AFFIX_ORDER, DASH, ELITE_HP_MUL, ENEMIES, HEROES } from '../src/content/defs';
+import { hpMulAt } from '../src/content/waves';
 
 const STILL: Input = { mx: 0, my: 0 };
 
@@ -134,21 +135,68 @@ function bigTarget(): string | null {
   const previous = mul.bolt;
   mul.bolt = 2;
   try {
+    const boss = spawnBoss(w, 100, 0);
     const elite = put(w, 0, 100, 100, 0);
     const regular = put(w, 0, 100, -100, 0);
     w.eelite[elite] = 1;
+    w.ehp[boss] = 1000;
     w.ehp[elite] = 1000;
     w.ehp[regular] = 1000;
+    w.damageEnemy(boss, 10, 0, 0, 'bolt');
     w.damageEnemy(elite, 10, 0, 0, 'bolt');
     w.damageEnemy(regular, 10, 0, 0, 'bolt');
+    const bossLoss = 1000 - w.ehp[boss];
     const eliteLoss = 1000 - w.ehp[elite];
     const regularLoss = 1000 - w.ehp[regular];
-    if (Math.abs(eliteLoss - 20) > 1e-6) return `elite lost ${eliteLoss}, expected 20`;
+    if (Math.abs(bossLoss - 20) > 1e-6) return `boss lost ${bossLoss}, expected 20`;
+    if (Math.abs(eliteLoss - 10) > 1e-6) return `elite lost ${eliteLoss}, expected 10`;
     if (Math.abs(regularLoss - 10) > 1e-6) return `regular lost ${regularLoss}, expected 10`;
     return null;
   } finally {
     mul.bolt = previous;
   }
+}
+
+function eliteHp(): string | null {
+  const w = new World(1);
+  w.directorEnabled = true;
+  w.weaponsEnabled = false;
+  w.invulnerable = true;
+  let elite = -1;
+  let spawnedAt = 0;
+  while (w.time < 130 && elite < 0) {
+    if (w.state !== 'playing') break;
+    w.step(STILL);
+    for (let i = 0; i < MAX_ENEMIES; i++) {
+      if (w.ealive[i] && w.eelite[i] === 1) {
+        elite = i;
+        spawnedAt = w.time;
+        break;
+      }
+    }
+    w.clearEvents();
+  }
+  if (elite < 0) return 'no elite spawned by 130 s';
+  if (w.etype[elite] !== 2) return `elite type ${w.etype[elite]}, expected 2 (brute)`;
+  const regular = w.spawnEnemy(2, hpMulAt(spawnedAt), w.px + 100, w.py);
+  if (regular < 0) return 'regular brute did not spawn';
+  const expected = ENEMIES[2].hp * hpMulAt(spawnedAt) * ELITE_HP_MUL * w.pactHpMul;
+  if (Math.abs(w.ehp[elite] - expected) > 1e-3) return `elite hp ${w.ehp[elite]}, expected ${expected}`;
+  const ratio = w.ehp[elite] / w.ehp[regular];
+  if (Math.abs(ratio - ELITE_HP_MUL) > 1e-6) return `elite hp is ${ratio.toFixed(3)}× a regular brute, expected ${ELITE_HP_MUL}×`;
+  const mul = TUNING.bigTargetMul as unknown as Record<string, number>;
+  const previous = mul.bolt;
+  mul.bolt = 2;
+  try {
+    w.eaffix[elite] = 0;
+    const hp0 = w.ehp[elite];
+    w.damageEnemy(elite, 10, 0, 0, 'bolt');
+    const loss = hp0 - w.ehp[elite];
+    if (Math.abs(loss - 10) > 1e-6) return `bolt lost ${loss} on the elite, expected 10 (no big-target multiplier)`;
+  } finally {
+    mul.bolt = previous;
+  }
+  return null;
 }
 
 const SCHEDULE: { text: string; at: number; elite?: boolean }[] = [
@@ -189,7 +237,11 @@ function director(): string | null {
     const window = w.time > 570.1 && w.time < 599.9;
     if (window) before.set(w.ealive);
     w.step(botInput(w));
-    for (const text of w.events.banners) seen.push({ text, time: w.time });
+    for (const text of w.events.banners) {
+      // Elite deaths add a chest-drop banner; the schedule check only covers director events.
+      if (text === 'A reliquary falls') continue;
+      seen.push({ text, time: w.time });
+    }
     if (window && w.time > 570.1 && w.time < 599.9) {
       for (let i = 0; i < MAX_ENEMIES; i++) if (!before[i] && w.ealive[i]) lullSpawns++;
     }
@@ -834,6 +886,8 @@ function pactTeeth(): string | null {
   pacted.invulnerable = false;
   plain.weaponsEnabled = false;
   pacted.weaponsEnabled = false;
+  // This scenario isolates the damage burden; armour is checked by pact-boons.
+  pacted.stats.armour = 0;
   plain.hp = 100;
   pacted.hp = 100;
   put(plain, 0, 100, 0, 0);
@@ -860,23 +914,48 @@ function pactAsh(): string | null {
   return Math.abs(w.hp - 57.5) < 1e-9 ? null : `hp ${w.hp}, expected 57.5`;
 }
 
-function pactReward(): string | null {
-  const plain = make();
-  const pacted = new World(1, 'pyromancer', ['pact-embers', 'pact-haste']);
-  pacted.directorEnabled = false;
-  pacted.invulnerable = true;
-  const a = put(plain, 0, 1, 120, 0);
-  const b = put(pacted, 0, 1, 120, 0);
-  plain.damageEnemy(a, 999, 0, 0, 'bolt');
-  pacted.damageEnemy(b, 999, 0, 0, 'bolt');
-  let valueA = 0;
-  let valueB = 0;
-  for (let g = 0; g < plain.galive.length; g++) if (plain.galive[g]) valueA = plain.gval[g];
-  for (let g = 0; g < pacted.galive.length; g++) if (pacted.galive[g]) valueB = pacted.gval[g];
-  if (valueA <= 0) return 'no gem dropped without pacts';
-  if (valueB <= 0) return 'no gem dropped with pacts';
-  const ratio = valueB / valueA;
-  return Math.abs(ratio - 1.2) < 1e-6 ? null : `gem worth ${ratio.toFixed(3)}×, expected 1.2×`;
+function pactBoonChecks(): string | null {
+  const plain = new World(1, 'pyromancer');
+  if (plain.stats.damageMul !== 1) return `pactless damage ${plain.stats.damageMul}, expected 1`;
+  if (plain.stats.cooldownMul !== 1) return `pactless cooldown ${plain.stats.cooldownMul}, expected 1`;
+  if (plain.stats.areaMul !== 1) return `pactless area ${plain.stats.areaMul}, expected 1`;
+  if (plain.stats.speedMul !== 1) return `pactless speed ${plain.stats.speedMul}, expected 1`;
+  if (plain.stats.magnet !== TUNING.magnet) return `pactless magnet ${plain.stats.magnet}, expected ${TUNING.magnet}`;
+  if (plain.stats.maxHp !== HEROES.pyromancer.maxHp) return `pactless max hp ${plain.stats.maxHp}, expected ${HEROES.pyromancer.maxHp}`;
+  if (plain.stats.armour !== 0) return `pactless armour ${plain.stats.armour}, expected 0`;
+  if (plain.dashCooldownMul !== 1) return `pactless dash cooldown multiplier ${plain.dashCooldownMul}, expected 1`;
+
+  const embers = new World(1, 'pyromancer', ['pact-embers']);
+  if (Math.abs(embers.stats.damageMul - 1.2) > 1e-9) return `pact-embers damage ${embers.stats.damageMul}, expected 1.2`;
+
+  const haste = new World(1, 'pyromancer', ['pact-haste']);
+  if (Math.abs(haste.stats.speedMul - 1.15) > 1e-9) return `pact-haste speed ${haste.stats.speedMul}, expected 1.15`;
+  haste.directorEnabled = false;
+  haste.step({ mx: 0, my: 0, dash: true });
+  const dashExpected = DASH.cooldown * 0.85;
+  if (Math.abs(haste.dashCooldown - dashExpected) > 1e-9) return `pact-haste dash cooldown ${haste.dashCooldown}, expected ${dashExpected}`;
+
+  const teeth = new World(1, 'pyromancer', ['pact-teeth']);
+  teeth.directorEnabled = false;
+  if (teeth.stats.maxHp !== HEROES.pyromancer.maxHp + 50) return `pact-teeth max hp ${teeth.stats.maxHp}, expected ${HEROES.pyromancer.maxHp + 50}`;
+  if (teeth.hp !== teeth.stats.maxHp) return `pact-teeth started at ${teeth.hp} hp, expected full ${teeth.stats.maxHp}`;
+  if (teeth.stats.armour !== 2) return `pact-teeth armour ${teeth.stats.armour}, expected 2`;
+  // A hit that is 10 after all multipliers loses 2 to armour, so it deals 8.
+  const raw = 10 / (TUNING.enemyDamageMul * teeth.damageTakenMul);
+  teeth.addHazard('circle', teeth.px, teeth.py, 20, 0, 0, 0, raw);
+  const hp0 = teeth.hp;
+  teeth.step(STILL);
+  const taken = hp0 - teeth.hp;
+  if (Math.abs(taken - 8) > 1e-9) return `pact-teeth 10-damage hit took ${taken}, expected 8 after armour`;
+
+  const horde = new World(1, 'pyromancer', ['pact-horde']);
+  if (Math.abs(horde.stats.cooldownMul - 0.85) > 1e-9) return `pact-horde cooldown ${horde.stats.cooldownMul}, expected 0.85`;
+
+  const ash = new World(1, 'pyromancer', ['pact-ash']);
+  if (Math.abs(ash.stats.areaMul - 1.2) > 1e-9) return `pact-ash area ${ash.stats.areaMul}, expected 1.2`;
+  const magnetExpected = TUNING.magnet * 1.3;
+  if (Math.abs(ash.stats.magnet - magnetExpected) > 1e-9) return `pact-ash magnet ${ash.stats.magnet}, expected ${magnetExpected}`;
+  return null;
 }
 
 function shadeArc(): string | null {
@@ -998,6 +1077,7 @@ const SCENARIOS: [string, () => string | null][] = [  ['chain', chain],
   ['last-rite', lastRite],
   ['dawn-lance', dawnLance],
   ['big-target', bigTarget],
+  ['elite-hp', eliteHp],
   ['dash-move', dashMove],
   ['dash-invuln', dashInvuln],
   ['dash-cooldown', dashCooldown],
@@ -1024,7 +1104,7 @@ const SCENARIOS: [string, () => string | null][] = [  ['chain', chain],
   ['pact-haste', pactHaste],
   ['pact-teeth', pactTeeth],
   ['pact-ash', pactAsh],
-  ['pact-reward', pactReward],
+  ['pact-boons', pactBoonChecks],
   ['shade-arc', shadeArc],
   ['umbral-step', umbralStep],
   ['offer-weights', offerWeights],

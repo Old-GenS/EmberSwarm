@@ -276,11 +276,12 @@ export class Hud {
       name.textContent = pact.name;
       const burden = document.createElement('span');
       burden.className = 'pact-burden';
+      burden.style.color = '#b85c55';
       burden.textContent = pact.burden;
-      const reward = document.createElement('span');
-      reward.className = 'pact-reward';
-      reward.textContent = '+10% embers';
-      b.append(name, burden, reward);
+      const boon = document.createElement('span');
+      boon.className = 'pact-reward';
+      boon.textContent = pact.boon;
+      b.append(name, burden, boon);
       b.addEventListener('click', () => {
         audio.sfx('click');
         if (this.chosenPacts.has(pact.id)) this.chosenPacts.delete(pact.id);

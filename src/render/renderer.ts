@@ -17,6 +17,7 @@ import {
 } from '../sim/world';
 import {
   bakeChargerLine,
+  bakeChestArrow,
   bakeEnemyShot,
   bakeGem,
   bakeShade,
@@ -37,6 +38,7 @@ const GROUND_TILE = 540; // world units per painted ground tile
 const SHADE_TILE = 1730;
 const ART_OVERSAMPLE = 2.5; // baked texture px per world unit of sprite height
 const MAX_FX = 160;
+const ELITE_ARROWS = 4;
 const MAX_SLASH_FX = 24;
 const SLASH_FX_LIFE = 0.18;
 const ORBIT_SPRITES = 16;
@@ -92,6 +94,7 @@ export class Renderer {
   private shotLayer = new Container();
   private novaLayer = new Container();
   private fxLayer = new Container();
+  private screenLayer = new Container();
 
   private units!: Record<string, UnitArt>;
   private enemyArt: UnitArt[] = [];
@@ -102,6 +105,7 @@ export class Renderer {
   private coneTex!: Texture;
   private chargerLineTex!: Texture;
   private ringTex!: Texture;
+  private arrowTex!: Texture;
   private flareTex!: Texture;
   private slashTex!: Texture;
 
@@ -112,6 +116,9 @@ export class Renderer {
   private bulletSprites: Sprite[] = [];
   private gemSprites: Sprite[] = [];
   private chestSprites: Sprite[] = [];
+  private chestRings: Sprite[] = [];
+  private chestArrows: Sprite[] = [];
+  private eliteArrows: Sprite[] = [];
   private shotSprites: Sprite[] = [];
   private hazardSprites: Sprite[] = [];
   private meteorMarkers: Sprite[] = [];
@@ -173,6 +180,7 @@ export class Renderer {
     this.circleTex = bakeHazardCircle();
     this.coneTex = bakeHazardCone();
     this.chargerLineTex = bakeChargerLine();
+    this.arrowTex = bakeChestArrow();
     const gemTex = bakeGem();
 
     this.ground = new TilingSprite({ texture: groundTex, width: 1, height: 1 });
@@ -193,7 +201,7 @@ export class Renderer {
       this.novaLayer,
       this.fxLayer,
     );
-    this.app.stage.addChild(this.world);
+    this.app.stage.addChild(this.world, this.screenLayer);
 
     for (let i = 0; i < MAX_ENEMIES; i++) {
       const sh = new Sprite(this.shadowTex);
@@ -235,12 +243,34 @@ export class Renderer {
       this.gemSprites.push(s);
     }
     for (let i = 0; i < MAX_CHESTS; i++) {
+      const ring = new Sprite(this.ringTex);
+      ring.anchor.set(0.5);
+      ring.blendMode = 'add';
+      ring.tint = 0xffd27a;
+      ring.alpha = 0.35;
+      ring.visible = false;
+      this.gemLayer.addChild(ring);
+      this.chestRings.push(ring);
       const s = new Sprite(this.flareTex);
       s.anchor.set(0.5);
       s.blendMode = 'add';
       s.visible = false;
       this.gemLayer.addChild(s);
       this.chestSprites.push(s);
+      const arrow = new Sprite(this.arrowTex);
+      arrow.anchor.set(0.5);
+      arrow.visible = false;
+      this.screenLayer.addChild(arrow);
+      this.chestArrows.push(arrow);
+    }
+    for (let i = 0; i < ELITE_ARROWS; i++) {
+      // Live elites get an ember-red edge arrow so the player can hunt them for their reliquary.
+      const arrow = new Sprite(this.arrowTex);
+      arrow.anchor.set(0.5);
+      arrow.tint = 0xff5a2a;
+      arrow.visible = false;
+      this.screenLayer.addChild(arrow);
+      this.eliteArrows.push(arrow);
     }
     for (let i = 0; i < MAX_BULLETS; i++) {
       const s = new Sprite(this.boltTex);
@@ -621,16 +651,67 @@ export class Renderer {
       s.scale.set(big);
     }
 
-    // Chests: holy-flare, gentle pulse.
+    // Chests: a bigger holy-flare with a pulsing glow and a soft gold ring under it.
     for (let c = 0; c < MAX_CHESTS; c++) {
       const s = this.chestSprites[c];
+      const ring = this.chestRings[c];
       if (!w.calive[c]) {
         s.visible = false;
+        ring.visible = false;
         continue;
       }
+      const y = w.cy[c] - 6 + Math.sin(t * 3 + c) * 2;
       s.visible = true;
-      s.position.set(w.cx[c], w.cy[c] - 6 + Math.sin(t * 3 + c) * 2);
-      s.scale.set(0.45 * (1 + 0.06 * Math.sin(t * 4 + c)));
+      s.position.set(w.cx[c], y);
+      s.scale.set(0.65);
+      s.alpha = 0.8 + 0.2 * Math.sin(t * 4 + c);
+      ring.visible = true;
+      ring.position.set(w.cx[c], y + 4);
+      ring.scale.set(1.2);
+      ring.alpha = 0.35;
+    }
+
+    // Off-screen chest arrows: a gold pointer 28 px inside the screen edge.
+    for (const arrow of this.chestArrows) arrow.visible = false;
+    const margin = 28;
+    for (let c = 0; c < MAX_CHESTS; c++) {
+      if (!w.calive[c]) continue;
+      const dx = (w.cx[c] - camX) * z;
+      const dy = (w.cy[c] - 6 - camY) * z;
+      const sx = sw / 2 + dx;
+      const sy = sh / 2 + dy;
+      if (sx >= 0 && sx <= sw && sy >= 0 && sy <= sh) continue;
+      const edgeX = dx < 0 ? (sw / 2 - margin) / -dx : (sw / 2 - margin) / dx;
+      const edgeY = dy < 0 ? (sh / 2 - margin) / -dy : (sh / 2 - margin) / dy;
+      const m = Math.min(edgeX, edgeY);
+      const arrow = this.chestArrows[c];
+      arrow.visible = true;
+      arrow.position.set(sw / 2 + dx * m, sh / 2 + dy * m);
+      arrow.rotation = Math.atan2(dy, dx);
+      arrow.alpha = 0.9 + 0.1 * Math.sin(t * 5 + c);
+      arrow.scale.set(1.5 + 0.15 * Math.sin(t * 5 + c));
+    }
+
+    // Off-screen elite arrows (ember red), same placement as the chest arrows.
+    for (const arrow of this.eliteArrows) arrow.visible = false;
+    let ea = 0;
+    for (let k = 0; k < w.aliveList.length && ea < ELITE_ARROWS; k++) {
+      const i = w.aliveList[k];
+      if (!w.eelite[i]) continue;
+      const dx = (w.ex[i] - camX) * z;
+      const dy = (w.ey[i] - 20 - camY) * z;
+      const sx = sw / 2 + dx;
+      const sy = sh / 2 + dy;
+      if (sx >= 0 && sx <= sw && sy >= 0 && sy <= sh) continue;
+      const edgeX = dx < 0 ? (sw / 2 - margin) / -dx : (sw / 2 - margin) / dx;
+      const edgeY = dy < 0 ? (sh / 2 - margin) / -dy : (sh / 2 - margin) / dy;
+      const m = Math.min(edgeX, edgeY);
+      const arrow = this.eliteArrows[ea++];
+      arrow.visible = true;
+      arrow.position.set(sw / 2 + dx * m, sh / 2 + dy * m);
+      arrow.rotation = Math.atan2(dy, dx);
+      arrow.alpha = 0.85 + 0.15 * Math.sin(t * 4 + i);
+      arrow.scale.set(1.3);
     }
 
     // Novas: expanding ring.

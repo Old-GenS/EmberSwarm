@@ -98,6 +98,11 @@ export const ENEMIES: EnemyDef[] = [
 /** Enemy type index of the Molten Warden (appended after the regular roster). */
 export const BOSS_TYPE = 3;
 
+/** Elite health multiplier on top of the type's hp and the phase hp multiplier. */
+export const ELITE_HP_MUL = 5;
+/** Elites move at least this fast (units/s) so a slow brute elite still reaches a kiting player. */
+export const ELITE_MIN_SPEED = 95;
+
 /** Behaviour constants for the Ashen Reach's five new enemy types (design values). */
 export const CHARGER = {
   interval: 5,

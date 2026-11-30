@@ -5,9 +5,9 @@
 // screen full of enemies costs no allocation per frame. Slots are reused; the
 // renderer keeps one sprite per slot.
 
-import { AFFIXES, BOMBER, CASTER, CHARGER, CLOT, CRAWLER, DASH, ENEMIES, HEROES, IMP_SPIT, type HeroDef } from '../content/defs';
+import { AFFIXES, BOMBER, CASTER, CHARGER, CLOT, CRAWLER, DASH, ELITE_MIN_SPEED, ENEMIES, HEROES, IMP_SPIT, type HeroDef } from '../content/defs';
 import { RELICS } from '../content/relics';
-import { PACT_EMBER_BONUS, PACTS } from '../content/pacts';
+import { PACTS } from '../content/pacts';
 import { EVENTS, hpMulAt } from '../content/waves';
 import { TUNING } from '../content/tuning';
 import { applyUpgrade, rollChoices, type UpgradeDef } from './upgrades';
@@ -63,6 +63,8 @@ export interface PlayerStats {
   speedMul: number;
   magnet: number;
   maxHp: number;
+  /** Flat damage reduction per hit, after all multipliers; a hit always deals at least 1. */
+  armour: number;
   regen: number; // hp / s
   lifeMul: number; // bolt / shard / lance lifetime multiplier
 }
@@ -164,8 +166,6 @@ export class World {
   readonly pacts: string[];
   /** Number of pacts sworn: the run's difficulty rank. */
   readonly pactRank: number;
-  /** Gem-value multiplier from pacts (additive +10% per pact). */
-  private readonly pactEmberMul: number;
   /** Healing multiplier (Pact of Ash). */
   private readonly pactHealMul: number;
   /** Regular-spawn-rate multiplier (Pact of the Horde). */
@@ -360,7 +360,6 @@ export class World {
     const chosen = new Set(pacts);
     this.pacts = PACTS.filter((p) => chosen.has(p.id)).map((p) => p.id);
     this.pactRank = this.pacts.length;
-    this.pactEmberMul = 1 + PACT_EMBER_BONUS * this.pactRank;
     this.pactHealMul = chosen.has('pact-ash') ? 0.5 : 1;
     this.pactSpawnMul = chosen.has('pact-horde') ? 1.25 : 1;
     this.pactHpMul = chosen.has('pact-embers') ? 1.25 : 1;
@@ -372,15 +371,16 @@ export class World {
     this.ranks = { ...this.hero.startRanks };
     // Umbral Step folds into the same multiplier relic dash costs use, so the
     // HUD cooldown ring (DASH.cooldown × dashCooldownMul) stays truthful.
-    this.dashCooldownMul = this.hero.passive === 'umbral-step' ? 0.6 : 1;
+    this.dashCooldownMul = (this.hero.passive === 'umbral-step' ? 0.6 : 1) * (chosen.has('pact-haste') ? 0.85 : 1);
     this.stats = {
-      damageMul: 1,
-      cooldownMul: 1,
-      areaMul: 1,
+      damageMul: chosen.has('pact-embers') ? 1.2 : 1,
+      cooldownMul: chosen.has('pact-horde') ? 0.85 : 1,
+      areaMul: chosen.has('pact-ash') ? 1.2 : 1,
       pierce: 0,
-      speedMul: 1,
-      magnet: TUNING.magnet,
-      maxHp: this.hero.maxHp,
+      speedMul: chosen.has('pact-haste') ? 1.15 : 1,
+      magnet: TUNING.magnet * (chosen.has('pact-ash') ? 1.3 : 1),
+      maxHp: this.hero.maxHp + (chosen.has('pact-teeth') ? 50 : 0),
+      armour: chosen.has('pact-teeth') ? 2 : 0,
       regen: 0,
       lifeMul: 1,
     };
@@ -563,6 +563,11 @@ export class World {
     return !this.invulnerable && this.iframes <= 0 && this.dashInvuln <= 0;
   }
 
+  /** Armour reduces a hit after every multiplier, but never below 1. */
+  private armourDamage(dmg: number): number {
+    return Math.max(1, dmg - this.stats.armour);
+  }
+
   // ---------------------------------------------------------------- spawning
 
   spawnEnemy(type: number, hpMul = 1, x?: number, y?: number): number {
@@ -653,6 +658,7 @@ export class World {
     }
     if (elite) {
       if (!this.enogem[i]) this.spawnGem(x, y, def.xp * 10);
+      this.events.banners.push('A reliquary falls');
       this.spawnChest(x, y);
     } else if (!this.enogem[i]) {
       this.spawnGem(x, y, def.xp);
@@ -765,7 +771,9 @@ export class World {
       // Spit windup stands still (the caster handles its own ewind below).
       if (this.ewind[i] > 0 && type !== CASTER_TYPE) continue;
       const def = ENEMIES[type];
-      const speed = def.speed * (this.eelite[i] ? 1.1 : 1) * (this.eaffix[i] & AFFIXES.hasted.bit ? AFFIXES.hasted.speedMul : 1) * this.enemySpeedMul;
+      // Elites hunt the player: at least ELITE_MIN_SPEED, so a slow brute elite still closes in.
+      const baseSpeed = this.eelite[i] ? Math.max(def.speed * 1.1, ELITE_MIN_SPEED) : def.speed;
+      const speed = baseSpeed * (this.eaffix[i] & AFFIXES.hasted.bit ? AFFIXES.hasted.speedMul : 1) * this.enemySpeedMul;
       let dx = px - this.ex[i];
       let dy = py - this.ey[i];
       const d = Math.sqrt(dx * dx + dy * dy);
@@ -957,7 +965,7 @@ export class World {
       const dy = this.py - this.epatchY[i];
       const r = this.epatchR[i];
       if (dx * dx + dy * dy >= r * r) continue;
-      const dmg = CRAWLER.damage * TUNING.enemyDamageMul * this.damageTakenMul;
+      const dmg = this.armourDamage(CRAWLER.damage * TUNING.enemyDamageMul * this.damageTakenMul);
       this.hp -= dmg;
       this.damageTaken += dmg;
       this.lastHurtBy = 'hazard';
@@ -1006,7 +1014,7 @@ export class World {
     });
     if (hit >= 0) {
       const def = ENEMIES[this.etype[hit]];
-      const dmg = def.damage * (this.eelite[hit] ? 1.5 : 1) * TUNING.enemyDamageMul * this.damageTakenMul;
+      const dmg = this.armourDamage(def.damage * (this.eelite[hit] ? 1.5 : 1) * TUNING.enemyDamageMul * this.damageTakenMul);
       this.hp -= dmg;
       this.damageTaken += dmg;
       this.lastHurtBy = 'contact';
@@ -1036,7 +1044,7 @@ export class World {
 
   damageEnemy(i: number, dmg: number, kx = 0, ky = 0, source: DamageSource = 'bolt', bullet = -1, ignoreBigTarget = false): void {
     if (!this.ealive[i]) return;
-    if (!ignoreBigTarget && (this.eelite[i] === 1 || i === this.bossSlot)) dmg *= TUNING.bigTargetMul[source];
+    if (!ignoreBigTarget && i === this.bossSlot) dmg *= TUNING.bigTargetMul[source];
     // A nearby warding elite halves damage from every source; multiple wardings do not stack.
     const wardR2 = AFFIXES.warding.radius * AFFIXES.warding.radius;
     for (let k = 0; k < this.wardSources.length; k++) {
@@ -1317,7 +1325,7 @@ export class World {
         this.freeShot(i);
         continue;
       }
-      const dmg = this.sdmg[i] * TUNING.enemyDamageMul * this.damageTakenMul;
+      const dmg = this.armourDamage(this.sdmg[i] * TUNING.enemyDamageMul * this.damageTakenMul);
       this.hp -= dmg;
       this.damageTaken += dmg;
       this.lastHurtBy = 'shot';
@@ -1370,7 +1378,7 @@ export class World {
           inside = Math.abs(da) < h.arc / 2;
         }
         if (inside) {
-          const dmg = h.damage * TUNING.enemyDamageMul * this.damageTakenMul;
+          const dmg = this.armourDamage(h.damage * TUNING.enemyDamageMul * this.damageTakenMul);
           this.hp -= dmg;
           this.damageTaken += dmg;
           this.lastHurtBy = 'hazard';
@@ -1413,12 +1421,12 @@ export class World {
           best = g;
         }
       }
-      this.gval[best] += val * this.pactEmberMul;
+      this.gval[best] += val;
       return;
     }
     this.gx[i] = x;
     this.gy[i] = y;
-    this.gval[i] = val * this.pactEmberMul;
+    this.gval[i] = val;
     this.galive[i] = 1;
     this.gpulled[i] = 0;
     this.gemCount++;

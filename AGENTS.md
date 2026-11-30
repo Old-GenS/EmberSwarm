@@ -72,8 +72,8 @@ A rough prototype, reusing Emberfall's existing art as-is:
   fan, bomber fuse, crawler ground patches, clot split — bullets, enemy shots, hazards, chests,
   burn, meteors, burning patches, elite affixes (haste, molten trail, warding aura, death nova),
   XP gems, level-ups (reroll/banish/skip charges and the banished list), chest relic choices
-  (`chest` run state, owned `relics`, boon/cost effects), optional pre-run `pacts` and their
-  burdens, `won`), `weapons.ts` (Ember Bolt, Ember Lance,
+  (`chest` run state, owned `relics`, boon/cost effects), optional pre-run `pacts` with their
+  burdens and boons (including the player's `armour` stat), `won`), `weapons.ts` (Ember Bolt, Ember Lance,
   Brimstone Bell, Cinder Orbit, Ash Nova, Shade Arc,
   fork/splinter/pyre/ashen-echo/cinderfall, relic projectile-count effects and resonances), `director.ts` +
   `src/content/waves.ts` (10-minute phase table with an eight-type spawn mix and scheduled
@@ -88,20 +88,20 @@ A rough prototype, reusing Emberfall's existing art as-is:
   `STEP = 1/60`. No DOM.
 - `src/content/relics.ts` — the ten elite-chest relics: id, name, boon and cost (pure data; the sim
   applies the effects by id).
-- `src/content/pacts.ts` — the five pre-run pacts: id, name and burden (pure data; each adds +10%
-  ember value and raises the run's pact rank).
+- `src/content/pacts.ts` — the five pre-run pacts: id, name, burden and power boon (pure data;
+  each raises the run's pact rank).
 - `src/content/defs.ts` — heroes (Pyromancer, and the Shadowblade with its Shade Arc, Umbral Step
   and offer lean), enemies (including the Molten Warden and the five Ashen Reach
-  behaviours), dash/imp-spit/charger/caster/bomber/crawler/clot constants, elite affix constants,
-  realm colours (pure data).
+  behaviours), dash/imp-spit/charger/caster/bomber/crawler/clot constants, elite affix and
+  elite-health constants, realm colours (pure data).
 - `src/content/tuning.ts` — the first-pass balance knobs (XP curve, magnet, offer weighting, phase
   rate/hp multipliers, boss hp, player-facing enemy damage multiplier, big-target damage
   multipliers), each with its allowed range in a comment.
 - `src/render/` — PixiJS 8: `bake.ts` bakes every texture once at load (downscaled units, white
   hit-flash silhouettes, shadows, orbs, gem, ring, enemy shot, hazard circle/cone, tileable ground);
   `renderer.ts` mirrors sim slots onto pooled sprites each frame (transforms and texture swaps only)
-  including orbit embers, novas, slash arcs, telegraphs, boss, chests, charger lines, enemy ground
-  patches and elite affix glows/warding auras.
+  including orbit embers, novas, slash arcs, telegraphs, boss, bright relic chests with off-screen
+  arrows, charger lines, enemy ground patches and elite affix glows/warding auras.
 - `src/input/input.ts` — keyboard (WASD/arrows, Space/Shift dash) + floating joystick + touch dash
   button. `src/ui/hud.ts` + `index.html` +
   `src/style.css` — DOM HUD, kind-tagged level-up cards (click or 1–3), reroll/banish/skip buttons
@@ -131,11 +131,11 @@ Commands:
   step cost; fails on NaN, non-determinism or mean step > 2 ms. Flags `--seeds N --minutes M`.
 - `npm run check:mechanics`: headless assertions for chain, orbit, nova, burn, pyre, splinter,
   resonance offers, the wave schedule, boss telegraphs, boss win, imp spit, lance, bell, echo,
-  cinderfall, last-rite, dawn-lance, dash movement, dash invulnerability, dash cooldown, charger,
-  caster, bomber, crawler, clot, the four elite affixes, reroll, banish, skip, chest rerolls and
-  chest choice, plus Glass Ember, Hollow Crown, Wick of Haste, Martyr's Bell and Thorned Crown,
-  the five pacts (health, speed, contact damage, healing, ember value), shade-arc, umbral-step,
-  hero offer weights and Pyromancer parity; prints 49 lines.
+  cinderfall, last-rite, dawn-lance, big-target on the boss, elite health, dash movement, dash
+  invulnerability, dash cooldown, charger, caster, bomber, crawler, clot, the four elite affixes,
+  reroll, banish, skip, chest rerolls and chest choice, plus Glass Ember, Hollow Crown, Wick of
+  Haste, Martyr's Bell and Thorned Crown, the five pacts' burdens and boons, shade-arc,
+  umbral-step, hero offer weights and Pyromancer parity; prints 50 lines.
 - `npm test` = `npm run sim && npm run check:mechanics`.
 - `npm run balance`: headless balance harness. Flags `--seeds N` (default 20), `--seed-start N`
   (default 1; seeds are `N .. N+seeds-1`), `--jobs N` (default `min(4, cpus)`), `--hero ID`
