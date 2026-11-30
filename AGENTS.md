@@ -68,8 +68,9 @@ A rough prototype, reusing Emberfall's existing art as-is:
 ## Project layout
 
 - `src/sim/` — the simulation: `world.ts` (pooled typed-array entities, spatial grid, player,
-  enemies, bullets, enemy shots, hazards, chests, burn, XP gems, level-ups, `won`), `weapons.ts`
-  (Ember Bolt, Cinder Orbit, Ash Nova, fork/splinter/pyre and resonances), `director.ts` +
+  enemies, bullets, enemy shots, hazards, chests, burn, meteors, burning patches, XP gems,
+  level-ups, `won`), `weapons.ts` (Ember Bolt, Ember Lance, Brimstone Bell, Cinder Orbit, Ash Nova,
+  fork/splinter/pyre/ashen-echo/cinderfall and resonances), `director.ts` +
   `src/content/waves.ts` (10-minute phase table and scheduled rings/elites/lull/boss),
   `boss.ts` (Molten Warden cleave, eruption, furnace loop), `upgrades.ts` (weapons, modifiers, stat
   boons, resonances), `rng.ts` (seeded; the sim never uses `Math.random` or the clock), `bot.ts`
@@ -107,14 +108,15 @@ Commands:
   survival time, level, kills, peak enemies, whether the boss spawned/was won, resonances taken and
   step cost; fails on NaN, non-determinism or mean step > 2 ms. Flags `--seeds N --minutes M`.
 - `npm run check:mechanics`: headless assertions for chain, orbit, nova, burn, pyre, splinter,
-  resonance offers, the wave schedule, boss telegraphs, boss win and imp spit; prints 11 lines.
+  resonance offers, the wave schedule, boss telegraphs, boss win, imp spit, lance, bell, echo,
+  cinderfall, last-rite and dawn-lance; prints 17 lines.
 - `npm test` = `npm run sim && npm run check:mechanics`.
 - `npm run balance`: headless balance harness. Flags `--seeds N` (default 20), `--seed-start N`
   (default 1; seeds are `N .. N+seeds-1`), `--jobs N` (default `min(4, cpus)`), `--out FILE`
   (default `balance-report/latest.json`; HTML beside it),
   `--compare FILE` (previous JSON: per-target deltas + `identical`), `--strict` (exit 1 on any
   failing target). Matrix: danger (`still`/`kiter`/`skilled`, default picks, god off) and build
-  power (`skilled`, `orbit-chain`/`nova-burn`/`splinter-pyre`/`stats`, god on). Reports T1–T11
+  power (`skilled`, `orbit-chain`/`nova-burn`/`splinter-pyre`/`stats`/`lance-bell`, god on). Reports T1–T11
   PASS/FAIL with survival, swarm, boss-duration, levelling-pace and resonance charts. T9/T10 check
   the god-mode levelling curve at minutes 6 and 10; T11 requires every path's median boss kill ≥ 45 s.
   Failing targets are expected findings, not something to fix by bending the game.

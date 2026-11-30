@@ -2,8 +2,18 @@
 // (one sprite per sim slot). It never mutates the sim.
 import { Application, Container, Sprite, Texture, TilingSprite } from 'pixi.js';
 import { ENEMIES, REALM } from '../content/defs';
-import { orbitPositions } from '../sim/weapons';
-import { MAX_BULLETS, MAX_CHESTS, MAX_ENEMIES, MAX_ENEMY_SHOTS, MAX_GEMS, MAX_HAZARDS, type World } from '../sim/world';
+import { orbitPositions, meteorRadius } from '../sim/weapons';
+import {
+  MAX_BULLETS,
+  MAX_CHESTS,
+  MAX_ENEMIES,
+  MAX_ENEMY_SHOTS,
+  MAX_GEMS,
+  MAX_HAZARDS,
+  MAX_METEORS,
+  MAX_PATCHES,
+  type World,
+} from '../sim/world';
 import {
   bakeEnemyShot,
   bakeGem,
@@ -74,6 +84,9 @@ export class Renderer {
   private chestSprites: Sprite[] = [];
   private shotSprites: Sprite[] = [];
   private hazardSprites: Sprite[] = [];
+  private meteorMarkers: Sprite[] = [];
+  private meteorOrbs: Sprite[] = [];
+  private patchSprites: Sprite[] = [];
   private orbitSprites: Sprite[] = [];
   private orbitBuf = new Float32Array(ORBIT_SPRITES * 2);
   private fx: Fx[] = [];
@@ -197,6 +210,31 @@ export class Renderer {
       this.hazardLayer.addChild(s);
       this.hazardSprites.push(s);
     }
+    // Player-owned ground markers: dim gold so they never read as boss telegraphs.
+    for (let i = 0; i < MAX_METEORS; i++) {
+      const m = new Sprite(this.circleTex);
+      m.anchor.set(0.5);
+      m.tint = 0xffb070;
+      m.alpha = 0.35;
+      m.visible = false;
+      this.hazardLayer.addChild(m);
+      this.meteorMarkers.push(m);
+      const o = new Sprite(this.boltTex);
+      o.anchor.set(0.5);
+      o.blendMode = 'add';
+      o.tint = 0xffd27a;
+      o.visible = false;
+      this.fxLayer.addChild(o);
+      this.meteorOrbs.push(o);
+    }
+    for (let i = 0; i < MAX_PATCHES; i++) {
+      const p = new Sprite(this.circleTex);
+      p.anchor.set(0.5);
+      p.tint = 0xff6a20;
+      p.visible = false;
+      this.hazardLayer.addChild(p);
+      this.patchSprites.push(p);
+    }
     for (let i = 0; i < ORBIT_SPRITES; i++) {
       const s = new Sprite(this.boltTex);
       s.anchor.set(0.5);
@@ -273,6 +311,38 @@ export class Renderer {
       s.scale.set(h.r / texR);
       s.alpha = 0.35 + 0.65 * (1 - h.telegraph / h.total);
       s.tint = h.damage === 0 ? 0xffd27a : 0xffffff;
+    }
+
+    // Cinderfall patches: dim hot ground, fading in the last half second.
+    for (let i = 0; i < MAX_PATCHES; i++) {
+      const s = this.patchSprites[i];
+      if (!w.patchAlive[i]) {
+        s.visible = false;
+        continue;
+      }
+      s.visible = true;
+      s.position.set(w.patchX[i], w.patchY[i]);
+      s.scale.set(w.patchR[i] / 62);
+      s.alpha = 0.3 * Math.min(1, w.patchLife[i] / 0.5);
+    }
+
+    // Brimstone Bell: a gold ground marker plus the falling orb.
+    const meteorR = meteorRadius(w);
+    for (let i = 0; i < MAX_METEORS; i++) {
+      const marker = this.meteorMarkers[i];
+      const orb = this.meteorOrbs[i];
+      if (!w.malive[i]) {
+        marker.visible = false;
+        orb.visible = false;
+        continue;
+      }
+      marker.visible = true;
+      marker.position.set(w.mx[i], w.my[i]);
+      marker.scale.set(meteorR / 62);
+      const remain = Math.max(0, w.mtimer[i]);
+      orb.visible = true;
+      orb.position.set(w.mx[i], w.my[i] - (220 * remain) / 0.5);
+      orb.scale.set(1.4);
     }
 
     // Enemies
@@ -355,8 +425,16 @@ export class Renderer {
       s.visible = true;
       s.position.set(w.bx[b], w.by[b]);
       s.rotation = Math.atan2(w.bvy[b], w.bvx[b]);
-      if (w.bkind[b] === 1) s.scale.set(0.6, 0.4);
-      else s.scale.set(0.95, 0.55);
+      if (w.bkind[b] === 1) {
+        s.scale.set(0.6, 0.4);
+        s.tint = 0xffffff;
+      } else if (w.bkind[b] === 2) {
+        s.scale.set(2.6, 0.8 * (w.bradius[b] / 10));
+        s.tint = 0xffd27a;
+      } else {
+        s.scale.set(0.95, 0.55);
+        s.tint = 0xffffff;
+      }
     }
 
     // Enemy shots
@@ -424,6 +502,8 @@ export class Renderer {
     for (let e = 0; e < k.length; e += 3) this.spawnFx(k[e], k[e + 1] - 12, ENEMIES[k[e + 2]].height / 60);
     const ex = w.events.explosions;
     for (let e = 0; e < ex.length; e += 3) this.spawnFx(ex[e], ex[e + 1], (ex[e + 2] * 2) / 96);
+    const mt = w.events.meteors;
+    for (let e = 0; e < mt.length; e += 3) this.spawnFx(mt[e], mt[e + 1], (mt[e + 2] * 2) / 96);
     const hz = w.events.hazardHits;
     for (let e = 0; e < hz.length; e += 3) this.spawnFx(hz[e], hz[e + 1], (hz[e + 2] * 2) / 96);
     for (const f of this.fx) {

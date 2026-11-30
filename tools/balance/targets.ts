@@ -19,6 +19,7 @@ const BUILDS: { pick: PickId; resonance: string }[] = [
   { pick: 'nova-burn', resonance: 'funeral-pyre' },
   { pick: 'splinter-pyre', resonance: 'cascading-ruin' },
   { pick: 'stats', resonance: '' },
+  { pick: 'lance-bell', resonance: 'dawn-lance' },
 ];
 
 function key(cfg: RunConfig): string {

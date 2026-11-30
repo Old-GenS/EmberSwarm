@@ -15,6 +15,11 @@ sfx bolt
   vary pitch=5 vol=8
   limit voices=2 gap=0.07
 
+sfx lance
+  noise bandpass 1400>500 dur=0.25 vol=0.07 q=0.8 verb=0.15
+  tone triangle 220>110 dur=0.22 vol=0.05
+  limit voices=2 gap=0.1
+
 sfx kill
   noise bandpass 700>250 dur=0.18 vol=0.09
   tone triangle 90>50 dur=0.12 vol=0.10
@@ -43,6 +48,12 @@ sfx explode
   tone sine 90>40 dur=0.3 vol=0.16 verb=0.2
   limit voices=3 gap=0.05
 
+sfx meteor
+  noise lowpass 700>120 dur=0.3 vol=0.13
+  tone sine 95>40 dur=0.3 vol=0.12 verb=0.15
+  noise highpass 1800>700 dur=0.18 at=0.08 vol=0.04
+  limit voices=3 gap=0.06
+
 sfx spit
   noise bandpass 1800>900 dur=0.12 vol=0.07 q=2
   tone triangle 300>180 dur=0.1 vol=0.03
@@ -54,6 +65,12 @@ sfx telegraph
   tone sine 807.1 dur=0.6 vol=0.044 verb=0.5
   tone sine 1580 dur=0.4 vol=0.02 verb=0.5
   limit voices=1 gap=0.3
+
+sfx bell
+  tone sine A4 dur=0.6 vol=0.035 verb=0.4
+  tone sine 1214.4 dur=0.4 vol=0.012 verb=0.4
+  tone sine 2202.4 dur=0.25 vol=0.005 verb=0.4
+  limit voices=1 gap=0.5
 
 sfx slam
   noise lowpass 500>90 dur=0.45 vol=0.20

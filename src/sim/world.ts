@@ -11,7 +11,7 @@ import { TUNING } from '../content/tuning';
 import { applyUpgrade, rollChoices, type UpgradeDef } from './upgrades';
 import { updateDirector } from './director';
 import { updateBoss } from './boss';
-import { onBoltHit, onEnemyKilled, updateWeapons } from './weapons';
+import { onBoltHit, onBoltExpired, onEnemyKilled, onLanceExpired, updateWeapons, meteorDamage, meteorRadius } from './weapons';
 import { Rng } from './rng';
 
 export const STEP = 1 / 60;
@@ -22,6 +22,8 @@ export const MAX_GEMS = 1024;
 export const MAX_ENEMY_SHOTS = 256;
 export const MAX_HAZARDS = 32;
 export const MAX_CHESTS = 8;
+export const MAX_METEORS = 32;
+export const MAX_PATCHES = 32;
 
 export const PLAYER_IFRAMES = 0.45;
 
@@ -32,7 +34,7 @@ const SPAWN_RADIUS_MAX = 640;
 const RECYCLE_RADIUS = 950;
 
 export type RunState = 'playing' | 'levelup' | 'dead' | 'won';
-export type DamageSource = 'bolt' | 'shard' | 'orbit' | 'nova' | 'explosion' | 'burn';
+export type DamageSource = 'bolt' | 'shard' | 'orbit' | 'nova' | 'explosion' | 'burn' | 'lance' | 'meteor';
 export type HazardKind = 'circle' | 'cone';
 export type BossMode = 'wait' | 'wind' | 'recover';
 export type BossKind = 'cleave' | 'eruption' | 'furnace';
@@ -51,6 +53,7 @@ export interface PlayerStats {
   magnet: number;
   maxHp: number;
   regen: number; // hp / s
+  lifeMul: number; // bolt / shard / lance lifetime multiplier
 }
 
 export interface Hazard {
@@ -74,8 +77,11 @@ export interface SimEvents {
   explosions: number[]; // flat [x, y, r, ...]
   novas: number[]; // flat [x, y, r, ...]
   hazardHits: number[]; // flat [x, y, r, ...]
+  meteors: number[]; // flat [x, y, r, ...] per impact
   banners: string[];
   shots: number; // player bolts fired
+  lances: number; // lance volleys fired
+  bells: number; // brimstone bell tolls
   enemyShots: number; // enemy projectiles created
   playerHurt: number;
   levelUps: number;
@@ -109,6 +115,9 @@ export class World {
   pvx = 0;
   pvy = 0;
   facing = 1;
+  /** Last non-zero movement direction, used by Ember Lance. Defaults to +x. */
+  aimX = 1;
+  aimY = 0;
   hp: number;
   iframes = 0;
   level = 1;
@@ -120,6 +129,8 @@ export class World {
   choices: UpgradeDef[] = [];
   boltCooldown = 0.5;
   novaCooldown = 0;
+  lanceCooldown = 0;
+  bellCooldown = 0;
 
   // Enemies
   ex = new Float32Array(MAX_ENEMIES);
@@ -153,11 +164,31 @@ export class World {
   bdmg = new Float32Array(MAX_BULLETS);
   bpierce = new Int16Array(MAX_BULLETS);
   blastHit = new Int32Array(MAX_BULLETS);
-  bkind = new Uint8Array(MAX_BULLETS); // 0 bolt, 1 shard
+  bkind = new Uint8Array(MAX_BULLETS); // 0 bolt, 1 shard, 2 lance
   bchain = new Int8Array(MAX_BULLETS); // chain jumps left
+  bradius = new Float32Array(MAX_BULLETS); // collision radius (lances are wider)
+  bhitCount = new Uint8Array(MAX_BULLETS); // lances: enemies already hit
+  bhitList = new Int32Array(MAX_BULLETS * 64);
   balive = new Uint8Array(MAX_BULLETS);
   bulletCount = 0;
   private bFree: number[] = [];
+
+  // Brimstone Bell meteors: land at the call-time position after 0.5 s.
+  mx = new Float32Array(MAX_METEORS);
+  my = new Float32Array(MAX_METEORS);
+  mtimer = new Float32Array(MAX_METEORS); // seconds remaining until impact
+  malive = new Uint8Array(MAX_METEORS);
+  private meteorNext = 0;
+
+  // Cinderfall ground patches (ring buffer: the oldest is replaced when full).
+  patchX = new Float32Array(MAX_PATCHES);
+  patchY = new Float32Array(MAX_PATCHES);
+  patchR = new Float32Array(MAX_PATCHES);
+  patchLife = new Float32Array(MAX_PATCHES);
+  patchMax = new Float32Array(MAX_PATCHES);
+  patchTick = new Float32Array(MAX_PATCHES);
+  patchAlive = new Uint8Array(MAX_PATCHES);
+  patchNext = 0;
 
   // Enemy shots
   sx = new Float32Array(MAX_ENEMY_SHOTS);
@@ -216,8 +247,11 @@ export class World {
     explosions: [],
     novas: [],
     hazardHits: [],
+    meteors: [],
     banners: [],
     shots: 0,
+    lances: 0,
+    bells: 0,
     enemyShots: 0,
     playerHurt: 0,
     levelUps: 0,
@@ -238,6 +272,7 @@ export class World {
       magnet: TUNING.magnet,
       maxHp: this.hero.maxHp,
       regen: 0,
+      lifeMul: 1,
     };
     this.hp = this.stats.maxHp;
     this.firedEvents = new Uint8Array(EVENTS.length);
@@ -279,6 +314,8 @@ export class World {
     this.buildGrid();
     this.moveEnemies(dt);
     this.updateBurn(dt);
+    this.updateMeteors(dt);
+    this.updatePatches(dt);
     updateWeapons(this, dt);
     this.moveBullets(dt);
     this.updateEnemyShots(dt);
@@ -303,8 +340,11 @@ export class World {
     e.explosions.length = 0;
     e.novas.length = 0;
     e.hazardHits.length = 0;
+    e.meteors.length = 0;
     e.banners.length = 0;
     e.shots = 0;
+    e.lances = 0;
+    e.bells = 0;
     e.enemyShots = 0;
     e.playerHurt = 0;
     e.levelUps = 0;
@@ -328,6 +368,11 @@ export class World {
     this.pvy = my * speed;
     this.px += this.pvx * dt;
     this.py += this.pvy * dt;
+    if (mx !== 0 || my !== 0) {
+      const d = Math.sqrt(mx * mx + my * my);
+      this.aimX = mx / d;
+      this.aimY = my / d;
+    }
     if (mx > 0.05) this.facing = 1;
     else if (mx < -0.05) this.facing = -1;
     if (this.iframes > 0) this.iframes -= dt;
@@ -617,9 +662,84 @@ export class World {
     }
   }
 
+  // ---------------------------------------------------------------- meteors & patches
+
+  /** Call a meteor down on a point; it lands 0.5 s later. */
+  spawnMeteor(x: number, y: number): void {
+    const i = this.meteorNext;
+    this.meteorNext = (this.meteorNext + 1) % MAX_METEORS;
+    this.mx[i] = x;
+    this.my[i] = y;
+    this.mtimer[i] = 0.5;
+    this.malive[i] = 1;
+  }
+
+  private updateMeteors(dt: number): void {
+    for (let i = 0; i < MAX_METEORS; i++) {
+      if (!this.malive[i]) continue;
+      this.mtimer[i] -= dt;
+      if (this.mtimer[i] > 0) continue;
+      this.malive[i] = 0;
+      const x = this.mx[i];
+      const y = this.my[i];
+      const r = meteorRadius(this);
+      const dmg = meteorDamage(this);
+      this.events.meteors.push(x, y, r);
+      this.forEachNear(x, y, r, (j) => {
+        if (!this.ealive[j]) return;
+        const dx = this.ex[j] - x;
+        const dy = this.ey[j] - 10 - y;
+        if (dx * dx + dy * dy < r * r) this.damageEnemy(j, dmg, 0, 0, 'meteor');
+      });
+    }
+  }
+
+  /** Leave burning ground where a foe burned to death. */
+  spawnBurnPatch(x: number, y: number): void {
+    const rank = this.ranks['cinderfall'] ?? 0;
+    if (rank <= 0) return;
+    const i = this.patchNext;
+    this.patchNext = (this.patchNext + 1) % MAX_PATCHES;
+    this.patchX[i] = x;
+    this.patchY[i] = y;
+    this.patchR[i] = 30 * this.stats.areaMul;
+    const life = [2, 3, 4][rank - 1] ?? 2;
+    this.patchLife[i] = life;
+    this.patchMax[i] = life;
+    this.patchTick[i] = 0.25;
+    this.patchAlive[i] = 1;
+  }
+
+  private updatePatches(dt: number): void {
+    const kindled = this.ranks['kindled-wounds'] ?? 1;
+    const dps = [4, 6, 8][kindled - 1] ?? 4;
+    for (let i = 0; i < MAX_PATCHES; i++) {
+      if (!this.patchAlive[i]) continue;
+      this.patchLife[i] -= dt;
+      if (this.patchLife[i] <= 0) {
+        this.patchAlive[i] = 0;
+        continue;
+      }
+      this.patchTick[i] -= dt;
+      if (this.patchTick[i] > 0) continue;
+      this.patchTick[i] = 0.25;
+      const x = this.patchX[i];
+      const y = this.patchY[i];
+      const r = this.patchR[i];
+      this.forEachNear(x, y, r, (j) => {
+        if (!this.ealive[j]) return;
+        const dx = this.ex[j] - x;
+        const dy = this.ey[j] - y;
+        if (dx * dx + dy * dy >= r * r) return;
+        this.eburn[j] = 3;
+        this.eburnDps[j] = dps;
+      });
+    }
+  }
+
   // ---------------------------------------------------------------- bullets
 
-  spawnBullet(x: number, y: number, vx: number, vy: number, dmg: number, pierce: number, life = 1.4, kind = 0, chain = 0): number {
+  spawnBullet(x: number, y: number, vx: number, vy: number, dmg: number, pierce: number, life = 1.4, kind = 0, chain = 0, radius = 6): number {
     const i = this.bFree.pop();
     if (i === undefined) return -1;
     this.bx[i] = x;
@@ -632,6 +752,8 @@ export class World {
     this.blastHit[i] = -1;
     this.bkind[i] = kind;
     this.bchain[i] = chain;
+    this.bradius[i] = radius;
+    this.bhitCount[i] = 0;
     this.balive[i] = 1;
     this.bulletCount++;
     return i;
@@ -644,20 +766,43 @@ export class World {
   }
 
   private moveBullets(dt: number): void {
-    const BR = 6;
     for (let b = 0; b < MAX_BULLETS; b++) {
       if (!this.balive[b]) continue;
       this.blife[b] -= dt;
       if (this.blife[b] <= 0) {
+        if (this.bkind[b] === 0) onBoltExpired(this, b);
+        else if (this.bkind[b] === 2) onLanceExpired(this, b);
         this.freeBullet(b);
         continue;
       }
       const x = (this.bx[b] += this.bvx[b] * dt);
       const y = (this.by[b] += this.bvy[b] * dt);
+      const radius = this.bradius[b];
+
+      // Lances pierce forever; a per-bullet hit set stops them re-hitting a foe.
+      if (this.bkind[b] === 2) {
+        const base = b * 64;
+        this.forEachNear(x, y, radius + 30, (i) => {
+          if (!this.ealive[i]) return;
+          const count = this.bhitCount[b];
+          for (let k = 0; k < count; k++) if (this.bhitList[base + k] === i) return;
+          const dx = this.ex[i] - x;
+          const dy = this.ey[i] - 10 - y;
+          const r = radius + this.erad[i];
+          if (dx * dx + dy * dy >= r * r) return;
+          if (count < 64) {
+            this.bhitList[base + count] = i;
+            this.bhitCount[b] = count + 1;
+          }
+          this.damageEnemy(i, this.bdmg[b], this.bvx[b], this.bvy[b], 'lance', b);
+        });
+        continue;
+      }
+
       let hit = -1;
-      this.forEachNear(x, y, BR + 30, (i) => {
+      this.forEachNear(x, y, radius + 30, (i) => {
         if (!this.ealive[i] || i === this.blastHit[b]) return;
-        const r = BR + this.erad[i];
+        const r = radius + this.erad[i];
         // Enemies are drawn standing on (ex, ey); aim at their body, a bit above the feet.
         const dx = this.ex[i] - x;
         const dy = this.ey[i] - 10 - y;

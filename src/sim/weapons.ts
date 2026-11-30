@@ -31,6 +31,41 @@ export const NOVA = {
   push: 40,
 };
 
+export const LANCE = {
+  cooldown: 2.2,
+  fastCooldown: 1.6,
+  speed: 300,
+  life: 1.6,
+  radius: 10,
+  wideRadius: 15,
+  damage: 22,
+};
+
+export const BELL = {
+  cooldown: 4.0,
+  fastCooldown: 3.0,
+  range: 320,
+  damage: 30,
+  radius: 50,
+  wideRadius: 65,
+  count: 3,
+};
+
+/** Brimstone Bell blast radius / damage at the current ranks. */
+export function meteorRadius(w: World): number {
+  return ((w.ranks['brimstone-bell'] ?? 0) >= 3 ? BELL.wideRadius : BELL.radius) * w.stats.areaMul;
+}
+
+export function meteorDamage(w: World): number {
+  return BELL.damage * ((w.ranks['brimstone-bell'] ?? 0) >= 4 ? 1.4 : 1) * w.stats.damageMul;
+}
+
+/** Meteors called per toll: base count, rank bonuses and the Last Rite resonance. */
+export function meteorCount(w: World): number {
+  const r = w.ranks['brimstone-bell'] ?? 0;
+  return BELL.count + (r >= 2 ? 1 : 0) + (r >= 5 ? 1 : 0) + ((w.ranks['last-rite'] ?? 0) > 0 ? 1 : 0);
+}
+
 /** Ember Bolt damage after weapon rank and global damage multiplier. */
 export function emberBoltDamage(w: World): number {
   const r = w.ranks['ember-bolt'] ?? 1;
@@ -92,14 +127,14 @@ export function nearestOther(w: World, x: number, y: number, maxDist: number, ex
 }
 
 function spawnShard(w: World, x: number, y: number, angle: number, dmg: number): void {
-  w.spawnBullet(x, y, Math.cos(angle) * 340, Math.sin(angle) * 340, dmg, 0, 0.6, 1, 0);
+  w.spawnBullet(x, y, Math.cos(angle) * 340, Math.sin(angle) * 340, dmg, 0, 0.6 * w.stats.lifeMul, 1, 0);
 }
 
 function spawnChainBolt(w: World, x: number, y: number, target: number, dmg: number, chain: number, exclude = -1): void {
   const dx = w.ex[target] - x;
   const dy = w.ey[target] - 10 - y;
   const a = Math.atan2(dy, dx);
-  const b = w.spawnBullet(x, y, Math.cos(a) * EMBER_BOLT.speed, Math.sin(a) * EMBER_BOLT.speed, dmg, 0, 0.5, 0, Math.max(0, chain));
+  const b = w.spawnBullet(x, y, Math.cos(a) * EMBER_BOLT.speed, Math.sin(a) * EMBER_BOLT.speed, dmg, 0, 0.5 * w.stats.lifeMul, 0, Math.max(0, chain));
   if (b >= 0) w.blastHit[b] = exclude; // spawned on the hit point: don't re-hit the same foe
 }
 
@@ -109,6 +144,45 @@ export function onBoltHit(w: World, b: number, hit: number): void {
   const target = nearestOther(w, w.bx[b], w.by[b], 140, hit);
   if (target < 0) return;
   spawnChainBolt(w, w.bx[b], w.by[b], target, w.bdmg[b] * 0.8, w.bchain[b] - 1, hit);
+}
+
+/** A bolt that flew its full life without being spent: Ashen Echo bursts. */
+export function onBoltExpired(w: World, b: number): void {
+  const rank = w.ranks['ashen-echo'] ?? 0;
+  if (rank <= 0) return;
+  const r = 35 * w.stats.areaMul;
+  const dmg = w.bdmg[b] * ([0.4, 0.55, 0.7][rank - 1] ?? 0.4);
+  const x = w.bx[b];
+  const y = w.by[b];
+  w.events.explosions.push(x, y, r);
+  w.forEachNear(x, y, r, (i) => {
+    if (!w.ealive[i]) return;
+    const dx = w.ex[i] - x;
+    const dy = w.ey[i] - 10 - y;
+    if (dx * dx + dy * dy < r * r) w.damageEnemy(i, dmg, 0, 0, 'explosion');
+  });
+}
+
+/** A lance that reached the end of its life: Dawn Lance splits into three bolts. */
+export function onLanceExpired(w: World, b: number): void {
+  if ((w.ranks['dawn-lance'] ?? 0) <= 0) return;
+  const base = Math.atan2(w.bvy[b], w.bvx[b]);
+  const dmg = w.bdmg[b] * 0.5;
+  const chain = w.ranks['forked-flame'] ?? 0;
+  for (let k = 0; k < 3; k++) {
+    const a = base + (k - 1) * (Math.PI / 6);
+    w.spawnBullet(
+      w.bx[b],
+      w.by[b],
+      Math.cos(a) * EMBER_BOLT.speed,
+      Math.sin(a) * EMBER_BOLT.speed,
+      dmg,
+      w.stats.pierce,
+      0.8 * w.stats.lifeMul,
+      0,
+      chain,
+    );
+  }
 }
 
 /** A pyre-style explosion: damage in a circle, cascade splinters, capped per step. */
@@ -135,6 +209,12 @@ export function pyreExplode(w: World, x: number, y: number): void {
 export function onEnemyKilled(w: World, i: number, source: string, bullet: number): void {
   const x = w.ex[i];
   const y = w.ey[i];
+  if (source === 'burn') w.spawnBurnPatch(x, y);
+  if (source === 'meteor' && (w.ranks['last-rite'] ?? 0) > 0) {
+    // Every meteor kill erupts as pyre does, ignoring the pyre chance.
+    pyreExplode(w, x, y - 10);
+    return;
+  }
   const splinter = w.ranks.splinter ?? 0;
   if (source === 'bolt' && splinter > 0 && bullet >= 0 && w.balive[bullet] && w.bkind[bullet] === 0) {
     const count = 1 + splinter;
@@ -212,11 +292,64 @@ function fireNova(w: World, dt: number): void {
   });
 }
 
+function fireLance(w: World): void {
+  const r = w.ranks['ember-lance'] ?? 0;
+  if (r <= 0) return;
+  const dmg = LANCE.damage * (r >= 3 ? 1.4 : 1) * (r >= 5 ? 1.3 : 1) * w.stats.damageMul;
+  const radius = r >= 5 ? LANCE.wideRadius : LANCE.radius;
+  const life = LANCE.life * w.stats.lifeMul;
+  const sx = w.px;
+  const sy = w.py - 18;
+  w.spawnBullet(sx, sy, w.aimX * LANCE.speed, w.aimY * LANCE.speed, dmg, 0, life, 2, 0, radius);
+  if (r >= 2) w.spawnBullet(sx, sy, -w.aimX * LANCE.speed, -w.aimY * LANCE.speed, dmg, 0, life, 2, 0, radius);
+  w.events.lances++;
+}
+
+/** Ring a bell and call meteors down on distinct nearby foes. */
+function fireBell(w: World): void {
+  if ((w.ranks['brimstone-bell'] ?? 0) <= 0) return;
+  w.events.bells++;
+  const candidates: number[] = [];
+  const range2 = BELL.range * BELL.range;
+  for (let k = 0; k < w.aliveList.length; k++) {
+    const i = w.aliveList[k];
+    const dx = w.ex[i] - w.px;
+    const dy = w.ey[i] - w.py;
+    if (dx * dx + dy * dy <= range2) candidates.push(i);
+  }
+  const n = Math.min(meteorCount(w), candidates.length);
+  for (let k = 0; k < n; k++) {
+    const pick = k + w.rng.int(candidates.length - k);
+    const tmp = candidates[k];
+    candidates[k] = candidates[pick];
+    candidates[pick] = tmp;
+    const i = candidates[k];
+    w.spawnMeteor(w.ex[i], w.ey[i]);
+  }
+}
+
 /** One fixed step of all weapon behaviour. No-ops entirely when weapons are off. */
 export function updateWeapons(w: World, dt: number): void {
   if (!w.weaponsEnabled) return;
   for (let k = 0; k < w.aliveList.length; k++) { const i = w.aliveList[k]; if (w.ehitCd[i] > 0) w.ehitCd[i] -= dt; }
   for (let k = 0; k < w.orbitCd.length; k++) if (w.orbitCd[k] > 0) w.orbitCd[k] -= dt;
+
+  w.lanceCooldown -= dt;
+  if (w.lanceCooldown <= 0) {
+    const lr = w.ranks['ember-lance'] ?? 0;
+    if (lr > 0) {
+      w.lanceCooldown = (lr >= 4 ? LANCE.fastCooldown : LANCE.cooldown) * w.stats.cooldownMul;
+      fireLance(w);
+    }
+  }
+  w.bellCooldown -= dt;
+  if (w.bellCooldown <= 0) {
+    const br = w.ranks['brimstone-bell'] ?? 0;
+    if (br > 0) {
+      w.bellCooldown = (br >= 5 ? BELL.fastCooldown : BELL.cooldown) * w.stats.cooldownMul;
+      fireBell(w);
+    }
+  }
 
   const r = w.ranks['ember-bolt'] ?? 1;
   w.boltCooldown -= dt;
@@ -237,7 +370,7 @@ export function updateWeapons(w: World, dt: number): void {
           Math.sin(a) * EMBER_BOLT.speed,
           dmg,
           w.stats.pierce,
-          EMBER_BOLT.life,
+          EMBER_BOLT.life * w.stats.lifeMul,
           0,
           fork,
         );

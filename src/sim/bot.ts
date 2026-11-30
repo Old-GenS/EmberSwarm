@@ -6,18 +6,25 @@ export const BOT_PRIORITY: string[] = [
   'wheel-of-cinders',
   'funeral-pyre',
   'cascading-ruin',
+  'dawn-lance',
+  'last-rite',
   'cinder-orbit',
   'forked-flame',
   'ash-nova',
   'kindled-wounds',
+  'ember-lance',
+  'brimstone-bell',
   'ember-bolt',
   'pyre',
   'splinter',
+  'ashen-echo',
+  'cinderfall',
   'kindling',
   'quickflame',
   'wide-ash',
   'ember-heart',
   'searing',
+  'long-fuse',
   'smoulder',
   'ashwalker',
   'soulpull',
@@ -366,7 +373,7 @@ function hazardDanger(w: World, px: number, py: number): number {
 
 // ------------------------------------------------------------ build policies
 
-export type PickId = 'default' | 'orbit-chain' | 'nova-burn' | 'splinter-pyre' | 'stats';
+export type PickId = 'default' | 'orbit-chain' | 'nova-burn' | 'splinter-pyre' | 'stats' | 'lance-bell';
 
 const PATH_PRIORITY: Record<Exclude<PickId, 'default'>, string[]> = {
   'orbit-chain': [
@@ -395,6 +402,20 @@ const PATH_PRIORITY: Record<Exclude<PickId, 'default'>, string[]> = {
     'pyre',
     'ember-bolt',
     'searing',
+    'kindling',
+    'quickflame',
+    'wide-ash',
+    'ember-heart',
+  ],
+  'lance-bell': [
+    'dawn-lance',
+    'last-rite',
+    'ember-lance',
+    'brimstone-bell',
+    'forked-flame',
+    'pyre',
+    'ember-bolt',
+    'long-fuse',
     'kindling',
     'quickflame',
     'wide-ash',
@@ -437,7 +458,7 @@ export function pickBy(policy: PickId, w: World): number {
     for (let i = 0; i < w.choices.length; i++) {
       const u = w.choices[i];
       if (u.kind === 'resonance' || u.kind === 'modifier') continue;
-      if (u.id === 'cinder-orbit' || u.id === 'ash-nova') continue;
+      if (u.id === 'cinder-orbit' || u.id === 'ash-nova' || u.id === 'ember-lance' || u.id === 'brimstone-bell') continue;
       const rank = BOT_PRIORITY.indexOf(u.id);
       const r = rank < 0 ? Infinity : rank;
       if (r < bestRank) {

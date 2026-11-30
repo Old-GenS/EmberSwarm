@@ -250,6 +250,120 @@ function impSpit(): string | null {
   return windStep < shotStep ? null : 'windup was not observed before the shot';
 }
 
+function lance(): string | null {
+  const w = make();
+  applyUpgrade(w, 'ember-lance');
+  const ids: number[] = [];
+  for (let k = 0; k < 5; k++) ids.push(put(w, 0, 100, 80 + k * 40, 0));
+  const hp = ids.map((i) => w.ehp[i]);
+  w.step({ mx: 1, my: 0 });
+  for (let s = 0; s < 90; s++) {
+    w.step(STILL);
+    w.clearEvents();
+  }
+  const damaged = ids.filter((i, k) => w.ehp[i] < hp[k]).length;
+  return damaged === 5 ? null : `only ${damaged} of 5 imps damaged`;
+}
+
+function bell(): string | null {
+  const w = make();
+  applyUpgrade(w, 'brimstone-bell');
+  for (let k = 0; k < 3; k++) put(w, 0, 100, 100 + k * 40, 20);
+  const tolls: number[] = [];
+  const impacts: number[] = [];
+  for (let s = 0; s < Math.ceil(4.6 * 60); s++) {
+    w.step(STILL);
+    if (w.events.bells > 0) tolls.push(w.time);
+    for (let e = 0; e < w.events.meteors.length; e += 3) impacts.push(w.time);
+    w.clearEvents();
+  }
+  if (impacts.length < 3) return `only ${impacts.length} meteor impacts in 4.6 s`;
+  for (const t of impacts) {
+    let last = -Infinity;
+    for (const toll of tolls) if (toll <= t && toll > last) last = toll;
+    if (last === -Infinity || t - last < 0.5 - 1e-6) {
+      return `impact at ${t.toFixed(3)} was ${(t - last).toFixed(3)} s after its toll`;
+    }
+  }
+  return null;
+}
+
+function echo(): string | null {
+  const w = make();
+  w.weaponsEnabled = false;
+  applyUpgrade(w, 'ashen-echo');
+  const b = w.spawnBullet(0, 0, 380, 0, 12, 0, 0.2, 0, 0);
+  let lastX = w.bx[b];
+  let lastY = w.by[b];
+  for (let s = 0; s < 40; s++) {
+    lastX = w.bx[b];
+    lastY = w.by[b];
+    w.step(STILL);
+    const ex = w.events.explosions;
+    if (ex.length > 0) {
+      const d = Math.hypot(ex[0] - lastX, ex[1] - lastY);
+      return d < 5 ? null : `explosion ${d.toFixed(1)} units from the bolt`;
+    }
+    w.clearEvents();
+  }
+  return 'no explosion when the bolt expired';
+}
+
+function cinderfall(): string | null {
+  const w = make();
+  w.weaponsEnabled = false;
+  applyUpgrade(w, 'kindled-wounds');
+  applyUpgrade(w, 'cinderfall');
+  const first = put(w, 0, 0.1, 100, 0); // hp = 1
+  const second = put(w, 0, 100, 110, 0);
+  w.damageEnemy(first, 0, 0, 0, 'bolt'); // set the burn without damaging
+  let sawPatch = false;
+  for (let s = 0; s < 120; s++) {
+    w.step(STILL);
+    if (w.patchAlive.some((a) => a === 1)) sawPatch = true;
+    if (sawPatch && w.eburn[second] > 0) return null;
+    w.clearEvents();
+  }
+  return sawPatch ? 'second imp never caught fire' : 'no patch after a burn kill';
+}
+
+function lastRite(): string | null {
+  const w = make();
+  for (let k = 0; k < 3; k++) applyUpgrade(w, 'brimstone-bell');
+  applyUpgrade(w, 'pyre');
+  applyUpgrade(w, 'pyre');
+  applyUpgrade(w, 'last-rite');
+  put(w, 0, 0.1, 150, 0);
+  put(w, 0, 0.1, 150, 150);
+  let explosions = 0;
+  for (let s = 0; s < 360; s++) {
+    w.boltCooldown = 999; // isolate meteor kills from Ember Bolt kills
+    w.step(STILL);
+    explosions += w.events.explosions.length / 3;
+    w.clearEvents();
+    if (w.kills >= 2 && explosions >= 2) return null;
+  }
+  return `${w.kills} meteor kills produced ${explosions} explosions`;
+}
+
+function dawnLance(): string | null {
+  const w = make();
+  for (let k = 0; k < 3; k++) applyUpgrade(w, 'ember-lance');
+  applyUpgrade(w, 'forked-flame');
+  applyUpgrade(w, 'forked-flame');
+  applyUpgrade(w, 'dawn-lance');
+  w.weaponsEnabled = false;
+  w.spawnBullet(0, 0, 300, 0, 22 * 1.4, 0, 0.2, 2, 0, 10);
+  for (let s = 0; s < 40; s++) {
+    w.step(STILL);
+    let kind0 = 0;
+    for (let b = 0; b < w.balive.length; b++) if (w.balive[b] && w.bkind[b] === 0) kind0++;
+    if (kind0 >= 3) return null;
+    w.clearEvents();
+  }
+  return 'lance expiry did not spawn 3 kind-0 bullets';
+}
+
 const SCENARIOS: [string, () => string | null][] = [
   ['chain', chain],
   ['orbit', orbit],
@@ -262,6 +376,12 @@ const SCENARIOS: [string, () => string | null][] = [
   ['boss-telegraph', bossTelegraph],
   ['boss-win', bossWin],
   ['imp-spit', impSpit],
+  ['lance', lance],
+  ['bell', bell],
+  ['echo', echo],
+  ['cinderfall', cinderfall],
+  ['last-rite', lastRite],
+  ['dawn-lance', dawnLance],
 ];
 
 let failed = false;

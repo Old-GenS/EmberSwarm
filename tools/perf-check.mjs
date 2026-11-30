@@ -85,6 +85,13 @@ async function scenario(name, viewport, opts = {}) {
         ['splinter', 3],
         ['pyre', 3],
         ['cascading-ruin', 1],
+        ['ember-lance', 5],
+        ['brimstone-bell', 5],
+        ['ashen-echo', 3],
+        ['cinderfall', 3],
+        ['long-fuse', 3],
+        ['last-rite', 1],
+        ['dawn-lance', 1],
       ]) {
         g.grant(id, ranks);
       }

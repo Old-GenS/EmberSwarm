@@ -19,7 +19,7 @@ interface WorkerData {
 }
 
 const DANGER_BOTS: BotId[] = ['still', 'kiter', 'skilled'];
-const BUILDS: PickId[] = ['orbit-chain', 'nova-burn', 'splinter-pyre', 'stats'];
+const BUILDS: PickId[] = ['orbit-chain', 'nova-burn', 'splinter-pyre', 'stats', 'lance-bell'];
 
 function label(cfg: RunConfig): string {
   return `${cfg.god ? 'build' : 'danger'} ${cfg.bot}/${cfg.pick}`;

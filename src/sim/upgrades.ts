@@ -68,6 +68,38 @@ export const UPGRADES: UpgradeDef[] = [
               : 'Every 3.2 s, a nova blasts nearby foes away from you.',
   },
   {
+    id: 'ember-lance',
+    name: 'Ember Lance',
+    kind: 'weapon',
+    maxRank: 5,
+    desc: (r) =>
+      r === 2
+        ? 'A second lance flies behind you.'
+        : r === 3
+          ? 'Lance damage +40%.'
+          : r === 4
+            ? 'Lance cooldown 1.6 s.'
+            : r === 5
+              ? 'Lances grow wider; damage +30%.'
+              : 'Every 2.2 s, a lance of flame pierces everything in your path.',
+  },
+  {
+    id: 'brimstone-bell',
+    name: 'Brimstone Bell',
+    kind: 'weapon',
+    maxRank: 5,
+    desc: (r) =>
+      r === 2
+        ? 'One more meteor.'
+        : r === 3
+          ? 'Meteor blast radius 65.'
+          : r === 4
+            ? 'Meteor damage +40%.'
+            : r === 5
+              ? 'The bell tolls every 3 s; one more meteor.'
+              : 'Every 4 s, a bell calls 3 meteors down on nearby foes.',
+  },
+  {
     id: 'forked-flame',
     name: 'Forked Flame',
     kind: 'modifier',
@@ -80,6 +112,21 @@ export const UPGRADES: UpgradeDef[] = [
     kind: 'modifier',
     maxRank: 3,
     desc: (r) => `Slain foes burst into ${1 + r} splinters.`,
+  },
+  {
+    id: 'ashen-echo',
+    name: 'Ashen Echo',
+    kind: 'modifier',
+    maxRank: 3,
+    desc: (r) => `Bolts that miss burst into embers for ${[40, 55, 70][r - 1]}% damage.`,
+  },
+  {
+    id: 'cinderfall',
+    name: 'Cinderfall',
+    kind: 'modifier',
+    maxRank: 3,
+    requires: [['kindled-wounds', 1]],
+    desc: (r) => `Foes that burn to death leave burning ground for ${[2, 3, 4][r - 1]} s.`,
   },
   {
     id: 'kindled-wounds',
@@ -99,21 +146,21 @@ export const UPGRADES: UpgradeDef[] = [
     id: 'kindling',
     name: 'Kindling',
     kind: 'stat',
-    maxRank: 5,
+    maxRank: 8,
     desc: () => 'All damage +20%.',
   },
   {
     id: 'quickflame',
     name: 'Quickflame',
     kind: 'stat',
-    maxRank: 5,
+    maxRank: 8,
     desc: () => 'All weapon cooldowns ×0.88.',
   },
   {
     id: 'wide-ash',
     name: 'Wide Ash',
     kind: 'stat',
-    maxRank: 3,
+    maxRank: 5,
     desc: () => 'Area of effect +15%.',
   },
   {
@@ -122,6 +169,13 @@ export const UPGRADES: UpgradeDef[] = [
     kind: 'stat',
     maxRank: 3,
     desc: () => 'Bolts pierce one more foe.',
+  },
+  {
+    id: 'long-fuse',
+    name: 'Long Fuse',
+    kind: 'stat',
+    maxRank: 3,
+    desc: () => 'Bolts and lances fly 20% farther.',
   },
   {
     id: 'ashwalker',
@@ -134,7 +188,7 @@ export const UPGRADES: UpgradeDef[] = [
     id: 'ember-heart',
     name: 'Ember Heart',
     kind: 'stat',
-    maxRank: 5,
+    maxRank: 6,
     desc: () => '+20 max health, and heal 20.',
   },
   {
@@ -184,6 +238,28 @@ export const UPGRADES: UpgradeDef[] = [
     ],
     desc: () => 'Every pyre explosion throws three splinters.',
   },
+  {
+    id: 'last-rite',
+    name: 'Last Rite',
+    kind: 'resonance',
+    maxRank: 1,
+    requires: [
+      ['brimstone-bell', 3],
+      ['pyre', 2],
+    ],
+    desc: () => 'Meteor kills always erupt; the bell calls one more meteor.',
+  },
+  {
+    id: 'dawn-lance',
+    name: 'Dawn Lance',
+    kind: 'resonance',
+    maxRank: 1,
+    requires: [
+      ['ember-lance', 3],
+      ['forked-flame', 2],
+    ],
+    desc: () => 'Lances split into three forking bolts when they fade.',
+  },
 ];
 
 const BY_ID: Record<string, UpgradeDef> = {};
@@ -231,6 +307,9 @@ export function applyUpgrade(w: World, id: string): void {
       break;
     case 'smoulder':
       w.stats.regen += 0.5;
+      break;
+    case 'long-fuse':
+      w.stats.lifeMul += 0.2;
       break;
   }
 }
