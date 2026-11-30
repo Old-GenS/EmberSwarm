@@ -3,7 +3,7 @@
 //   npm run sim                      # default: 5 seeds, 12 minutes each
 //   npm run sim -- --seeds 20 --minutes 10
 import { World, STEP } from '../src/sim/world';
-import { botInput, botPick } from '../src/sim/bot';
+import { botInput, botPick, chestPick } from '../src/sim/bot';
 import { UPGRADES } from '../src/sim/upgrades';
 
 const args = process.argv.slice(2);
@@ -38,6 +38,7 @@ function run(seed: number): RunResult {
   let boss = false;
   for (let s = 0; s < steps; s++) {
     if (w.state === 'dead' || w.state === 'won') break;
+    if (w.state === 'chest') chestPick(w);
     if (w.state === 'levelup') w.choose(botPick(w));
     const t0 = performance.now();
     w.step(botInput(w));

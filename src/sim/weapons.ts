@@ -300,7 +300,10 @@ function fireLance(w: World): void {
   const life = LANCE.life * w.stats.lifeMul;
   const sx = w.px;
   const sy = w.py - 18;
-  w.spawnBullet(sx, sy, w.aimX * LANCE.speed, w.aimY * LANCE.speed, dmg, 0, life, 2, 0, radius);
+  const extra = w.hasRelic('hollow-crown') ? 1 : 0;
+  for (let k = 0; k < 1 + extra; k++) {
+    w.spawnBullet(sx, sy, w.aimX * LANCE.speed, w.aimY * LANCE.speed, dmg, 0, life, 2, 0, radius);
+  }
   if (r >= 2) w.spawnBullet(sx, sy, -w.aimX * LANCE.speed, -w.aimY * LANCE.speed, dmg, 0, life, 2, 0, radius);
   w.events.lances++;
 }
@@ -358,7 +361,7 @@ export function updateWeapons(w: World, dt: number): void {
     if (target >= 0) {
       w.boltCooldown = EMBER_BOLT.cooldown * (r >= 5 ? 0.75 : 1) * w.stats.cooldownMul;
       const base = Math.atan2(w.ey[target] - 10 - (w.py - 18), w.ex[target] - w.px);
-      const n = 1 + (r >= 2 ? 1 : 0) + (r >= 4 ? 1 : 0);
+      const n = 1 + (r >= 2 ? 1 : 0) + (r >= 4 ? 1 : 0) + (w.hasRelic('hollow-crown') ? 1 : 0);
       const dmg = emberBoltDamage(w);
       const fork = w.ranks['forked-flame'] ?? 0;
       for (let k = 0; k < n; k++) {

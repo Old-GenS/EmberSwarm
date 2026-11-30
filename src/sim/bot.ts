@@ -46,6 +46,11 @@ export function botPick(w: World): number {
   return best;
 }
 
+/** Every bot declines relics and takes the level-up, exactly as chests worked before. */
+export function chestPick(w: World): void {
+  w.takeChestLevel();
+}
+
 /** Steer away from nearby enemies (inverse-square), toward the nearest gem, with a slow orbit. */
 export function botInput(w: World): Input {
   let fx = 0;

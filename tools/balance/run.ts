@@ -1,6 +1,6 @@
 // One headless run -> RunStats. No wall-clock timings: results are identical on
 // every machine and at every --jobs count.
-import { BOTS, pickBy, type BotId, type PickId } from '../../src/sim/bot';
+import { BOTS, chestPick, pickBy, type BotId, type PickId } from '../../src/sim/bot';
 import { STEP, World } from '../../src/sim/world';
 
 export interface RunConfig {
@@ -65,7 +65,8 @@ export function runOne(cfg: RunConfig): RunStats {
 
   for (let s = 0; s < maxSteps; s++) {
     if (w.state === 'dead' || w.state === 'won') break;
-    // Resolve every queued level-up before stepping again.
+    // Resolve every queued chest/level-up before stepping again.
+    if (w.state === 'chest') chestPick(w);
     while (w.state === 'levelup') {
       for (const u of w.choices) {
         if (u.kind === 'resonance' && resonanceOffered[u.id] === undefined) {

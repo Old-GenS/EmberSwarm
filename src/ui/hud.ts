@@ -1,6 +1,7 @@
 // DOM overlay: HUD, level-up choices, banners, boss bar, pause, death and victory.
 // DOM is fine here: it changes a few times per second, not per entity.
 import { BOSS_TYPE, DASH, ENEMIES } from '../content/defs';
+import { relicById } from '../content/relics';
 import { audio } from '../audio/audio';
 import type { World } from '../sim/world';
 
@@ -22,6 +23,14 @@ export class Hud {
   private kills = $('#kills');
   private levelup = $('#levelup');
   private cards = $('#cards');
+  private chest = $('#chest');
+  private relicCards = $('#relic-cards');
+  private relicPills = $('#relic-pills');
+  private pauseRelicsWrap = $('#pause-relics-wrap');
+  private pauseRelics = $('#pause-relics');
+  private chestRelicCount = 0;
+  private shownChestChoices: unknown = null;
+  private shownRelics = '';
   private death = $('#death');
   private deathStats = $('#death-stats');
   private victory = $('#victory');
@@ -53,6 +62,8 @@ export class Hud {
     private onBanish: (i: number) => void,
     private onReroll: () => void,
     private onSkip: () => void,
+    private onTakeRelic: (i: number) => void,
+    private onTakeChestLevel: () => void,
     private onRestart: () => void,
     private onResume: () => void,
     private onPauseToggle: () => void,
@@ -144,6 +155,16 @@ export class Hud {
           this.setBanishMode(false);
         }
       }
+      if (!this.chest.hidden && /^Digit[1-3]$/.test(e.code)) {
+        const i = Number(e.code.slice(5)) - 1;
+        if (i < this.chestRelicCount) {
+          audio.sfx('select');
+          this.onTakeRelic(i);
+        } else if (i === this.chestRelicCount) {
+          audio.sfx('select');
+          this.onTakeChestLevel();
+        }
+      }
       if (!this.death.hidden && (e.code === 'Enter' || e.code === 'Space')) this.onRestart();
       if (!this.victory.hidden && (e.code === 'Enter' || e.code === 'Space')) this.onRestart();
     });
@@ -153,6 +174,66 @@ export class Hud {
     this.banishMode = on;
     this.banishBtn.classList.toggle('active', on);
     for (const card of Array.from(this.cards.children)) card.classList.toggle('banish-target', on);
+  }
+
+  private buildChest(w: World): void {
+    this.chestRelicCount = w.relicChoices.length;
+    const cards: HTMLButtonElement[] = [];
+    w.relicChoices.forEach((id, i) => {
+      const def = relicById(id);
+      const b = document.createElement('button');
+      b.className = 'card relic';
+      b.innerHTML = `<span class="key">${i + 1}</span><span class="tag">Relic</span><h3></h3><p></p><span class="cost"></span>`;
+      b.querySelector('h3')!.textContent = def?.name ?? id;
+      b.querySelector('p')!.textContent = def?.boon ?? '';
+      b.querySelector('.cost')!.textContent = def?.cost ?? '';
+      b.addEventListener('click', () => {
+        audio.sfx('select');
+        this.onTakeRelic(i);
+      });
+      cards.push(b);
+    });
+    const level = document.createElement('button');
+    level.className = 'card level';
+    level.innerHTML = `<span class="key">${w.relicChoices.length + 1}</span><span class="tag">Level</span><h3>Take a level instead</h3><p>Gain one level-up, as before.</p>`;
+    level.addEventListener('click', () => {
+      audio.sfx('select');
+      this.onTakeChestLevel();
+    });
+    cards.push(level);
+    this.relicCards.replaceChildren(...cards);
+  }
+
+  private updateRelics(w: World): void {
+    this.relicPills.hidden = w.relics.length === 0;
+    const pills: HTMLElement[] = [];
+    for (const id of w.relics.slice(0, 4)) {
+      const pill = document.createElement('span');
+      pill.className = 'relic-pill';
+      pill.textContent = relicById(id)?.name ?? id;
+      pills.push(pill);
+    }
+    if (w.relics.length > 4) {
+      const more = document.createElement('span');
+      more.className = 'relic-pill more';
+      more.textContent = `+${w.relics.length - 4}`;
+      pills.push(more);
+    }
+    this.relicPills.replaceChildren(...pills);
+
+    this.pauseRelicsWrap.hidden = w.relics.length === 0;
+    this.pauseRelics.replaceChildren(
+      ...w.relics.map((id) => {
+        const def = relicById(id);
+        const row = document.createElement('div');
+        row.className = 'pause-relic';
+        row.innerHTML = '<h4></h4><p></p><span class="cost"></span>';
+        row.querySelector('h4')!.textContent = def?.name ?? id;
+        row.querySelector('p')!.textContent = def?.boon ?? '';
+        row.querySelector('.cost')!.textContent = def?.cost ?? '';
+        return row;
+      }),
+    );
   }
 
   private saveAudioPrefs(): void {
@@ -180,6 +261,11 @@ export class Hud {
       this.speedBadge.textContent = `×${speed % 1 === 0 ? speed : speed.toFixed(2).replace(/0+$/, '').replace(/\.$/, '')}`;
       this.level.textContent = `Lv ${w.level}`;
       this.kills.textContent = `${w.kills}`;
+    }
+    const relicKey = w.relics.join('|');
+    if (relicKey !== this.shownRelics) {
+      this.shownRelics = relicKey;
+      this.updateRelics(w);
     }
     if (w.events.playerHurt > 0) {
       this.hurt.classList.remove('flash');
@@ -210,7 +296,7 @@ export class Hud {
     this.dashBtn.hidden = paused || w.state !== 'playing';
 
     // Dash cooldown: touch ring and desktop pip. Only touch the DOM when the value changes.
-    const dashProgress = Math.max(0, Math.min(1, w.dashCooldown / DASH.cooldown));
+    const dashProgress = Math.max(0, Math.min(1, w.dashCooldown / (DASH.cooldown * w.dashCooldownMul)));
     const rounded = Math.round(dashProgress * 100) / 100;
     if (rounded !== this.lastDashProgress) {
       this.lastDashProgress = rounded;
@@ -261,6 +347,16 @@ export class Hud {
     }
     this.levelup.hidden = w.state !== 'levelup';
     if (w.state !== 'levelup') this.shownChoices = null;
+
+    if (w.state === 'chest' && this.shownChestChoices !== w.relicChoices) {
+      this.shownChestChoices = w.relicChoices;
+      this.buildChest(w);
+    }
+    this.chest.hidden = w.state !== 'chest';
+    if (w.state !== 'chest') {
+      this.shownChestChoices = null;
+      this.chestRelicCount = 0;
+    }
 
     if (w.state === 'dead' && this.death.hidden) {
       this.deathStats.textContent = `Survived ${fmtTime(w.time)} · Level ${w.level} · ${w.kills} slain`;

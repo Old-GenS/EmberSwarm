@@ -2,10 +2,10 @@
 // `ok   <name>` or `FAIL <name>: <detail>` line per scenario and exits 1 on failure.
 import { applyUpgrade, rollChoices } from '../src/sim/upgrades';
 import { spawnBoss } from '../src/sim/boss';
-import { botInput, botPick } from '../src/sim/bot';
+import { botInput, botPick, chestPick } from '../src/sim/bot';
 import { MAX_ENEMIES, World, type Hazard, type Input } from '../src/sim/world';
 import { TUNING } from '../src/content/tuning';
-import { AFFIXES, AFFIX_ORDER } from '../src/content/defs';
+import { AFFIXES, AFFIX_ORDER, DASH } from '../src/content/defs';
 
 const STILL: Input = { mx: 0, my: 0 };
 
@@ -172,6 +172,10 @@ function director(): string | null {
   let lullSpawns = 0;
   const before = new Uint8Array(MAX_ENEMIES);
   while (w.time < 601) {
+    if (w.state === 'chest') {
+      chestPick(w);
+      continue;
+    }
     if (w.state === 'levelup') {
       w.choose(botPick(w));
       continue;
@@ -708,7 +712,87 @@ function chestReroll(): string | null {
   const before = w.rerolls;
   (w as unknown as { spawnChest(x: number, y: number): void }).spawnChest(w.px, w.py);
   w.step(STILL);
-  return w.rerolls === before + 1 ? null : `rerolls ${w.rerolls}, expected ${before + 1}`;
+  const granted = w.rerolls === before + 1 ? null : `rerolls ${w.rerolls}, expected ${before + 1}`;
+  if (w.state === 'chest') chestPick(w);
+  return granted;
+}
+
+function takeRelic(w: World, id: string): void {
+  w.state = 'chest';
+  w.relicChoices = [id];
+  w.takeRelic(0);
+}
+
+function chestChoice(): string | null {
+  const w = make();
+  const before = w.rerolls;
+  (w as unknown as { spawnChest(x: number, y: number): void }).spawnChest(w.px, w.py);
+  w.step(STILL);
+  if (w.state !== 'chest') return `state ${w.state}, expected chest`;
+  if (w.relicChoices.length !== 2) return `${w.relicChoices.length} relic choices, expected 2`;
+  if (new Set(w.relicChoices).size !== 2) return `relic choices repeat: ${w.relicChoices.join(',')}`;
+  if (w.relics.length !== 0) return `already owns ${w.relics.join(',')}`;
+  if (w.rerolls !== before + 1) return `rerolls ${w.rerolls}, expected ${before + 1}`;
+  w.takeChestLevel();
+  if (w.pendingLevels !== 1) return `${w.pendingLevels} pending levels, expected 1`;
+  if ((w.state as string) !== 'levelup') return `state ${w.state} after taking the level, expected levelup`;
+  return null;
+}
+
+function glassEmber(): string | null {
+  const w = make();
+  const damage0 = w.stats.damageMul;
+  const hp0 = w.stats.maxHp;
+  takeRelic(w, 'glass-ember');
+  if (Math.abs(w.stats.damageMul / damage0 - 1.5) > 1e-9) return `damage multiplier ${w.stats.damageMul}, expected 1.5`;
+  if (Math.abs(w.stats.maxHp - hp0 * 0.7) > 1e-9) return `max health ${w.stats.maxHp}, expected ${hp0 * 0.7}`;
+  return w.hp <= w.stats.maxHp + 1e-9 ? null : `hp ${w.hp} exceeds max ${w.stats.maxHp}`;
+}
+
+function hollowCrown(): string | null {
+  const w = make();
+  takeRelic(w, 'hollow-crown');
+  put(w, 0, 1000, 100, 0);
+  for (let s = 0; s < 90; s++) {
+    w.step(STILL);
+    if (w.events.shots > 0) return w.events.shots === 2 ? null : `${w.events.shots} bolts per volley, expected 2`;
+    w.clearEvents();
+  }
+  return 'Ember Bolt never fired';
+}
+
+function wickOfHaste(): string | null {
+  const w = make();
+  takeRelic(w, 'wick-of-haste');
+  w.step({ mx: 0, my: 0, dash: true });
+  const expected = DASH.cooldown * 1.4;
+  return Math.abs(w.dashCooldown - expected) < 1e-9 ? null : `dash cooldown ${w.dashCooldown}, expected ${expected}`;
+}
+
+function martyrsBell(): string | null {
+  const w = make(1, false);
+  w.weaponsEnabled = false;
+  w.hp = 100;
+  takeRelic(w, 'martyrs-bell');
+  put(w, 0, 100, 0, 0);
+  const hp0 = w.hp;
+  w.step(STILL);
+  const expected = 6 * TUNING.enemyDamageMul * 1.2;
+  if (Math.abs(hp0 - w.hp - expected) > 1e-9) return `took ${(hp0 - w.hp).toFixed(2)} damage, expected ${expected.toFixed(2)}`;
+  return w.events.novas.length >= 3 ? null : 'no nova burst on taking damage';
+}
+
+function thornedCrown(): string | null {
+  const w = make(1, false);
+  w.weaponsEnabled = false;
+  w.hp = 1000;
+  takeRelic(w, 'thorned-crown');
+  const imp = put(w, 0, 100, 0, 0);
+  const hp0 = w.ehp[imp];
+  w.step(STILL);
+  const loss = hp0 - w.ehp[imp];
+  if (Math.abs(loss - 30) > 1e-6) return `imp lost ${loss}, expected 30`;
+  return w.banishes === 1 ? null : `banishes ${w.banishes}, expected 1`;
 }
 
 const SCENARIOS: [string, () => string | null][] = [
@@ -746,6 +830,12 @@ const SCENARIOS: [string, () => string | null][] = [
   ['banish', banish],
   ['skip', skip],
   ['chest-reroll', chestReroll],
+  ['chest-choice', chestChoice],
+  ['glass-ember', glassEmber],
+  ['hollow-crown', hollowCrown],
+  ['wick-of-haste', wickOfHaste],
+  ['martyrs-bell', martyrsBell],
+  ['thorned-crown', thornedCrown],
 ];
 
 let failed = false;

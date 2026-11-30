@@ -6,6 +6,7 @@
 // renderer keeps one sprite per slot.
 
 import { AFFIXES, BOMBER, CASTER, CHARGER, CLOT, CRAWLER, DASH, ENEMIES, HEROES, IMP_SPIT, type HeroDef } from '../content/defs';
+import { RELICS } from '../content/relics';
 import { EVENTS, hpMulAt } from '../content/waves';
 import { TUNING } from '../content/tuning';
 import { applyUpgrade, rollChoices, type UpgradeDef } from './upgrades';
@@ -40,7 +41,7 @@ const SPAWN_RADIUS_MIN = 520;
 const SPAWN_RADIUS_MAX = 640;
 const RECYCLE_RADIUS = 950;
 
-export type RunState = 'playing' | 'levelup' | 'dead' | 'won';
+export type RunState = 'playing' | 'levelup' | 'chest' | 'dead' | 'won';
 export type DamageSource = 'bolt' | 'shard' | 'orbit' | 'nova' | 'explosion' | 'burn' | 'lance' | 'meteor';
 export type HazardKind = 'circle' | 'cone';
 export type BossMode = 'wait' | 'wind' | 'recover';
@@ -155,6 +156,23 @@ export class World {
   banishes = 2;
   /** Upgrade ids the player has banished; never offered again this run. */
   banished: string[] = [];
+  /** Relic ids owned this run, in the order taken. */
+  relics: string[] = [];
+  /** Relic ids offered by the open chest choice (empty outside 'chest'). */
+  relicChoices: string[] = [];
+  /** Separate stream so a bot taking the level option never touches w.rng. */
+  private relicRng: Rng;
+  /** Ember (XP) value multiplier from relics. */
+  xpMul = 1;
+  /** Enemy movement multiplier from relics. */
+  enemySpeedMul = 1;
+  /** Multiplier on all damage the player takes, from relics. */
+  damageTakenMul = 1;
+  /** Multiplier on the dash cooldown, from relics. */
+  dashCooldownMul = 1;
+  /** When > 0, the next level-up is trimmed to this many cards. */
+  nextLevelupCards = 0;
+  private dashTrailAcc = 0;
   stats: PlayerStats;
   ranks: Record<string, number> = { 'ember-bolt': 1 };
   choices: UpgradeDef[] = [];
@@ -233,6 +251,7 @@ export class World {
   patchLife = new Float32Array(MAX_PATCHES);
   patchMax = new Float32Array(MAX_PATCHES);
   patchTick = new Float32Array(MAX_PATCHES);
+  patchDps = new Float32Array(MAX_PATCHES);
   patchAlive = new Uint8Array(MAX_PATCHES);
   patchNext = 0;
 
@@ -321,6 +340,7 @@ export class World {
 
   constructor(seed = 1, heroId = 'pyromancer') {
     this.rng = new Rng(seed);
+    this.relicRng = new Rng(seed ^ 0x5eed);
     this.hero = HEROES[heroId];
     this.stats = {
       damageMul: 1,
@@ -392,7 +412,7 @@ export class World {
       if ((this.state as RunState) !== 'won') this.state = 'dead';
       return;
     }
-    if (this.pendingLevels > 0) this.openLevelUp();
+    if (this.pendingLevels > 0 && this.state === 'playing') this.openLevelUp();
   }
 
   clearEvents(): void {
@@ -444,7 +464,8 @@ export class World {
       }
       this.dashTime = DASH.duration;
       this.dashInvuln = DASH.invuln;
-      this.dashCooldown = DASH.cooldown;
+      this.dashCooldown = DASH.cooldown * this.dashCooldownMul;
+      this.dashTrailAcc = 0;
       this.events.dashes++;
     }
 
@@ -454,6 +475,13 @@ export class World {
       this.pvy = this.dashDirY * dashSpeed;
       this.px += this.pvx * dt;
       this.py += this.pvy * dt;
+      if (this.hasRelic('cinder-heart')) {
+        this.dashTrailAcc -= dt;
+        while (this.dashTrailAcc <= 0) {
+          this.spawnRelicBurnPatch(this.px, this.py);
+          this.dashTrailAcc += 0.05;
+        }
+      }
       this.dashTime = Math.max(0, this.dashTime - dt);
       if (this.dashDirX > 0.05) this.facing = 1;
       else if (this.dashDirX < -0.05) this.facing = -1;
@@ -681,7 +709,7 @@ export class World {
       // Spit windup stands still (the caster handles its own ewind below).
       if (this.ewind[i] > 0 && type !== CASTER_TYPE) continue;
       const def = ENEMIES[type];
-      const speed = def.speed * (this.eelite[i] ? 1.1 : 1) * (this.eaffix[i] & AFFIXES.hasted.bit ? AFFIXES.hasted.speedMul : 1);
+      const speed = def.speed * (this.eelite[i] ? 1.1 : 1) * (this.eaffix[i] & AFFIXES.hasted.bit ? AFFIXES.hasted.speedMul : 1) * this.enemySpeedMul;
       let dx = px - this.ex[i];
       let dy = py - this.ey[i];
       const d = Math.sqrt(dx * dx + dy * dy);
@@ -716,7 +744,7 @@ export class World {
           continue;
         }
         if (state === 2) {
-          const dashSpeed = CHARGER.dashDistance / CHARGER.dashDuration;
+          const dashSpeed = (CHARGER.dashDistance / CHARGER.dashDuration) * this.enemySpeedMul;
           this.ex[i] += this.echargeDirX[i] * dashSpeed * dt;
           this.ey[i] += this.echargeDirY[i] * dashSpeed * dt;
           this.echargeTimer[i] -= dt;
@@ -873,12 +901,13 @@ export class World {
       const dy = this.py - this.epatchY[i];
       const r = this.epatchR[i];
       if (dx * dx + dy * dy >= r * r) continue;
-      const dmg = CRAWLER.damage * TUNING.enemyDamageMul;
+      const dmg = CRAWLER.damage * TUNING.enemyDamageMul * this.damageTakenMul;
       this.hp -= dmg;
       this.damageTaken += dmg;
       this.lastHurtBy = 'hazard';
       this.iframes = PLAYER_IFRAMES;
       this.events.playerHurt++;
+      this.triggerMartyrNova();
       break;
     }
   }
@@ -921,13 +950,30 @@ export class World {
     });
     if (hit >= 0) {
       const def = ENEMIES[this.etype[hit]];
-      const dmg = def.damage * (this.eelite[hit] ? 1.5 : 1) * TUNING.enemyDamageMul;
+      const dmg = def.damage * (this.eelite[hit] ? 1.5 : 1) * TUNING.enemyDamageMul * this.damageTakenMul;
       this.hp -= dmg;
       this.damageTaken += dmg;
       this.lastHurtBy = 'contact';
       this.iframes = PLAYER_IFRAMES;
       this.events.playerHurt++;
+      if (this.hasRelic('thorned-crown')) this.damageEnemy(hit, 30, 0, 0, 'bolt', -1, true);
+      this.triggerMartyrNova();
     }
+  }
+
+  /** Martyr's Bell: a damaging nova bursts from the player whenever they are hurt. */
+  private triggerMartyrNova(): void {
+    if (!this.hasRelic('martyrs-bell')) return;
+    const r = 110;
+    const dmg = 20 * this.stats.damageMul;
+    this.events.novas.push(this.px, this.py, r);
+    const cy = this.py - 18;
+    this.forEachNear(this.px, this.py, r, (i) => {
+      if (!this.ealive[i]) return;
+      const dx = this.ex[i] - this.px;
+      const dy = this.ey[i] - 10 - cy;
+      if (dx * dx + dy * dy < r * r) this.damageEnemy(i, dmg, 0, 0, 'nova');
+    });
   }
 
   // ---------------------------------------------------------------- damage
@@ -1022,12 +1068,30 @@ export class World {
     this.patchLife[i] = life;
     this.patchMax[i] = life;
     this.patchTick[i] = 0.25;
+    this.patchDps[i] = this.kindledDps();
     this.patchAlive[i] = 1;
   }
 
-  private updatePatches(dt: number): void {
+  /** Cinder Heart's dash trail: a Cinderfall-like patch at a fixed 6 dps. */
+  private spawnRelicBurnPatch(x: number, y: number): void {
+    const i = this.patchNext;
+    this.patchNext = (this.patchNext + 1) % MAX_PATCHES;
+    this.patchX[i] = x;
+    this.patchY[i] = y;
+    this.patchR[i] = 30 * this.stats.areaMul;
+    this.patchLife[i] = 2;
+    this.patchMax[i] = 2;
+    this.patchTick[i] = 0.25;
+    this.patchDps[i] = 6;
+    this.patchAlive[i] = 1;
+  }
+
+  private kindledDps(): number {
     const kindled = this.ranks['kindled-wounds'] ?? 1;
-    const dps = [4, 6, 8][kindled - 1] ?? 4;
+    return [4, 6, 8][kindled - 1] ?? 4;
+  }
+
+  private updatePatches(dt: number): void {
     for (let i = 0; i < MAX_PATCHES; i++) {
       if (!this.patchAlive[i]) continue;
       this.patchLife[i] -= dt;
@@ -1041,6 +1105,7 @@ export class World {
       const x = this.patchX[i];
       const y = this.patchY[i];
       const r = this.patchR[i];
+      const dps = this.patchDps[i];
       this.forEachNear(x, y, r, (j) => {
         if (!this.ealive[j]) return;
         const dx = this.ex[j] - x;
@@ -1196,12 +1261,13 @@ export class World {
         this.freeShot(i);
         continue;
       }
-      const dmg = this.sdmg[i] * TUNING.enemyDamageMul;
+      const dmg = this.sdmg[i] * TUNING.enemyDamageMul * this.damageTakenMul;
       this.hp -= dmg;
       this.damageTaken += dmg;
       this.lastHurtBy = 'shot';
       this.iframes = PLAYER_IFRAMES;
       this.events.playerHurt++;
+      this.triggerMartyrNova();
       this.freeShot(i);
     }
   }
@@ -1248,12 +1314,13 @@ export class World {
           inside = Math.abs(da) < h.arc / 2;
         }
         if (inside) {
-          const dmg = h.damage * TUNING.enemyDamageMul;
+          const dmg = h.damage * TUNING.enemyDamageMul * this.damageTakenMul;
           this.hp -= dmg;
           this.damageTaken += dmg;
           this.lastHurtBy = 'hazard';
           this.iframes = PLAYER_IFRAMES;
           this.events.playerHurt++;
+          this.triggerMartyrNova();
         }
       }
       this.events.hazardHits.push(h.x, h.y, h.r);
@@ -1349,9 +1416,7 @@ export class World {
         this.calive[c] = 0;
         this.cFree.push(c);
         this.chestCount--;
-        this.pendingLevels++;
-        this.rerolls++;
-        this.events.chests++;
+        this.openChest();
         continue;
       }
       if (!this.cpulled[c] && d2 < mag2) this.cpulled[c] = 1;
@@ -1364,8 +1429,101 @@ export class World {
     }
   }
 
+  /**
+   * A picked-up chest rolls two unowned relics on its own RNG (bot runs must not
+   * touch w.rng here). With no relics left it behaves exactly like the old chest:
+   * one pending level-up, resolved at the end of the step.
+   */
+  private openChest(): void {
+    this.rerolls++;
+    this.events.chests++;
+    const pool = RELICS.filter((r) => !this.hasRelic(r.id)).map((r) => r.id);
+    if (pool.length === 0) {
+      this.pendingLevels++;
+      return;
+    }
+    this.relicChoices = [];
+    while (this.relicChoices.length < 2 && pool.length > 0) {
+      const k = this.relicRng.int(pool.length);
+      this.relicChoices.push(pool.splice(k, 1)[0]);
+    }
+    this.state = 'chest';
+  }
+
+  hasRelic(id: string): boolean {
+    return this.relics.includes(id);
+  }
+
+  /** Take the relic at `index` from an open chest choice. */
+  takeRelic(index: number): void {
+    if (this.state !== 'chest') return;
+    const id = this.relicChoices[index];
+    if (!id) return;
+    this.applyRelic(id);
+    this.relics.push(id);
+    this.returnFromChest();
+  }
+
+  /** Take the level-up a chest would have given before relics existed. */
+  takeChestLevel(): void {
+    if (this.state !== 'chest') return;
+    this.pendingLevels++;
+    this.returnFromChest();
+  }
+
+  /** Close a chest choice; a queued level-up opens straight away, as it used to. */
+  private returnFromChest(): void {
+    this.relicChoices = [];
+    this.state = 'playing';
+    if (this.pendingLevels > 0) this.openLevelUp();
+  }
+
+  /** Apply one relic's boon and cost immediately, in the order relics are taken. */
+  private applyRelic(id: string): void {
+    switch (id) {
+      case 'glass-ember':
+        this.stats.damageMul *= 1.5;
+        this.stats.maxHp *= 0.7;
+        this.hp = Math.min(this.hp, this.stats.maxHp);
+        break;
+      case 'ashen-pact':
+        this.xpMul *= 1.3;
+        this.enemySpeedMul *= 1.15;
+        break;
+      case 'hollow-crown':
+        this.stats.damageMul *= 0.85;
+        break;
+      case 'wick-of-haste':
+        this.stats.cooldownMul *= 0.8;
+        this.dashCooldownMul *= 1.4;
+        break;
+      case 'cinder-heart':
+        this.dashCooldownMul *= 1.2;
+        break;
+      case 'grave-lantern':
+        this.stats.magnet *= 1.8;
+        this.stats.maxHp -= 10;
+        this.hp = Math.min(this.hp, this.stats.maxHp);
+        break;
+      case 'martyrs-bell':
+        this.damageTakenMul *= 1.2;
+        break;
+      case 'molten-shell':
+        this.stats.maxHp += 40;
+        this.hp = Math.min(this.stats.maxHp, this.hp + 40);
+        break;
+      case 'thorned-crown':
+        this.banishes = Math.max(0, this.banishes - 1);
+        break;
+      case 'ember-tithe':
+        this.rerolls += 2;
+        this.nextLevelupCards = 2;
+        break;
+    }
+  }
+
   private gainXp(v: number): void {
-    this.xp += v;
+    this.xp += v * this.xpMul;
     while (this.xp >= this.xpNext) {
       this.xp -= this.xpNext;
       this.level++;
@@ -1376,7 +1534,11 @@ export class World {
   }
 
   private openLevelUp(): void {
-    const picks = rollChoices(this);
+    let picks = rollChoices(this);
+    if (picks.length > 0 && this.nextLevelupCards > 0) {
+      picks = picks.slice(0, this.nextLevelupCards);
+      this.nextLevelupCards = 0;
+    }
     if (picks.length === 0) {
       this.pendingLevels = 0;
       return;

@@ -4,7 +4,7 @@ import { SfxRouter } from './audio/sfx-router';
 import { HEROES } from './content/defs';
 import { InputController } from './input/input';
 import { Renderer } from './render/renderer';
-import { botInput, pickBy } from './sim/bot';
+import { botInput, chestPick, pickBy } from './sim/bot';
 import { applyUpgrade } from './sim/upgrades';
 import { spawnBoss } from './sim/boss';
 import { STEP, World } from './sim/world';
@@ -42,6 +42,8 @@ async function boot(): Promise<void> {
     (i) => world.banish(i),
     () => world.reroll(),
     () => world.skip(),
+    (i) => world.takeRelic(i),
+    () => world.takeChestLevel(),
     () => {
       seed = (seed * 16807) % 2147483647 || 1;
       world = newWorld(seed);
@@ -81,6 +83,7 @@ async function boot(): Promise<void> {
       let steps = 0;
       const cap = 5 * speed;
       while (acc >= STEP && steps < cap) {
+        if (autopick && world.state === 'chest') chestPick(world);
         if (autopick && world.state === 'levelup') world.choose(pickBy('focused', world));
         world.step(input.read());
         acc -= STEP;

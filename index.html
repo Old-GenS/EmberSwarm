@@ -19,6 +19,7 @@
         <div class="hp-wrap">
           <div id="hp-bar"><div id="hp-fill"></div></div>
           <div id="dash-pip" title="Dash (Space / Shift)" aria-hidden="true"></div>
+          <div id="relic-pills" hidden></div>
         </div>
         <div class="timer-wrap"><div id="timer">0:00</div><span id="speed-badge" hidden></span></div>
         <div class="hud-right">
@@ -46,8 +47,17 @@
       </div>
     </div>
 
+    <div id="chest" class="overlay" hidden>
+      <h2>A reliquary opens</h2>
+      <div id="relic-cards"></div>
+    </div>
+
     <div id="pause" class="overlay" hidden>
       <h2>Paused</h2>
+      <div id="pause-relics-wrap" hidden>
+        <h3>Relics</h3>
+        <div id="pause-relics"></div>
+      </div>
       <div class="pause-toggles">
         <button id="toggle-music" class="btn small">Music: On</button>
         <button id="toggle-sfx" class="btn small">Sound: On</button>
