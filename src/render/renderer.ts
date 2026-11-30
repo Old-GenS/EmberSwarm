@@ -38,6 +38,12 @@ const GROUND_TILE = 540; // world units per painted ground tile
 const SHADE_TILE = 1730;
 const ART_OVERSAMPLE = 2.5; // baked texture px per world unit of sprite height
 const MAX_FX = 160;
+/** Heroes that ride something instead of walking (the art has no walk cycle). Render-only. */
+const MOUNTS: Record<string, { tex: string; width: number; lift: number }> = {
+  shadowblade: { tex: 'assets/units/shadow-board.webp', width: 84, lift: 9 },
+};
+const WISPS = 16;
+const WISP_LIFE = 0.45;
 const ELITE_ARROWS = 4;
 const MAX_SLASH_FX = 24;
 const SLASH_FX_LIFE = 0.18;
@@ -140,6 +146,11 @@ export class Renderer {
   private fxTex!: Texture;
   private player!: Sprite;
   private playerShadow!: Sprite;
+  private board!: Sprite;
+  private boardTexes: Record<string, Texture> = {};
+  private wisps: { sprite: Sprite; life: number }[] = [];
+  private wispNext = 0;
+  private wispTimer = 0;
   private playerArt!: UnitArt;
 
   zoom = 1;
@@ -167,6 +178,7 @@ export class Renderer {
       loadFx('slash', 128),
       loadTexture('assets/realms/ashen-ground.webp'),
     ]);
+    for (const [id, m] of Object.entries(MOUNTS)) this.boardTexes[id] = await loadTexture(m.tex);
     this.units = units;
     this.fxTex = fxTex;
     this.flareTex = flareTex;
@@ -370,6 +382,19 @@ export class Renderer {
     this.playerShadow = new Sprite(this.shadowTex);
     this.playerShadow.anchor.set(0.5);
     this.shadowLayer.addChild(this.playerShadow);
+    for (let i = 0; i < WISPS; i++) {
+      const s = new Sprite(this.boltTex);
+      s.anchor.set(0.5);
+      s.blendMode = 'add';
+      s.tint = 0x9a5cff;
+      s.visible = false;
+      this.shadowLayer.addChild(s);
+      this.wisps.push({ sprite: s, life: 0 });
+    }
+    this.board = new Sprite(Texture.EMPTY);
+    this.board.anchor.set(0.5, 0.5);
+    this.board.visible = false;
+    this.unitLayer.addChild(this.board);
     this.player = new Sprite(this.playerArt.normal);
     this.player.anchor.set(this.playerArt.anchorX, 0.97);
     this.unitLayer.addChild(this.player);
@@ -558,8 +583,52 @@ export class Renderer {
     const pb = moving ? Math.sin(t * 11) * 0.04 : Math.sin(t * 2.5) * 0.015;
     this.player.texture = w.iframes > 0 && Math.floor(t * 20) % 2 === 0 ? pa.flash : pa.normal;
     this.player.tint = w.dashInvuln > 0 ? 0xffe2b8 : 0xffffff;
-    this.player.scale.set(pbase * (1 - pb * 0.5) * w.facing, pbase * (1 + pb));
-    this.player.position.set(w.px, w.py);
+    const mount = MOUNTS[w.hero.id];
+    if (mount) {
+      // Riding the blade: hover and tilt instead of the walk bob.
+      const hover = Math.sin(t * 3.2) * 2;
+      const speedNow = Math.sqrt(w.pvx * w.pvx + w.pvy * w.pvy);
+      const lean = Math.max(-1, Math.min(1, w.pvy / 200)) * 0.08 * w.facing;
+      const bt = this.boardTexes[w.hero.id];
+      this.board.visible = true;
+      this.board.texture = bt;
+      const bs = mount.width / bt.width;
+      this.board.scale.set(bs * w.facing, bs);
+      this.board.rotation = lean;
+      this.board.position.set(w.px, w.py - 3 + hover);
+      this.board.zIndex = w.py - 0.01;
+      this.board.alpha = this.player.alpha;
+      this.player.scale.set(pbase * w.facing, pbase * (1 + Math.sin(t * 3.2 + 0.6) * 0.008));
+      this.player.position.set(w.px, w.py - mount.lift + hover);
+      this.player.rotation = lean * 0.5;
+      // Violet wisps peel off the tail while moving.
+      this.wispTimer -= dt;
+      if (speedNow > 20 && this.wispTimer <= 0 && w.state === 'playing') {
+        this.wispTimer = 0.045;
+        const wsp = this.wisps[this.wispNext];
+        this.wispNext = (this.wispNext + 1) % WISPS;
+        wsp.life = WISP_LIFE;
+        wsp.sprite.visible = true;
+        wsp.sprite.position.set(w.px - (w.pvx / speedNow) * 30, w.py - 3 - (w.pvy / speedNow) * 12);
+      }
+    } else {
+      this.board.visible = false;
+      this.player.rotation = 0;
+      this.player.scale.set(pbase * (1 - pb * 0.5) * w.facing, pbase * (1 + pb));
+      this.player.position.set(w.px, w.py);
+    }
+    for (const wsp of this.wisps) {
+      if (wsp.life <= 0) continue;
+      wsp.life -= dt;
+      if (wsp.life <= 0) {
+        wsp.sprite.visible = false;
+        continue;
+      }
+      const k = wsp.life / WISP_LIFE;
+      wsp.sprite.alpha = 0.55 * k;
+      wsp.sprite.scale.set(0.5 + (1 - k) * 0.5, 0.35 + (1 - k) * 0.25);
+      wsp.sprite.y -= dt * 14;
+    }
     this.player.zIndex = w.py;
     this.player.alpha = w.state === 'dead' ? 0.35 : 1;
     this.playerShadow.position.set(w.px, w.py);
