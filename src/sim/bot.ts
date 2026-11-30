@@ -149,6 +149,8 @@ const GEM_SUM_CAP = 20;
 const CROWD_RADIUS = 220;
 const CROWD_WEIGHT = 0.0004;
 const CONTINUITY_WEIGHT = 0.005;
+/** Candidate-score threshold at which the skilled bot spends its dash (0.02–0.2). */
+const DASH_DANGER_SCORE = 0.05;
 
 // Scratch lists for the per-step gem scan (reused to avoid per-step allocation).
 const gemX = new Float32Array(MAX_GEMS);
@@ -229,7 +231,28 @@ export function skilledInput(w: World): Input {
       bestY = my;
     }
   }
-  return { mx: bestX, my: bestY };
+  return { mx: bestX, my: bestY, dash: wantsDash(w, bestScore) };
+}
+
+/** Dash when a hazard is about to land on us or the best move is still highly dangerous. */
+function wantsDash(w: World, bestScore: number): boolean {
+  if (w.dashCooldown > 0) return false;
+  if (bestScore >= DASH_DANGER_SCORE) return true;
+  for (const h of w.hazards) {
+    if (!h.alive || h.damage <= 0) continue;
+    if (h.telegraph <= 0 || h.telegraph > 0.4) continue;
+    const dx = w.px - h.x;
+    const dy = w.py - h.y;
+    const d = Math.sqrt(dx * dx + dy * dy);
+    if (d >= h.r) continue;
+    if (h.kind === 'cone') {
+      let da = Math.atan2(dy, dx) - h.angle;
+      da = Math.atan2(Math.sin(da), Math.cos(da));
+      if (Math.abs(da) >= h.arc / 2) continue;
+    }
+    return true;
+  }
+  return false;
 }
 
 function positionScore(

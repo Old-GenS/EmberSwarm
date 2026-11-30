@@ -68,19 +68,21 @@ A rough prototype, reusing Emberfall's existing art as-is:
 ## Project layout
 
 - `src/sim/` — the simulation: `world.ts` (pooled typed-array entities, spatial grid, player,
-  enemies, bullets, enemy shots, hazards, chests, burn, meteors, burning patches, XP gems,
+  dash state and invulnerability, enemies, bullets, enemy shots, hazards, chests, burn, meteors,
+  burning patches, XP gems,
   level-ups, `won`), `weapons.ts` (Ember Bolt, Ember Lance, Brimstone Bell, Cinder Orbit, Ash Nova,
   fork/splinter/pyre/ashen-echo/cinderfall and resonances), `director.ts` +
   `src/content/waves.ts` (10-minute phase table and scheduled rings/elites/lull/boss),
   `boss.ts` (Molten Warden cleave, eruption, furnace loop), `upgrades.ts` (weapons, modifiers, stat
   boons, resonances), `rng.ts` (seeded; the sim never uses `Math.random` or the clock), `bot.ts`
-  (still/kiter/skilled bots, where the skilled bot engages the boss and routes embers; `BOTS`,
+  (still/kiter/skilled bots, where the skilled bot engages the boss, routes embers and spends the
+  dash; `BOTS`,
   `BOT_PRIORITY`, build-path pick policies including the committed `focused` draft used by danger
   runs). `world.ts` also
   carries the read-only run counters `spawned`, `damageTaken` and `lastHurtBy`. Fixed step
   `STEP = 1/60`. No DOM.
-- `src/content/defs.ts` — heroes, enemies (including the Molten Warden), imp spit constants, realm
-  colours (pure data).
+- `src/content/defs.ts` — heroes, enemies (including the Molten Warden), dash constants, imp spit
+  constants, realm colours (pure data).
 - `src/content/tuning.ts` — the first-pass balance knobs (XP curve, magnet, offer weighting, phase
   rate/hp multipliers, boss hp, big-target damage multipliers), each with its allowed range in a
   comment.
@@ -88,8 +90,10 @@ A rough prototype, reusing Emberfall's existing art as-is:
   hit-flash silhouettes, shadows, orbs, gem, ring, enemy shot, hazard circle/cone, tileable ground);
   `renderer.ts` mirrors sim slots onto pooled sprites each frame (transforms and texture swaps only)
   including orbit embers, novas, telegraphs, boss and chests.
-- `src/input/input.ts` — keyboard + floating joystick. `src/ui/hud.ts` + `index.html` +
-  `src/style.css` — DOM HUD, kind-tagged level-up cards (click or 1–3), banners, boss bar, pause
+- `src/input/input.ts` — keyboard (WASD/arrows, Space/Shift dash) + floating joystick + touch dash
+  button. `src/ui/hud.ts` + `index.html` +
+  `src/style.css` — DOM HUD, kind-tagged level-up cards (click or 1–3), banners, boss bar, dash
+  cooldown ring/pip, pause
   (Esc/P or the touch pause button), sound/music toggles, death and victory screens.
 - `src/audio/` — Toneweft audio: `audio.ts` (master/music/SFX buses, reverb, `Engine` + `Sfx`,
   Boss-layer fades, sound/music on/off), `music.ts` (song texts, loops, measured theme gains),
@@ -111,7 +115,8 @@ Commands:
   step cost; fails on NaN, non-determinism or mean step > 2 ms. Flags `--seeds N --minutes M`.
 - `npm run check:mechanics`: headless assertions for chain, orbit, nova, burn, pyre, splinter,
   resonance offers, the wave schedule, boss telegraphs, boss win, imp spit, lance, bell, echo,
-  cinderfall, last-rite and dawn-lance; prints 18 lines.
+  cinderfall, last-rite, dawn-lance, dash movement, dash invulnerability and dash cooldown;
+  prints 21 lines.
 - `npm test` = `npm run sim && npm run check:mechanics`.
 - `npm run balance`: headless balance harness. Flags `--seeds N` (default 20), `--seed-start N`
   (default 1; seeds are `N .. N+seeds-1`), `--jobs N` (default `min(4, cpus)`), `--out FILE`

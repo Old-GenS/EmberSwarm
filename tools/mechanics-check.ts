@@ -390,6 +390,59 @@ function dawnLance(): string | null {
   return 'lance expiry did not spawn 3 kind-0 bullets';
 }
 
+function dashMove(): string | null {
+  const w = make();
+  w.weaponsEnabled = false;
+  const x0 = w.px;
+  const y0 = w.py;
+  w.step({ mx: 1, my: 0, dash: true });
+  for (let s = 0; s < 12; s++) w.step(STILL);
+  const dx = w.px - x0;
+  if (dx < 100) return `moved ${dx.toFixed(1)} units along +x, expected at least 100`;
+  if (Math.abs(w.py - y0) > 1) return `drifted ${(w.py - y0).toFixed(1)} units off +x`;
+  return null;
+}
+
+function dashInvuln(): string | null {
+  const w = make(1, false);
+  w.weaponsEnabled = false;
+  put(w, 0, 100, 0, 0); // an imp standing on the player
+  const hp0 = w.hp;
+  w.step({ mx: 1, my: 0, dash: true });
+  for (let s = 0; s < 12; s++) {
+    w.step(STILL);
+    if (w.hp < hp0) return `hp dropped to ${w.hp} during the invulnerability window`;
+  }
+  const hpAfter = w.hp;
+  for (let s = 0; s < 60; s++) {
+    w.step({ mx: -1, my: 0 }); // walk back into the imp once the window ends
+    if (w.hp < hpAfter) return null;
+  }
+  return 'contact damage did not return within 1 s of the window ending';
+}
+
+function dashCooldown(): string | null {
+  const w = make();
+  w.weaponsEnabled = false;
+  w.step({ mx: 0, my: 0, dash: true });
+  const first = w.events.dashes;
+  w.clearEvents();
+  let extra = 0;
+  for (let s = 0; s < 120; s++) {
+    w.step({ mx: 1, my: 0, dash: true });
+    extra += w.events.dashes;
+    w.clearEvents();
+  }
+  if (first !== 1) return `first dash raised ${first} events, expected 1`;
+  if (extra !== 0) return `${extra} extra dashes within 2.0 s of the first`;
+  for (let s = 0; s < 36; s++) {
+    w.step({ mx: 1, my: 0, dash: true });
+    extra += w.events.dashes;
+    w.clearEvents();
+  }
+  return extra === 1 ? null : `${extra} further dashes by 2.6 s, expected 1`;
+}
+
 const SCENARIOS: [string, () => string | null][] = [
   ['chain', chain],
   ['orbit', orbit],
@@ -409,6 +462,9 @@ const SCENARIOS: [string, () => string | null][] = [
   ['last-rite', lastRite],
   ['dawn-lance', dawnLance],
   ['big-target', bigTarget],
+  ['dash-move', dashMove],
+  ['dash-invuln', dashInvuln],
+  ['dash-cooldown', dashCooldown],
 ];
 
 let failed = false;

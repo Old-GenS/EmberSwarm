@@ -20,6 +20,11 @@ sfx lance
   tone triangle 220>110 dur=0.22 vol=0.05
   limit voices=2 gap=0.1
 
+sfx dash
+  noise bandpass 1400>350 dur=0.2 vol=0.11 q=1.2
+  tone sine 82>45 dur=0.18 vol=0.09 verb=0.15
+  limit voices=1 gap=0.2
+
 sfx kill
   noise bandpass 700>250 dur=0.18 vol=0.09
   tone triangle 90>50 dur=0.12 vol=0.10

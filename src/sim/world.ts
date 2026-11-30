@@ -5,7 +5,7 @@
 // screen full of enemies costs no allocation per frame. Slots are reused; the
 // renderer keeps one sprite per slot.
 
-import { ENEMIES, HEROES, IMP_SPIT, type HeroDef } from '../content/defs';
+import { DASH, ENEMIES, HEROES, IMP_SPIT, type HeroDef } from '../content/defs';
 import { EVENTS } from '../content/waves';
 import { TUNING } from '../content/tuning';
 import { applyUpgrade, rollChoices, type UpgradeDef } from './upgrades';
@@ -42,6 +42,8 @@ export type BossKind = 'cleave' | 'eruption' | 'furnace';
 export interface Input {
   mx: number; // -1..1
   my: number; // -1..1
+  /** A dash press on this step (edge, not held). */
+  dash?: boolean;
 }
 
 export interface PlayerStats {
@@ -84,6 +86,7 @@ export interface SimEvents {
   bells: number; // brimstone bell tolls
   enemyShots: number; // enemy projectiles created
   playerHurt: number;
+  dashes: number;
   levelUps: number;
   gemsPicked: number;
   chests: number;
@@ -120,6 +123,14 @@ export class World {
   aimY = 0;
   hp: number;
   iframes = 0;
+  /** Seconds until a dash can be started again (public: the HUD draws it). */
+  dashCooldown = 0;
+  /** Seconds of dash movement left. */
+  dashTime = 0;
+  /** Seconds of dash invulnerability left. */
+  dashInvuln = 0;
+  dashDirX = 0;
+  dashDirY = 0;
   level = 1;
   xp = 0;
   xpNext = xpForLevel(1);
@@ -254,6 +265,7 @@ export class World {
     bells: 0,
     enemyShots: 0,
     playerHurt: 0,
+    dashes: 0,
     levelUps: 0,
     gemsPicked: 0,
     chests: 0,
@@ -347,6 +359,7 @@ export class World {
     e.bells = 0;
     e.enemyShots = 0;
     e.playerHurt = 0;
+    e.dashes = 0;
     e.levelUps = 0;
     e.gemsPicked = 0;
     e.chests = 0;
@@ -356,6 +369,9 @@ export class World {
   // ---------------------------------------------------------------- player
 
   private movePlayer(input: Input, dt: number): void {
+    if (this.dashCooldown > 0) this.dashCooldown -= dt;
+    if (this.dashInvuln > 0) this.dashInvuln -= dt;
+
     let mx = input.mx;
     let my = input.my;
     const len = Math.sqrt(mx * mx + my * my);
@@ -363,19 +379,51 @@ export class World {
       mx /= len;
       my /= len;
     }
-    const speed = this.hero.speed * this.stats.speedMul;
-    this.pvx = mx * speed;
-    this.pvy = my * speed;
-    this.px += this.pvx * dt;
-    this.py += this.pvy * dt;
-    if (mx !== 0 || my !== 0) {
-      const d = Math.sqrt(mx * mx + my * my);
-      this.aimX = mx / d;
-      this.aimY = my / d;
+
+    if (input.dash && this.dashCooldown <= 0 && this.state === 'playing') {
+      if (mx !== 0 || my !== 0) {
+        const d = Math.sqrt(mx * mx + my * my) || 1;
+        this.dashDirX = mx / d;
+        this.dashDirY = my / d;
+      } else {
+        this.dashDirX = this.aimX;
+        this.dashDirY = this.aimY;
+      }
+      this.dashTime = DASH.duration;
+      this.dashInvuln = DASH.invuln;
+      this.dashCooldown = DASH.cooldown;
+      this.events.dashes++;
     }
-    if (mx > 0.05) this.facing = 1;
-    else if (mx < -0.05) this.facing = -1;
+
+    if (this.dashTime > 0) {
+      const dashSpeed = DASH.distance / DASH.duration;
+      this.pvx = this.dashDirX * dashSpeed;
+      this.pvy = this.dashDirY * dashSpeed;
+      this.px += this.pvx * dt;
+      this.py += this.pvy * dt;
+      this.dashTime = Math.max(0, this.dashTime - dt);
+      if (this.dashDirX > 0.05) this.facing = 1;
+      else if (this.dashDirX < -0.05) this.facing = -1;
+    } else {
+      const speed = this.hero.speed * this.stats.speedMul;
+      this.pvx = mx * speed;
+      this.pvy = my * speed;
+      this.px += this.pvx * dt;
+      this.py += this.pvy * dt;
+      if (mx !== 0 || my !== 0) {
+        const d = Math.sqrt(mx * mx + my * my);
+        this.aimX = mx / d;
+        this.aimY = my / d;
+      }
+      if (mx > 0.05) this.facing = 1;
+      else if (mx < -0.05) this.facing = -1;
+    }
     if (this.iframes > 0) this.iframes -= dt;
+  }
+
+  /** Single gate for every source of player damage (contact, enemy shots, hazards). */
+  private playerCanBeHurt(): boolean {
+    return !this.invulnerable && this.iframes <= 0 && this.dashInvuln <= 0;
   }
 
   // ---------------------------------------------------------------- spawning
@@ -605,7 +653,7 @@ export class World {
   }
 
   private contactDamage(_dt: number): void {
-    if (this.iframes > 0 || this.invulnerable) return;
+    if (!this.playerCanBeHurt()) return;
     const pr = this.hero.radius;
     let hit = -1;
     this.forEachNear(this.px, this.py, pr + 30, (i) => {
@@ -876,13 +924,17 @@ export class World {
       const dx = x - this.px;
       const dy = y - this.py;
       if (dx * dx + dy * dy >= hitR2) continue;
-      if (!this.invulnerable && this.iframes <= 0) {
-        this.hp -= this.sdmg[i];
-        this.damageTaken += this.sdmg[i];
-        this.lastHurtBy = 'shot';
-        this.iframes = PLAYER_IFRAMES;
-        this.events.playerHurt++;
+      if (!this.playerCanBeHurt()) {
+        // A dash ghosts through shots: they pass by instead of being consumed.
+        if (this.dashInvuln > 0) continue;
+        this.freeShot(i);
+        continue;
       }
+      this.hp -= this.sdmg[i];
+      this.damageTaken += this.sdmg[i];
+      this.lastHurtBy = 'shot';
+      this.iframes = PLAYER_IFRAMES;
+      this.events.playerHurt++;
       this.freeShot(i);
     }
   }
@@ -916,7 +968,7 @@ export class World {
       if (!h.alive) continue;
       h.telegraph -= dt;
       if (h.telegraph > 0) continue;
-      if (h.damage > 0 && !this.invulnerable && this.iframes <= 0) {
+      if (h.damage > 0 && this.playerCanBeHurt()) {
         const dx = this.px - h.x;
         const dy = this.py - h.y;
         const d = Math.sqrt(dx * dx + dy * dy);

@@ -18,6 +18,7 @@ export class InputController {
   private baseY = 0;
   private stickX = 0;
   private stickY = 0;
+  private dashQueued = false;
   private base: HTMLDivElement;
   private knob: HTMLDivElement;
   /** Set by debug/bot code to override player input. */
@@ -25,6 +26,11 @@ export class InputController {
 
   constructor(surface: HTMLElement) {
     window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
+        // Latch one dash press; read() consumes it on the next sim step.
+        if (!e.repeat) this.dashQueued = true;
+        e.preventDefault();
+      }
       if (KEYS[e.code]) {
         this.held.add(e.code);
         e.preventDefault();
@@ -40,8 +46,18 @@ export class InputController {
     this.base.appendChild(this.knob);
     document.body.appendChild(this.base);
 
+    const dashButton = document.getElementById('dash-btn');
+    dashButton?.addEventListener('pointerdown', (e) => {
+      // The touch dash is a tap, not the start of a floating joystick.
+      e.preventDefault();
+      e.stopPropagation();
+      this.dashQueued = true;
+    });
+    dashButton?.addEventListener('contextmenu', (e) => e.preventDefault());
+
     surface.addEventListener('pointerdown', (e) => {
       if (e.pointerType === 'mouse' || this.touchId !== null) return;
+      if (e.target instanceof Element && e.target.closest('#dash-btn')) return;
       this.touchId = e.pointerId;
       surface.setPointerCapture(e.pointerId);
       this.baseX = e.clientX;
@@ -83,10 +99,12 @@ export class InputController {
 
   read(): Input {
     if (this.override) return this.override();
+    const dash = this.dashQueued;
+    this.dashQueued = false;
     if (this.touchId !== null) {
       const m = Math.hypot(this.stickX, this.stickY);
-      if (m < DEAD_ZONE) return { mx: 0, my: 0 };
-      return { mx: this.stickX, my: this.stickY };
+      if (m < DEAD_ZONE) return { mx: 0, my: 0, dash };
+      return { mx: this.stickX, my: this.stickY, dash };
     }
     let mx = 0;
     let my = 0;
@@ -94,11 +112,12 @@ export class InputController {
       mx += KEYS[k][0];
       my += KEYS[k][1];
     }
-    return { mx, my };
+    return { mx, my, dash };
   }
 
   reset(): void {
     this.held.clear();
+    this.dashQueued = false;
     this.touchId = null;
     this.stickX = this.stickY = 0;
     this.base.style.display = 'none';

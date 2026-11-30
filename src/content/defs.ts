@@ -41,6 +41,14 @@ export const ENEMIES: EnemyDef[] = [
 /** Enemy type index of the Molten Warden (appended after the regular roster). */
 export const BOSS_TYPE = 3;
 
+/** Player dash: a short burst of movement with a brief invulnerability window. */
+export const DASH = {
+  distance: 110,
+  duration: 0.15,
+  invuln: 0.25,
+  cooldown: 2.5,
+};
+
 /** Cinder Imp spit attack: starts at t >= 180 s, telegraphed, aimed at release. */
 export const IMP_SPIT = {
   start: 180,

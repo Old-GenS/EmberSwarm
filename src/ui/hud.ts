@@ -1,6 +1,6 @@
 // DOM overlay: HUD, level-up choices, banners, boss bar, pause, death and victory.
 // DOM is fine here: it changes a few times per second, not per entity.
-import { BOSS_TYPE, ENEMIES } from '../content/defs';
+import { BOSS_TYPE, DASH, ENEMIES } from '../content/defs';
 import { audio } from '../audio/audio';
 import type { World } from '../sim/world';
 
@@ -29,6 +29,10 @@ export class Hud {
   private pause = $('#pause');
   private hurt = $('#hurt');
   private banner = $('#banner');
+  private dashBtn = $('#dash-btn') as HTMLButtonElement;
+  private dashPip = $('#dash-pip');
+  private lastDashProgress = -1;
+  private lastDashReady: boolean | null = null;
   private boss = $('#boss');
   private bossFill = $('#boss-fill');
   private bossName = $('#boss-name');
@@ -148,6 +152,20 @@ export class Hud {
 
     this.pause.hidden = !paused || w.state !== 'playing';
     $('#pause-btn').hidden = w.state !== 'playing';
+    this.dashBtn.hidden = paused || w.state !== 'playing';
+
+    // Dash cooldown: touch ring and desktop pip. Only touch the DOM when the value changes.
+    const dashProgress = Math.max(0, Math.min(1, w.dashCooldown / DASH.cooldown));
+    const rounded = Math.round(dashProgress * 100) / 100;
+    if (rounded !== this.lastDashProgress) {
+      this.lastDashProgress = rounded;
+      this.dashBtn.style.setProperty('--dash-progress', `${rounded}`);
+    }
+    const dashReady = w.dashCooldown <= 0;
+    if (dashReady !== this.lastDashReady) {
+      this.lastDashReady = dashReady;
+      this.dashPip.classList.toggle('ready', dashReady);
+    }
 
     if (w.state === 'levelup' && this.shownChoices !== w.choices) {
       this.shownChoices = w.choices;

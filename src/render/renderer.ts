@@ -36,12 +36,21 @@ const SHADE_TILE = 1730;
 const ART_OVERSAMPLE = 2.5; // baked texture px per world unit of sprite height
 const MAX_FX = 160;
 const ORBIT_SPRITES = 16;
+const DASH_GHOSTS = 4;
+const DASH_GHOST_INTERVAL = 0.04;
+const DASH_GHOST_LIFE = 0.2;
 
 interface Fx {
   sprite: Sprite;
   life: number;
   max: number;
   grow: number;
+}
+
+interface Ghost {
+  sprite: Sprite;
+  life: number;
+  max: number;
 }
 
 interface NovaFx {
@@ -60,6 +69,7 @@ export class Renderer {
   private hazardLayer = new Container();
   private gemLayer = new Container();
   private glowLayer = new Container();
+  private ghostLayer = new Container();
   private unitLayer = new Container();
   private bulletLayer = new Container();
   private shotLayer = new Container();
@@ -90,6 +100,10 @@ export class Renderer {
   private orbitSprites: Sprite[] = [];
   private orbitBuf = new Float32Array(ORBIT_SPRITES * 2);
   private fx: Fx[] = [];
+  private ghosts: Ghost[] = [];
+  private ghostNext = 0;
+  private ghostTimer = 0;
+  private lastDashTime = 0;
   private novas: NovaFx[] = [];
   private novaNext = 0;
   private fxTex!: Texture;
@@ -144,6 +158,7 @@ export class Renderer {
       this.hazardLayer,
       this.gemLayer,
       this.glowLayer,
+      this.ghostLayer,
       this.unitLayer,
       this.bulletLayer,
       this.shotLayer,
@@ -266,6 +281,14 @@ export class Renderer {
     this.player = new Sprite(this.playerArt.normal);
     this.player.anchor.set(this.playerArt.anchorX, 0.97);
     this.unitLayer.addChild(this.player);
+    for (let i = 0; i < DASH_GHOSTS; i++) {
+      const s = new Sprite(this.playerArt.flash);
+      s.anchor.set(this.playerArt.anchorX, 0.97);
+      s.tint = 0xffb070;
+      s.visible = false;
+      this.ghostLayer.addChild(s);
+      this.ghosts.push({ sprite: s, life: 0, max: DASH_GHOST_LIFE });
+    }
   }
 
   render(w: World, dt: number): void {
@@ -395,12 +418,39 @@ export class Renderer {
     const moving = w.pvx !== 0 || w.pvy !== 0;
     const pb = moving ? Math.sin(t * 11) * 0.04 : Math.sin(t * 2.5) * 0.015;
     this.player.texture = w.iframes > 0 && Math.floor(t * 20) % 2 === 0 ? pa.flash : pa.normal;
+    this.player.tint = w.dashInvuln > 0 ? 0xffe2b8 : 0xffffff;
     this.player.scale.set(pbase * (1 - pb * 0.5) * w.facing, pbase * (1 + pb));
     this.player.position.set(w.px, w.py);
     this.player.zIndex = w.py;
     this.player.alpha = w.state === 'dead' ? 0.35 : 1;
     this.playerShadow.position.set(w.px, w.py);
     this.playerShadow.scale.set((w.hero.radius * 2.6) / 64);
+
+    // Dash afterimages: a trail of the baked white silhouette, tinted ember gold.
+    if (w.dashTime > 0 && this.lastDashTime <= 0) this.ghostTimer = 0;
+    this.lastDashTime = w.dashTime;
+    if (w.dashTime > 0) {
+      this.ghostTimer -= dt;
+      if (this.ghostTimer <= 0) {
+        const g = this.ghosts[this.ghostNext];
+        this.ghostNext = (this.ghostNext + 1) % DASH_GHOSTS;
+        g.sprite.visible = true;
+        g.sprite.position.set(w.px, w.py);
+        g.sprite.scale.set(pbase * w.facing, pbase);
+        g.sprite.alpha = 0.5;
+        g.life = g.max = DASH_GHOST_LIFE;
+        this.ghostTimer += DASH_GHOST_INTERVAL;
+      }
+    }
+    for (const g of this.ghosts) {
+      if (g.life <= 0) continue;
+      g.life -= dt;
+      if (g.life <= 0) {
+        g.sprite.visible = false;
+        continue;
+      }
+      g.sprite.alpha = 0.5 * (g.life / g.max);
+    }
 
     // Orbit embers
     const on = orbitPositions(w, this.orbitBuf);
