@@ -151,6 +151,7 @@ export class Renderer {
   private wisps: { sprite: Sprite; life: number }[] = [];
   private wispNext = 0;
   private wispTimer = 0;
+  private lean = 0;
   private playerArt!: UnitArt;
 
   zoom = 1;
@@ -586,9 +587,12 @@ export class Renderer {
     const mount = MOUNTS[w.hero.id];
     if (mount) {
       // Riding the blade: hover and tilt instead of the walk bob.
-      const hover = Math.sin(t * 3.2) * 2;
+      const hover = Math.sin(t * 2.4) * 1;
       const speedNow = Math.sqrt(w.pvx * w.pvx + w.pvy * w.pvy);
-      const lean = Math.max(-1, Math.min(1, w.pvy / 200)) * 0.08 * w.facing;
+      // Ease the lean toward the target instead of snapping with every key press.
+      const leanTarget = Math.max(-1, Math.min(1, w.pvy / 200)) * 0.06 * w.facing;
+      this.lean += (leanTarget - this.lean) * Math.min(1, dt * 8);
+      const lean = this.lean;
       const bt = this.boardTexes[w.hero.id];
       this.board.visible = true;
       this.board.texture = bt;
@@ -598,7 +602,7 @@ export class Renderer {
       this.board.position.set(w.px, w.py - 3 + hover);
       this.board.zIndex = w.py - 0.01;
       this.board.alpha = this.player.alpha;
-      this.player.scale.set(pbase * w.facing, pbase * (1 + Math.sin(t * 3.2 + 0.6) * 0.008));
+      this.player.scale.set(pbase * w.facing, pbase);
       this.player.position.set(w.px, w.py - mount.lift + hover);
       this.player.rotation = lean * 0.5;
       // Violet wisps peel off the tail while moving.
