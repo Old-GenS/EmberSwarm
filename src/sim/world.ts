@@ -864,8 +864,9 @@ export class World {
       const dy = this.py - this.epatchY[i];
       const r = this.epatchR[i];
       if (dx * dx + dy * dy >= r * r) continue;
-      this.hp -= CRAWLER.damage;
-      this.damageTaken += CRAWLER.damage;
+      const dmg = CRAWLER.damage * TUNING.enemyDamageMul;
+      this.hp -= dmg;
+      this.damageTaken += dmg;
       this.lastHurtBy = 'hazard';
       this.iframes = PLAYER_IFRAMES;
       this.events.playerHurt++;
@@ -911,7 +912,7 @@ export class World {
     });
     if (hit >= 0) {
       const def = ENEMIES[this.etype[hit]];
-      const dmg = def.damage * (this.eelite[hit] ? 1.5 : 1);
+      const dmg = def.damage * (this.eelite[hit] ? 1.5 : 1) * TUNING.enemyDamageMul;
       this.hp -= dmg;
       this.damageTaken += dmg;
       this.lastHurtBy = 'contact';
@@ -1186,8 +1187,9 @@ export class World {
         this.freeShot(i);
         continue;
       }
-      this.hp -= this.sdmg[i];
-      this.damageTaken += this.sdmg[i];
+      const dmg = this.sdmg[i] * TUNING.enemyDamageMul;
+      this.hp -= dmg;
+      this.damageTaken += dmg;
       this.lastHurtBy = 'shot';
       this.iframes = PLAYER_IFRAMES;
       this.events.playerHurt++;
@@ -1237,8 +1239,9 @@ export class World {
           inside = Math.abs(da) < h.arc / 2;
         }
         if (inside) {
-          this.hp -= h.damage;
-          this.damageTaken += h.damage;
+          const dmg = h.damage * TUNING.enemyDamageMul;
+          this.hp -= dmg;
+          this.damageTaken += dmg;
           this.lastHurtBy = 'hazard';
           this.iframes = PLAYER_IFRAMES;
           this.events.playerHurt++;
