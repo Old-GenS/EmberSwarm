@@ -94,6 +94,48 @@ export const CLOT = {
   offset: 20,
 };
 
+/**
+ * Elite affixes. Each elite carries a bitmask of these; the bits are stable
+ * because they are stored in the sim's typed arrays. Values are design values.
+ */
+export const AFFIXES = {
+  hasted: {
+    bit: 1,
+    name: 'Hasted',
+    tint: 0xfff0a0,
+    speedMul: 1.4,
+  },
+  moltenTrail: {
+    bit: 2,
+    name: 'Molten Trail',
+    tint: 0xff6a20,
+    interval: 0.4,
+  },
+  warding: {
+    bit: 4,
+    name: 'Warding',
+    tint: 0x9ad0ff,
+    radius: 120,
+    damageMul: 0.5,
+  },
+  deathNova: {
+    bit: 8,
+    name: 'Death Nova',
+    tint: 0xff3b5c,
+    radius: 60,
+    telegraph: 0.5,
+    shots: 12,
+    shotSpeed: 120,
+    shotDamage: 10,
+    shotLife: 4,
+  },
+} as const;
+
+export type AffixId = keyof typeof AFFIXES;
+
+/** Canonical affix order: also the glow-tint priority and the roll pool. */
+export const AFFIX_ORDER: AffixId[] = ['hasted', 'moltenTrail', 'warding', 'deathNova'];
+
 /** Player dash: a short burst of movement with a brief invulnerability window. */
 export const DASH = {
   distance: 110,

@@ -5,7 +5,7 @@
 // screen full of enemies costs no allocation per frame. Slots are reused; the
 // renderer keeps one sprite per slot.
 
-import { BOMBER, CASTER, CHARGER, CLOT, CRAWLER, DASH, ENEMIES, HEROES, IMP_SPIT, type HeroDef } from '../content/defs';
+import { AFFIXES, BOMBER, CASTER, CHARGER, CLOT, CRAWLER, DASH, ENEMIES, HEROES, IMP_SPIT, type HeroDef } from '../content/defs';
 import { EVENTS, hpMulAt } from '../content/waves';
 import { TUNING } from '../content/tuning';
 import { applyUpgrade, rollChoices, type UpgradeDef } from './upgrades';
@@ -79,6 +79,8 @@ export interface Hazard {
   born: number;
   /** Enemy that owns this hazard (-1 for the boss), used by the Ash Bomber fuse. */
   owner: number;
+  /** Death-nova warning: when it triggers, fire a radial volley instead of damaging. */
+  nova: boolean;
 }
 
 /** Things that happened this frame, for the renderer and (later) audio. Cleared by the consumer. */
@@ -165,6 +167,8 @@ export class World {
   eburn = new Float32Array(MAX_ENEMIES); // seconds of burn left
   eburnDps = new Float32Array(MAX_ENEMIES);
   eelite = new Uint8Array(MAX_ENEMIES);
+  eaffix = new Uint8Array(MAX_ENEMIES); // elite affix bitmask (AFFIXES)
+  etrail = new Float32Array(MAX_ENEMIES); // molten-trail seconds until the next patch
   espit = new Float32Array(MAX_ENEMIES); // seconds until next spit attempt
   ewind = new Float32Array(MAX_ENEMIES); // seconds of spit windup left
   ehitCd = new Float32Array(MAX_ENEMIES); // orbit per-enemy hit cooldown
@@ -187,6 +191,8 @@ export class World {
   /** compact list of alive slots, for tight iteration over the pools */
   aliveList: number[] = [];
   private alivePos = new Int32Array(MAX_ENEMIES);
+  /** Warding elites, rebuilt once per step so damage lookups stay cheap. */
+  private wardSources: number[] = [];
 
   // Bullets
   bx = new Float32Array(MAX_BULLETS);
@@ -340,6 +346,7 @@ export class World {
         alive: false,
         born: 0,
         owner: -1,
+        nova: false,
       });
     }
   }
@@ -483,6 +490,8 @@ export class World {
     this.eburn[i] = 0;
     this.eburnDps[i] = 0;
     this.eelite[i] = 0;
+    this.eaffix[i] = 0;
+    this.etrail[i] = AFFIXES.moltenTrail.interval;
     this.ewind[i] = 0;
     this.ehitCd[i] = 0;
     this.echarge[i] = 0;
@@ -530,6 +539,10 @@ export class World {
       this.ebombFuse[i] = 0;
     }
     onEnemyKilled(this, i, source, bullet);
+    if (this.eaffix[i] & AFFIXES.deathNova.bit) {
+      const h = this.addHazard('circle', x, y, AFFIXES.deathNova.radius, 0, 0, AFFIXES.deathNova.telegraph, 0);
+      if (h >= 0) this.hazards[h].nova = true;
+    }
     if (type === CLOT_TYPE) {
       const hpMul = hpMulAt(this.time);
       for (let k = 0; k < CLOT.imps; k++) {
@@ -643,6 +656,14 @@ export class World {
   private moveEnemies(dt: number): void {
     const px = this.px;
     const py = this.py;
+    // Warding sources change only when an elite spawns or dies; cache the small
+    // list once per step so damage is not a full enemy scan per hit.
+    const ward = AFFIXES.warding.bit;
+    this.wardSources.length = 0;
+    for (let k = 0; k < this.aliveList.length; k++) {
+      const j = this.aliveList[k];
+      if (this.eaffix[j] & ward) this.wardSources.push(j);
+    }
     for (let k = 0; k < this.aliveList.length; k++) {
       const i = this.aliveList[k];
       if (this.eflash[i] > 0) this.eflash[i] -= dt;
@@ -651,7 +672,7 @@ export class World {
       // Spit windup stands still (the caster handles its own ewind below).
       if (this.ewind[i] > 0 && type !== CASTER_TYPE) continue;
       const def = ENEMIES[type];
-      const speed = def.speed * (this.eelite[i] ? 1.1 : 1);
+      const speed = def.speed * (this.eelite[i] ? 1.1 : 1) * (this.eaffix[i] & AFFIXES.hasted.bit ? AFFIXES.hasted.speedMul : 1);
       let dx = px - this.ex[i];
       let dy = py - this.ey[i];
       const d = Math.sqrt(dx * dx + dy * dy);
@@ -664,6 +685,14 @@ export class World {
         this.ex[i] = px + Math.cos(ang) * SPAWN_RADIUS_MAX;
         this.ey[i] = py + Math.sin(ang) * SPAWN_RADIUS_MAX;
         continue;
+      }
+
+      if (this.eaffix[i] & AFFIXES.moltenTrail.bit) {
+        this.etrail[i] -= dt;
+        if (this.etrail[i] <= 0) {
+          this.etrail[i] += AFFIXES.moltenTrail.interval;
+          this.spawnEnemyPatch(this.ex[i], this.ey[i]);
+        }
       }
 
       if (type === CHARGER_TYPE) {
@@ -896,6 +925,18 @@ export class World {
   damageEnemy(i: number, dmg: number, kx = 0, ky = 0, source: DamageSource = 'bolt', bullet = -1, ignoreBigTarget = false): void {
     if (!this.ealive[i]) return;
     if (!ignoreBigTarget && (this.eelite[i] === 1 || i === this.bossSlot)) dmg *= TUNING.bigTargetMul[source];
+    // A nearby warding elite halves damage from every source; multiple wardings do not stack.
+    const wardR2 = AFFIXES.warding.radius * AFFIXES.warding.radius;
+    for (let k = 0; k < this.wardSources.length; k++) {
+      const j = this.wardSources[k];
+      if (j === i || !this.ealive[j] || !(this.eaffix[j] & AFFIXES.warding.bit)) continue;
+      const dx = this.ex[i] - this.ex[j];
+      const dy = this.ey[i] - this.ey[j];
+      if (dx * dx + dy * dy <= wardR2) {
+        dmg *= AFFIXES.warding.damageMul;
+        break;
+      }
+    }
     this.ehp[i] -= dmg;
     if (source !== 'burn') {
       // Burn ticks every step: flashing or logging a hit per tick would keep the enemy white.
@@ -1172,6 +1213,7 @@ export class World {
       h.born = this.time;
       h.alive = true;
       h.owner = owner;
+      h.nova = false;
       if (damage > 0) this.events.telegraphs++;
       return i;
     }
@@ -1203,6 +1245,19 @@ export class World {
         }
       }
       this.events.hazardHits.push(h.x, h.y, h.r);
+      if (h.nova) {
+        for (let k = 0; k < AFFIXES.deathNova.shots; k++) {
+          const a = (k / AFFIXES.deathNova.shots) * Math.PI * 2;
+          this.spawnEnemyShot(
+            h.x,
+            h.y,
+            Math.cos(a) * AFFIXES.deathNova.shotSpeed,
+            Math.sin(a) * AFFIXES.deathNova.shotSpeed,
+            AFFIXES.deathNova.shotDamage,
+            AFFIXES.deathNova.shotLife,
+          );
+        }
+      }
       h.alive = false;
       if (h.owner >= 0 && this.ealive[h.owner] && this.etype[h.owner] === BOMBER_TYPE) this.explodeBomber(h.owner);
     }

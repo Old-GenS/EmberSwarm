@@ -1,7 +1,7 @@
 // PixiJS renderer. Reads World state each frame and mirrors it onto pooled sprites
 // (one sprite per sim slot). It never mutates the sim.
 import { Application, Container, Sprite, Texture, TilingSprite } from 'pixi.js';
-import { CHARGER, ENEMIES, REALM } from '../content/defs';
+import { AFFIXES, AFFIX_ORDER, CHARGER, ENEMIES, REALM } from '../content/defs';
 import { orbitPositions, meteorRadius } from '../sim/weapons';
 import {
   MAX_BULLETS,
@@ -63,6 +63,12 @@ interface NovaFx {
   r: number;
 }
 
+/** The first affix in canonical AFFIX_ORDER, used for the elite glow tint. */
+function firstAffixTint(mask: number): number {
+  for (const id of AFFIX_ORDER) if (mask & AFFIXES[id].bit) return AFFIXES[id].tint;
+  return 0xffffff;
+}
+
 export class Renderer {
   readonly app = new Application();
   private world!: Container;
@@ -93,6 +99,7 @@ export class Renderer {
   private enemySprites: Sprite[] = [];
   private enemyShadows: Sprite[] = [];
   private eliteGlows: Sprite[] = [];
+  private wardingRings: Sprite[] = [];
   private bulletSprites: Sprite[] = [];
   private gemSprites: Sprite[] = [];
   private chestSprites: Sprite[] = [];
@@ -193,6 +200,17 @@ export class Renderer {
       gl.visible = false;
       this.glowLayer.addChild(gl);
       this.eliteGlows.push(gl);
+    }
+    // Warding auras: the nova ring texture, pooled like the elite glows.
+    for (let i = 0; i < 32; i++) {
+      const ring = new Sprite(this.ringTex);
+      ring.anchor.set(0.5);
+      ring.blendMode = 'add';
+      ring.tint = AFFIXES.warding.tint;
+      ring.alpha = 0.25;
+      ring.visible = false;
+      this.glowLayer.addChild(ring);
+      this.wardingRings.push(ring);
     }
     for (let i = 0; i < MAX_GEMS; i++) {
       const s = new Sprite(gemTex);
@@ -420,7 +438,9 @@ export class Renderer {
 
     // Enemies
     for (const g of this.eliteGlows) g.visible = false;
+    for (const r of this.wardingRings) r.visible = false;
     let glowNext = 0;
+    let ringNext = 0;
     for (let i = 0; i < MAX_ENEMIES; i++) {
       const s = this.enemySprites[i];
       const shd = this.enemyShadows[i];
@@ -458,7 +478,14 @@ export class Renderer {
         glow.visible = true;
         glow.position.set(w.ex[i], w.ey[i] - def.height * 0.4);
         glow.scale.set(3);
+        glow.tint = firstAffixTint(w.eaffix[i]);
         glow.alpha = 0.475 + 0.125 * Math.sin(t * 5 + i);
+      }
+      if (elite && w.eaffix[i] & AFFIXES.warding.bit && ringNext < this.wardingRings.length) {
+        const ring = this.wardingRings[ringNext++];
+        ring.visible = true;
+        ring.position.set(w.ex[i], w.ey[i] - 4);
+        ring.scale.set((AFFIXES.warding.radius * 2) / 128);
       }
     }
 

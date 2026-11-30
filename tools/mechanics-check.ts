@@ -5,6 +5,7 @@ import { spawnBoss } from '../src/sim/boss';
 import { botInput, botPick } from '../src/sim/bot';
 import { MAX_ENEMIES, World, type Hazard, type Input } from '../src/sim/world';
 import { TUNING } from '../src/content/tuning';
+import { AFFIXES, AFFIX_ORDER } from '../src/content/defs';
 
 const STILL: Input = { mx: 0, my: 0 };
 
@@ -150,15 +151,15 @@ function bigTarget(): string | null {
   }
 }
 
-const SCHEDULE: { text: string; at: number }[] = [
+const SCHEDULE: { text: string; at: number; elite?: boolean }[] = [
   { text: 'They close in', at: 90 },
-  { text: 'An elite stirs', at: 120 },
+  { text: 'An elite stirs', at: 120, elite: true },
   { text: 'They close in', at: 210 },
-  { text: 'An elite stirs', at: 240 },
+  { text: 'An elite stirs', at: 240, elite: true },
   { text: 'They close in', at: 330 },
-  { text: 'An elite stirs', at: 360 },
+  { text: 'An elite stirs', at: 360, elite: true },
   { text: 'They close in', at: 450 },
-  { text: 'An elite stirs', at: 480 },
+  { text: 'An elite stirs', at: 480, elite: true },
   { text: 'The ground grows hot', at: 570 },
   { text: 'The Molten Warden rises', at: 600 },
 ];
@@ -192,8 +193,22 @@ function director(): string | null {
   }
   if (seen.length !== SCHEDULE.length) return `saw ${seen.length} banners, expected ${SCHEDULE.length}`;
   for (let i = 0; i < SCHEDULE.length; i++) {
-    if (seen[i].text !== SCHEDULE[i].text) return `banner ${i} was "${seen[i].text}", expected "${SCHEDULE[i].text}"`;
-    if (Math.abs(seen[i].time - SCHEDULE[i].at) > 0.1) return `banner "${seen[i].text}" at ${seen[i].time.toFixed(2)}, expected ${SCHEDULE[i].at}`;
+    const expected = SCHEDULE[i];
+    const actual = seen[i].text;
+    if (expected.elite) {
+      const prefix = 'An elite stirs — ';
+      if (!actual.startsWith(prefix)) return `banner ${i} was "${actual}", expected a named elite banner`;
+      const names = actual.slice(prefix.length).split(', ');
+      const want = expected.at >= 360 ? 2 : 1;
+      if (names.length !== want) return `banner ${i} named ${names.length} affixes, expected ${want}`;
+      if (new Set(names).size !== names.length) return `banner ${i} repeated an affix: "${actual}"`;
+      for (const name of names) {
+        if (!AFFIX_ORDER.some((id) => AFFIXES[id].name === name)) return `banner ${i} had unknown affix "${name}"`;
+      }
+    } else if (actual !== expected.text) {
+      return `banner ${i} was "${actual}", expected "${expected.text}"`;
+    }
+    if (Math.abs(seen[i].time - expected.at) > 0.1) return `banner "${actual}" at ${seen[i].time.toFixed(2)}, expected ${expected.at}`;
   }
   if (lullSpawns > 0) return `${lullSpawns} regular spawns during the lull`;
   if (w.bossSlot < 0) return 'no boss at t=601';
@@ -563,6 +578,84 @@ function clot(): string | null {
   return bad === 0 ? null : `${bad} imps were not 20 units from the clot`;
 }
 
+function affixHasted(): string | null {
+  const w = make();
+  w.weaponsEnabled = false;
+  const normal = put(w, 2, 100, 300, 0);
+  const hasted = put(w, 2, 100, -300, 0);
+  w.eelite[normal] = 1;
+  w.eelite[hasted] = 1;
+  w.eaffix[hasted] = AFFIXES.hasted.bit;
+  const nx = w.ex[normal];
+  const ny = w.ey[normal];
+  const hx = w.ex[hasted];
+  const hy = w.ey[hasted];
+  for (let s = 0; s < 60; s++) w.step(STILL);
+  const normalDist = Math.hypot(w.ex[normal] - nx, w.ey[normal] - ny);
+  const hastedDist = Math.hypot(w.ex[hasted] - hx, w.ey[hasted] - hy);
+  return hastedDist >= normalDist * 1.35 ? null : `hasted moved ${hastedDist.toFixed(1)}, normal ${normalDist.toFixed(1)} (< 1.35×)`;
+}
+
+function affixTrail(): string | null {
+  const w = make();
+  w.weaponsEnabled = false;
+  const elite = put(w, 2, 100, 300, 0);
+  w.eelite[elite] = 1;
+  w.eaffix[elite] = AFFIXES.moltenTrail.bit;
+  for (let s = 0; s < 120; s++) {
+    w.step(STILL);
+    w.clearEvents();
+  }
+  let patches = 0;
+  for (let i = 0; i < w.epatchAlive.length; i++) if (w.epatchAlive[i]) patches++;
+  return patches >= 4 ? null : `only ${patches} patches after 2 s of trail`;
+}
+
+function affixWarding(): string | null {
+  const w = make();
+  w.weaponsEnabled = false;
+  const elite = put(w, 2, 100, 0, 0);
+  w.eelite[elite] = 1;
+  w.eaffix[elite] = AFFIXES.warding.bit;
+  w.step(STILL); // refresh the per-step warding list
+  const near = put(w, 0, 100, 100, 0);
+  const far = put(w, 0, 100, 400, 0);
+  const nearHp = w.ehp[near];
+  const farHp = w.ehp[far];
+  w.damageEnemy(near, 10, 0, 0, 'bolt');
+  w.damageEnemy(far, 10, 0, 0, 'bolt');
+  const nearLoss = nearHp - w.ehp[near];
+  const farLoss = farHp - w.ehp[far];
+  if (Math.abs(nearLoss - 5) > 1e-6) return `warded imp lost ${nearLoss}, expected 5`;
+  if (Math.abs(farLoss - 10) > 1e-6) return `unwarded imp lost ${farLoss}, expected 10`;
+  return null;
+}
+
+function affixNova(): string | null {
+  const w = make();
+  w.weaponsEnabled = false;
+  const elite = put(w, 2, 1, 500, 0);
+  w.eelite[elite] = 1;
+  w.eaffix[elite] = AFFIXES.deathNova.bit;
+  w.ehp[elite] = 1;
+  w.damageEnemy(elite, 10, 0, 0, 'bolt');
+  let warning = false;
+  for (const h of w.hazards) {
+    if (h.alive && h.damage === 0 && h.r === AFFIXES.deathNova.radius && Math.abs(h.telegraph - AFFIXES.deathNova.telegraph) < 1e-6) {
+      warning = true;
+      break;
+    }
+  }
+  if (!warning) return 'no death-nova warning hazard';
+  let shots = 0;
+  for (let s = 0; s < 45 && shots < AFFIXES.deathNova.shots; s++) {
+    w.step(STILL);
+    shots = 0;
+    for (let i = 0; i < w.salive.length; i++) if (w.salive[i]) shots++;
+  }
+  return shots === AFFIXES.deathNova.shots ? null : `${shots} enemy shots 0.5 s after the warning`;
+}
+
 const SCENARIOS: [string, () => string | null][] = [
   ['chain', chain],
   ['orbit', orbit],
@@ -590,6 +683,10 @@ const SCENARIOS: [string, () => string | null][] = [
   ['bomber', bomber],
   ['crawler', crawler],
   ['clot', clot],
+  ['affix-hasted', affixHasted],
+  ['affix-trail', affixTrail],
+  ['affix-warding', affixWarding],
+  ['affix-nova', affixNova],
 ];
 
 let failed = false;

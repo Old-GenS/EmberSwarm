@@ -70,11 +70,12 @@ A rough prototype, reusing Emberfall's existing art as-is:
 - `src/sim/` — the simulation: `world.ts` (pooled typed-array entities, spatial grid, player,
   dash state and invulnerability, enemies, five enemy behaviours — charger telegraph/dash, caster
   fan, bomber fuse, crawler ground patches, clot split — bullets, enemy shots, hazards, chests,
-  burn, meteors, burning patches, XP gems, level-ups, `won`), `weapons.ts` (Ember Bolt, Ember Lance,
+  burn, meteors, burning patches, elite affixes (haste, molten trail, warding aura, death nova),
+  XP gems, level-ups, `won`), `weapons.ts` (Ember Bolt, Ember Lance,
   Brimstone Bell, Cinder Orbit, Ash Nova,
   fork/splinter/pyre/ashen-echo/cinderfall and resonances), `director.ts` +
   `src/content/waves.ts` (10-minute phase table with an eight-type spawn mix and scheduled
-  rings/elites/lull/boss),
+  rings/elites with rolled affixes/lull/boss),
   `boss.ts` (Molten Warden cleave, eruption, furnace loop), `upgrades.ts` (weapons, modifiers, stat
   boons, resonances), `rng.ts` (seeded; the sim never uses `Math.random` or the clock), `bot.ts`
   (still/kiter/skilled bots, where the skilled bot engages the boss, routes embers and spends the
@@ -84,15 +85,16 @@ A rough prototype, reusing Emberfall's existing art as-is:
   carries the read-only run counters `spawned`, `damageTaken` and `lastHurtBy`. Fixed step
   `STEP = 1/60`. No DOM.
 - `src/content/defs.ts` — heroes, enemies (including the Molten Warden and the five Ashen Reach
-  behaviours), dash/imp-spit/charger/caster/bomber/crawler/clot constants, realm colours (pure
-  data).
+  behaviours), dash/imp-spit/charger/caster/bomber/crawler/clot constants, elite affix constants,
+  realm colours (pure data).
 - `src/content/tuning.ts` — the first-pass balance knobs (XP curve, magnet, offer weighting, phase
   rate/hp multipliers, boss hp, big-target damage multipliers), each with its allowed range in a
   comment.
 - `src/render/` — PixiJS 8: `bake.ts` bakes every texture once at load (downscaled units, white
   hit-flash silhouettes, shadows, orbs, gem, ring, enemy shot, hazard circle/cone, tileable ground);
   `renderer.ts` mirrors sim slots onto pooled sprites each frame (transforms and texture swaps only)
-  including orbit embers, novas, telegraphs, boss, chests, charger lines and enemy ground patches.
+  including orbit embers, novas, telegraphs, boss, chests, charger lines, enemy ground patches and
+  elite affix glows/warding auras.
 - `src/input/input.ts` — keyboard (WASD/arrows, Space/Shift dash) + floating joystick + touch dash
   button. `src/ui/hud.ts` + `index.html` +
   `src/style.css` — DOM HUD, kind-tagged level-up cards (click or 1–3), banners, boss bar, dash
@@ -119,7 +121,7 @@ Commands:
 - `npm run check:mechanics`: headless assertions for chain, orbit, nova, burn, pyre, splinter,
   resonance offers, the wave schedule, boss telegraphs, boss win, imp spit, lance, bell, echo,
   cinderfall, last-rite, dawn-lance, dash movement, dash invulnerability, dash cooldown, charger,
-  caster, bomber, crawler and clot; prints 26 lines.
+  caster, bomber, crawler, clot and the four elite affixes; prints 30 lines.
 - `npm test` = `npm run sim && npm run check:mechanics`.
 - `npm run balance`: headless balance harness. Flags `--seeds N` (default 20), `--seed-start N`
   (default 1; seeds are `N .. N+seeds-1`), `--jobs N` (default `min(4, cpus)`), `--out FILE`
