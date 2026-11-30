@@ -300,7 +300,7 @@ td.num, td.range { white-space: nowrap; }
 </head>
 <body><main>
 <h1>Emberswarm balance report</h1>
-<p class="sub">${data.seeds} seeds · ${data.runs.length} runs · ${data.targets.filter((t) => t.pass).length}/${data.targets.length} targets passing · measured, not tuned</p>
+<p class="sub">${data.seeds} seeds · ${data.runs.length} runs · ${data.targets.filter((t) => t.pass).length}/${data.targets.length} targets passing · measured by bots</p>
 <div class="charts">${charts.join('')}</div>
 <h2>Targets</h2>
 ${targetsTable(data.targets)}

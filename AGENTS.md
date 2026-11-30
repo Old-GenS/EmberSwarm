@@ -73,7 +73,8 @@ A rough prototype, reusing Emberfall's existing art as-is:
   `src/content/waves.ts` (10-minute phase table and scheduled rings/elites/lull/boss),
   `boss.ts` (Molten Warden cleave, eruption, furnace loop), `upgrades.ts` (weapons, modifiers, stat
   boons, resonances), `rng.ts` (seeded; the sim never uses `Math.random` or the clock), `bot.ts`
-  (still/kiter/skilled bots, `BOTS`, `BOT_PRIORITY`, build-path pick policies). `world.ts` also
+  (still/kiter/skilled bots, where the skilled bot engages the boss and routes embers; `BOTS`,
+  `BOT_PRIORITY`, build-path pick policies). `world.ts` also
   carries the read-only run counters `spawned`, `damageTaken` and `lastHurtBy`. Fixed step
   `STEP = 1/60`. No DOM.
 - `src/content/defs.ts` — heroes, enemies (including the Molten Warden), imp spit constants, realm

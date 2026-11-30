@@ -125,35 +125,52 @@ export const BOTS: Record<BotId, (w: World) => Input> = {
   skilled: skilledInput,
 };
 
-const HORIZON = 0.35;
+const NEAR_HORIZON = 0.35;
+const FAR_HORIZON = 0.8;
+const FAR_WEIGHT = 0.6;
+
+/** Boss band: stay close enough for Ember Bolt (420) but far enough to dodge. */
+const BOSS_BAND_MIN = 200;
+const BOSS_BAND_MAX = 330;
+const BOSS_BAND_WEIGHT = 0.004;
+
+const GEM_RADIUS = 400;
+const GEM_SAFE_RADIUS = 60;
+const GEM_WEIGHT = 0.0008;
+const GEM_SUM_CAP = 20;
+const CROWD_RADIUS = 220;
+const CROWD_WEIGHT = 0.0004;
+const CONTINUITY_WEIGHT = 0.005;
+
+// Scratch lists for the per-step gem scan (reused to avoid per-step allocation).
+const gemX = new Float32Array(MAX_GEMS);
+const gemY = new Float32Array(MAX_GEMS);
+const gemVal = new Float32Array(MAX_GEMS);
 
 /**
- * Sample 16 directions plus standing still, predict where each puts the hero
- * 0.35 s from now, and steer to the lowest-danger spot. Deterministic: all loops
- * walk the fixed pools in index order.
+ * Sample 16 directions plus standing still at two horizons, and steer to the
+ * lowest-danger spot while engaging the boss, routing embers and leaving
+ * hazards early. Deterministic: all loops walk the fixed pools in index order.
  */
 export function skilledInput(w: World): Input {
   const speed = w.hero.speed * w.stats.speedMul;
-  const travel = speed * HORIZON;
 
   // The current position's enemy+shot danger decides whether pickups are worth it.
-  const currentDanger = enemyShotDanger(w, w.px, w.py);
+  const currentDanger = enemyShotDanger(w, w.px, w.py, NEAR_HORIZON);
   const greed = currentDanger < 0.02;
 
-  let nearestGemX = 0;
-  let nearestGemY = 0;
-  let nearestGemD = Infinity;
+  let gemN = 0;
   if (greed) {
     for (let g = 0; g < MAX_GEMS; g++) {
       if (!w.galive[g]) continue;
       const dx = w.gx[g] - w.px;
       const dy = w.gy[g] - w.py;
-      const d2 = dx * dx + dy * dy;
-      if (d2 < nearestGemD) {
-        nearestGemD = d2;
-        nearestGemX = dx;
-        nearestGemY = dy;
-      }
+      if (dx * dx + dy * dy > GEM_RADIUS * GEM_RADIUS) continue;
+      if (enemyNear(w, w.gx[g], w.gy[g], GEM_SAFE_RADIUS)) continue;
+      gemX[gemN] = w.gx[g];
+      gemY[gemN] = w.gy[g];
+      gemVal[gemN] = w.gval[g];
+      gemN++;
     }
   }
   let nearestChestX = 0;
@@ -162,6 +179,7 @@ export function skilledInput(w: World): Input {
   if (greed) {
     for (let c = 0; c < MAX_CHESTS; c++) {
       if (!w.calive[c]) continue;
+      if (enemyNear(w, w.cx[c], w.cy[c], GEM_SAFE_RADIUS)) continue;
       const dx = w.cx[c] - w.px;
       const dy = w.cy[c] - w.py;
       const d2 = dx * dx + dy * dy;
@@ -172,6 +190,11 @@ export function skilledInput(w: World): Input {
       }
     }
   }
+
+  // Reward carrying on in the current direction so the bot does not dither in place.
+  const pv = Math.sqrt(w.pvx * w.pvx + w.pvy * w.pvy);
+  const headingX = pv > 1 ? w.pvx / pv : 0;
+  const headingY = pv > 1 ? w.pvy / pv : 0;
 
   let bestX = 0;
   let bestY = 0;
@@ -185,20 +208,13 @@ export function skilledInput(w: World): Input {
       mx = Math.cos(a);
       my = Math.sin(a);
     }
-    const px = w.px + mx * travel;
-    const py = w.py + my * travel;
-    let score = enemyShotDanger(w, px, py);
-    score += hazardDanger(w, px, py);
-    if (greed) {
-      if (nearestGemD < Infinity) {
-        const gd = Math.sqrt((nearestGemX - mx * travel) ** 2 + (nearestGemY - my * travel) ** 2);
-        score -= 0.002 / (1 + gd / 100);
-      }
-      if (nearestChestD < Infinity) {
-        const cd = Math.sqrt((nearestChestX - mx * travel) ** 2 + (nearestChestY - my * travel) ** 2);
-        score -= 0.01 / (1 + cd / 100);
-      }
-    }
+    const nx = w.px + mx * speed * NEAR_HORIZON;
+    const ny = w.py + my * speed * NEAR_HORIZON;
+    const fx = w.px + mx * speed * FAR_HORIZON;
+    const fy = w.py + my * speed * FAR_HORIZON;
+    let score = positionScore(w, nx, ny, NEAR_HORIZON, mx, my, greed, gemN, nearestChestX, nearestChestY, nearestChestD)
+      + FAR_WEIGHT * positionScore(w, fx, fy, FAR_HORIZON, mx, my, greed, gemN, nearestChestX, nearestChestY, nearestChestD);
+    score -= CONTINUITY_WEIGHT * (mx * headingX + my * headingY);
     if (score < bestScore) {
       bestScore = score;
       bestX = mx;
@@ -208,10 +224,96 @@ export function skilledInput(w: World): Input {
   return { mx: bestX, my: bestY };
 }
 
+function positionScore(
+  w: World,
+  px: number,
+  py: number,
+  horizon: number,
+  mx: number,
+  my: number,
+  greed: boolean,
+  gemN: number,
+  chestX: number,
+  chestY: number,
+  chestD: number,
+): number {
+  let score = enemyShotDanger(w, px, py, horizon);
+  score += hazardDanger(w, px, py);
+  score += bossBandDanger(w, px, py);
+  score += crowdDanger(w, px, py, mx, my);
+  if (greed) {
+    if (gemN > 0) {
+      let sum = 0;
+      for (let g = 0; g < gemN; g++) {
+        const dx = gemX[g] - px;
+        const dy = gemY[g] - py;
+        const d = Math.sqrt(dx * dx + dy * dy);
+        sum += gemVal[g] / (1 + d / 100);
+      }
+      if (sum > GEM_SUM_CAP) sum = GEM_SUM_CAP;
+      score -= GEM_WEIGHT * sum;
+    }
+    if (chestD < Infinity) {
+      const cd = Math.sqrt((chestX - (px - w.px)) ** 2 + (chestY - (py - w.py)) ** 2);
+      score -= 0.01 / (1 + cd / 100);
+    }
+  }
+  return score;
+}
+
+/** Is any living enemy within `radius` of a point? */
+function enemyNear(w: World, x: number, y: number, radius: number): boolean {
+  let found = false;
+  w.forEachNear(x, y, radius, (i) => {
+    if (!w.ealive[i]) return;
+    const dx = w.ex[i] - x;
+    const dy = w.ey[i] - y;
+    if (dx * dx + dy * dy <= radius * radius) {
+      found = true;
+      return true;
+    }
+  });
+  return found;
+}
+
+/** Penalty for letting the predicted position leave the boss engagement band. */
+function bossBandDanger(w: World, px: number, py: number): number {
+  const b = w.bossSlot;
+  if (b < 0 || !w.ealive[b]) return 0;
+  const dx = w.ex[b] - px;
+  const dy = w.ey[b] - py;
+  const d = Math.sqrt(dx * dx + dy * dy);
+  if (d > BOSS_BAND_MAX) {
+    const over = (d - BOSS_BAND_MAX) / 100;
+    return BOSS_BAND_WEIGHT * over * over;
+  }
+  if (d < BOSS_BAND_MIN) {
+    const over = (BOSS_BAND_MIN - d) / 100;
+    return BOSS_BAND_WEIGHT * over * over;
+  }
+  return 0;
+}
+
+/** Enemies within a 90° cone ahead of the candidate; steers toward open space. */
+function crowdDanger(w: World, px: number, py: number, mx: number, my: number): number {
+  let count = 0;
+  const r2 = CROWD_RADIUS * CROWD_RADIUS;
+  for (let k = 0; k < w.aliveList.length; k++) {
+    const i = w.aliveList[k];
+    const dx = w.ex[i] - px;
+    const dy = w.ey[i] - py;
+    const d2 = dx * dx + dy * dy;
+    if (d2 > r2) continue;
+    if (mx === 0 && my === 0) count++;
+    else if (dx * mx + dy * my > 0) count++;
+  }
+  return CROWD_WEIGHT * count;
+}
+
 /** Enemies are assumed to chase the predicted position in a straight line. */
-function enemyShotDanger(w: World, px: number, py: number): number {
+function enemyShotDanger(w: World, px: number, py: number, horizon: number): number {
   let score = 0;
-  const reach = 260 + HORIZON * 150;
+  const reach = 260 + horizon * 150;
   for (let k = 0; k < w.aliveList.length; k++) {
     const i = w.aliveList[k];
     const def = ENEMIES[w.etype[i]];
@@ -224,8 +326,8 @@ function enemyShotDanger(w: World, px: number, py: number): number {
     const speed = def.speed * (w.eelite[i] ? 1.1 : 1);
     const d = Math.sqrt(d2);
     if (d > 0.001) {
-      ex += (dx / d) * speed * HORIZON;
-      ey += (dy / d) * speed * HORIZON;
+      ex += (dx / d) * speed * horizon;
+      ey += (dy / d) * speed * horizon;
       dx = px - ex;
       dy = py - ey;
       d2 = dx * dx + dy * dy;
@@ -237,8 +339,8 @@ function enemyShotDanger(w: World, px: number, py: number): number {
   }
   for (let i = 0; i < MAX_ENEMY_SHOTS; i++) {
     if (!w.salive[i]) continue;
-    const dx = px - (w.sx[i] + w.svx[i] * HORIZON);
-    const dy = py - (w.sy[i] + w.svy[i] * HORIZON);
+    const dx = px - (w.sx[i] + w.svx[i] * horizon);
+    const dy = py - (w.sy[i] + w.svy[i] * horizon);
     score += (3 * w.sdmg[i]) / Math.max(dx * dx + dy * dy, 64);
   }
   return score;
@@ -247,7 +349,7 @@ function enemyShotDanger(w: World, px: number, py: number): number {
 function hazardDanger(w: World, px: number, py: number): number {
   let score = 0;
   for (const h of w.hazards) {
-    if (!h.alive || h.damage <= 0 || h.telegraph > 0.9) continue;
+    if (!h.alive || h.damage <= 0) continue;
     const dx = px - h.x;
     const dy = py - h.y;
     const d = Math.sqrt(dx * dx + dy * dy);
@@ -257,7 +359,7 @@ function hazardDanger(w: World, px: number, py: number): number {
       da = Math.atan2(Math.sin(da), Math.cos(da));
       if (Math.abs(da) >= h.arc / 2) continue;
     }
-    score += 1000;
+    score += h.telegraph <= 0.9 ? 1000 : 200;
   }
   return score;
 }
