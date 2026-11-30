@@ -255,3 +255,68 @@ html, body {
 .pause-relic h4 { margin: 0 0 2px; font: 600 1rem 'Cinzel', serif; color: #ffd9b8; }
 .pause-relic p { margin: 0; font: 1.05rem/1.25 'Cormorant Garamond', serif; color: var(--ink); }
 .pause-relic .cost { font: italic 0.9rem 'Cormorant Garamond', serif; color: #d98a8a; }
+
+/* ------------------------------------------------------------------ start screen */
+#start {
+  z-index: 20; align-items: center; justify-content: flex-start; overflow-y: auto;
+  background: radial-gradient(ellipse at 50% 42%, rgba(12, 5, 10, 0.7), rgba(4, 2, 6, 0.93));
+}
+#start[hidden] { display: none; }
+.start-panel {
+  display: flex; flex-direction: column; align-items: center; gap: 14px;
+  width: min(980px, 100%); margin: auto; padding: 8px 0 20px;
+}
+#start h1 {
+  margin: 0; font: 600 clamp(2.5rem, 8vw, 4.6rem) 'Cinzel', serif; letter-spacing: 0.1em;
+  color: #ffe1c4; text-shadow: 0 0 26px rgba(255, 90, 30, 0.55), 0 4px 12px #000; text-align: center;
+}
+#start .start-subtitle {
+  margin: 0; font: italic clamp(1.15rem, 3vw, 1.6rem) 'Cormorant Garamond', serif;
+  letter-spacing: 0.08em; color: var(--muted);
+}
+#pact-cards {
+  display: grid; grid-template-columns: repeat(5, minmax(150px, 1fr)); gap: 10px; width: 100%;
+}
+.pact-card {
+  display: flex; flex-direction: column; gap: 6px; min-height: 132px; padding: 12px 12px 10px;
+  text-align: left; font: inherit; color: var(--ink); cursor: pointer;
+  background: rgba(20, 10, 12, 0.72); border: 1px solid rgba(255, 180, 100, 0.3); border-radius: 3px;
+  transition: border-color 0.15s, background 0.15s, box-shadow 0.15s, transform 0.1s;
+}
+.pact-card:hover, .pact-card:focus-visible {
+  border-color: var(--ember); background: rgba(48, 18, 16, 0.82); outline: none;
+  transform: translateY(-2px);
+}
+.pact-card[aria-pressed='true'] {
+  border-color: var(--ember);
+  background: linear-gradient(180deg, rgba(90, 26, 26, 0.9), rgba(34, 10, 14, 0.92));
+  box-shadow: 0 0 16px rgba(255, 110, 50, 0.35), inset 0 0 18px rgba(255, 120, 50, 0.12);
+}
+.pact-name { font: 600 1rem 'Cinzel', serif; color: #ffd9b8; }
+.pact-card[aria-pressed='true'] .pact-name { color: #ffe6b0; }
+.pact-burden { font: 1.02rem/1.25 'Cormorant Garamond', serif; color: var(--ink); }
+.pact-reward {
+  margin-top: auto; font: 600 0.68rem 'Inter', sans-serif; letter-spacing: 0.12em;
+  text-transform: uppercase; color: var(--ember);
+}
+#pact-rank {
+  margin: 0; font: 600 0.9rem 'Cinzel', serif; letter-spacing: 0.14em;
+  text-transform: uppercase; color: #ffd27a;
+}
+#start .start-hint { font: italic 0.95rem 'Cormorant Garamond', serif; color: var(--muted); }
+#rise-btn { min-width: 180px; min-height: 46px; }
+.overlay-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+#pause-pact-rank, #death-pact-rank, #victory-pact-rank {
+  margin: 0; font: 600 0.82rem 'Cinzel', serif; letter-spacing: 0.14em;
+  text-transform: uppercase; color: var(--ember);
+}
+#pause-pact-rank[hidden], #death-pact-rank[hidden], #victory-pact-rank[hidden] { display: none; }
+
+@media (max-width: 860px) {
+  #pact-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); width: min(560px, 100%); }
+}
+@media (max-width: 540px) {
+  #start { padding: 16px; }
+  #pact-cards { grid-template-columns: 1fr; }
+  .pact-card { min-height: 0; }
+}

@@ -2,10 +2,34 @@
 // DOM is fine here: it changes a few times per second, not per entity.
 import { BOSS_TYPE, DASH, ENEMIES } from '../content/defs';
 import { relicById } from '../content/relics';
+import { PACTS } from '../content/pacts';
 import { audio } from '../audio/audio';
 import type { World } from '../sim/world';
 
 const $ = <T extends HTMLElement>(sel: string) => document.querySelector(sel) as T;
+
+const PACT_STORAGE = 'emberswarm.pacts';
+
+/** Read the pacts picked on the start screen; malformed/unavailable storage is empty. */
+export function readSavedPacts(): string[] {
+  try {
+    const raw = localStorage.getItem(PACT_STORAGE);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    const ids = new Set(parsed.filter((id): id is string => typeof id === 'string'));
+    return PACTS.filter((p) => ids.has(p.id)).map((p) => p.id);
+  } catch {
+    return [];
+  }
+}
+
+function savePacts(ids: Iterable<string>): void {
+  try {
+    const chosen = new Set(ids);
+    localStorage.setItem(PACT_STORAGE, JSON.stringify(PACTS.filter((p) => chosen.has(p.id)).map((p) => p.id)));
+  } catch { /* ignore unavailable storage */ }
+}
 
 const KIND_TAG: Record<string, string> = {
   weapon: 'Weapon',
@@ -36,6 +60,12 @@ export class Hud {
   private victory = $('#victory');
   private victoryStats = $('#victory-stats');
   private pause = $('#pause');
+  private start = $('#start');
+  private pactCards = $('#pact-cards');
+  private pactRank = $('#pact-rank');
+  private pactButtons = new Map<string, HTMLButtonElement>();
+  private chosenPacts = new Set(readSavedPacts());
+  private shownPactRank = -1;
   private hurt = $('#hurt');
   private banner = $('#banner');
   private dashBtn = $('#dash-btn') as HTMLButtonElement;
@@ -67,6 +97,8 @@ export class Hud {
     private onRestart: () => void,
     private onResume: () => void,
     private onPauseToggle: () => void,
+    private onRise: () => void,
+    private onPacts: () => void,
   ) {
     try {
       const raw = localStorage.getItem('emberswarm.audio');
@@ -79,6 +111,19 @@ export class Hud {
     audio.setMusicOn(this.musicOn);
     audio.setSfxOn(this.sfxOn);
     this.updateAudioLabels();
+    this.buildPactCards();
+    this.syncPactSelection();
+
+    $('#rise-btn').addEventListener('click', () => {
+      audio.sfx('click');
+      this.rise();
+    });
+    for (const button of Array.from(document.querySelectorAll<HTMLButtonElement>('.pacts-btn'))) {
+      button.addEventListener('click', () => {
+        audio.sfx('click');
+        this.onPacts();
+      });
+    }
 
     $('#pause-btn').addEventListener('click', () => {
       audio.sfx('click');
@@ -126,6 +171,13 @@ export class Hud {
       this.onSkip();
     });
     window.addEventListener('keydown', (e) => {
+      if (!this.start.hidden) {
+        if (e.code === 'Enter') {
+          e.preventDefault();
+          this.rise();
+        }
+        return;
+      }
       if (!this.levelup.hidden) {
         if (/^Digit[1-3]$/.test(e.code)) {
           const i = Number(e.code.slice(5)) - 1;
@@ -168,6 +220,62 @@ export class Hud {
       if (!this.death.hidden && (e.code === 'Enter' || e.code === 'Space')) this.onRestart();
       if (!this.victory.hidden && (e.code === 'Enter' || e.code === 'Space')) this.onRestart();
     });
+  }
+
+  /** Rebuild the start screen's five pact toggles from the content data. */
+  private buildPactCards(): void {
+    const cards: HTMLButtonElement[] = [];
+    for (const pact of PACTS) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'pact-card';
+      const name = document.createElement('span');
+      name.className = 'pact-name';
+      name.textContent = pact.name;
+      const burden = document.createElement('span');
+      burden.className = 'pact-burden';
+      burden.textContent = pact.burden;
+      const reward = document.createElement('span');
+      reward.className = 'pact-reward';
+      reward.textContent = '+10% embers';
+      b.append(name, burden, reward);
+      b.addEventListener('click', () => {
+        audio.sfx('click');
+        if (this.chosenPacts.has(pact.id)) this.chosenPacts.delete(pact.id);
+        else this.chosenPacts.add(pact.id);
+        savePacts(this.chosenPacts);
+        this.syncPactSelection();
+      });
+      this.pactButtons.set(pact.id, b);
+      cards.push(b);
+    }
+    this.pactCards.replaceChildren(...cards);
+  }
+
+  private syncPactSelection(): void {
+    for (const [id, button] of this.pactButtons) {
+      const on = this.chosenPacts.has(id);
+      button.setAttribute('aria-pressed', String(on));
+    }
+    this.pactRank.textContent = `Pact rank ${this.chosenPacts.size}`;
+  }
+
+  /** The pacts the player has toggled on, in canonical content order. */
+  selectedPactIds(): string[] {
+    return PACTS.filter((p) => this.chosenPacts.has(p.id)).map((p) => p.id);
+  }
+
+  /** Cover the realm with the start screen without stepping the sim. */
+  showStartScreen(): void {
+    this.syncPactSelection();
+    this.start.hidden = false;
+  }
+
+  private rise(): void {
+    if (this.start.hidden) return;
+    savePacts(this.chosenPacts);
+    this.start.hidden = true;
+    this.onRise();
   }
 
   private setBanishMode(on: boolean): void {
@@ -289,6 +397,16 @@ export class Hud {
     if (bossAlive) {
       this.bossName.textContent = ENEMIES[BOSS_TYPE].name;
       this.bossFill.style.transform = `scaleX(${Math.max(0, Math.min(1, w.ehp[w.bossSlot] / w.emaxHp[w.bossSlot]))})`;
+    }
+
+    if (w.pactRank !== this.shownPactRank) {
+      this.shownPactRank = w.pactRank;
+      const label = `Pact rank ${w.pactRank}`;
+      for (const sel of ['#death-pact-rank', '#victory-pact-rank', '#pause-pact-rank']) {
+        const el = $(sel);
+        el.textContent = label;
+        el.hidden = w.pactRank === 0;
+      }
     }
 
     this.pause.hidden = !paused || w.state !== 'playing';

@@ -795,6 +795,90 @@ function thornedCrown(): string | null {
   return w.banishes === 1 ? null : `banishes ${w.banishes}, expected 1`;
 }
 
+function pactEmbers(): string | null {
+  const plain = make();
+  const pacted = new World(1, 'pyromancer', ['pact-embers']);
+  pacted.directorEnabled = false;
+  pacted.invulnerable = true;
+  const a = plain.spawnEnemy(0, 1, 100, 0);
+  const b = pacted.spawnEnemy(0, 1, 100, 0);
+  if (a < 0 || b < 0) return 'imp did not spawn';
+  const ratio = pacted.ehp[b] / plain.ehp[a];
+  return Math.abs(ratio - 1.25) < 1e-9 ? null : `hp ratio ${ratio}, expected 1.25`;
+}
+
+function pactHaste(): string | null {
+  const plain = make();
+  const pacted = new World(1, 'pyromancer', ['pact-haste']);
+  pacted.directorEnabled = false;
+  pacted.invulnerable = true;
+  const a = put(plain, 0, 1, 300, 0);
+  const b = put(pacted, 0, 1, 300, 0);
+  for (let s = 0; s < 60; s++) {
+    plain.step(STILL);
+    pacted.step(STILL);
+    plain.clearEvents();
+    pacted.clearEvents();
+  }
+  const movedA = Math.hypot(300 - plain.ex[a], -plain.ey[a]);
+  const movedB = Math.hypot(300 - pacted.ex[b], -pacted.ey[b]);
+  if (movedA <= 0) return 'imp without the pact did not move';
+  const ratio = movedB / movedA;
+  return Math.abs(ratio - 1.15) < 1e-6 ? null : `moved ${ratio.toFixed(3)}× as far, expected 1.15×`;
+}
+
+function pactTeeth(): string | null {
+  const plain = make(1, false);
+  const pacted = new World(1, 'pyromancer', ['pact-teeth']);
+  pacted.directorEnabled = false;
+  pacted.invulnerable = false;
+  plain.weaponsEnabled = false;
+  pacted.weaponsEnabled = false;
+  plain.hp = 100;
+  pacted.hp = 100;
+  put(plain, 0, 100, 0, 0);
+  put(pacted, 0, 100, 0, 0);
+  const hpA = plain.hp;
+  const hpB = pacted.hp;
+  plain.step(STILL);
+  pacted.step(STILL);
+  const dmgA = hpA - plain.hp;
+  const dmgB = hpB - pacted.hp;
+  if (dmgA <= 0) return 'contact without the pact dealt no damage';
+  const ratio = dmgB / dmgA;
+  return Math.abs(ratio - 1.3) < 1e-9 ? null : `took ${ratio.toFixed(3)}× the damage, expected 1.3×`;
+}
+
+function pactAsh(): string | null {
+  const w = new World(1, 'pyromancer', ['pact-ash']);
+  w.directorEnabled = false;
+  w.invulnerable = true;
+  w.stats.maxHp = 100;
+  w.hp = 50;
+  if (!openPick(w)) return 'level-up did not open';
+  w.skip();
+  return Math.abs(w.hp - 57.5) < 1e-9 ? null : `hp ${w.hp}, expected 57.5`;
+}
+
+function pactReward(): string | null {
+  const plain = make();
+  const pacted = new World(1, 'pyromancer', ['pact-embers', 'pact-haste']);
+  pacted.directorEnabled = false;
+  pacted.invulnerable = true;
+  const a = put(plain, 0, 1, 120, 0);
+  const b = put(pacted, 0, 1, 120, 0);
+  plain.damageEnemy(a, 999, 0, 0, 'bolt');
+  pacted.damageEnemy(b, 999, 0, 0, 'bolt');
+  let valueA = 0;
+  let valueB = 0;
+  for (let g = 0; g < plain.galive.length; g++) if (plain.galive[g]) valueA = plain.gval[g];
+  for (let g = 0; g < pacted.galive.length; g++) if (pacted.galive[g]) valueB = pacted.gval[g];
+  if (valueA <= 0) return 'no gem dropped without pacts';
+  if (valueB <= 0) return 'no gem dropped with pacts';
+  const ratio = valueB / valueA;
+  return Math.abs(ratio - 1.2) < 1e-6 ? null : `gem worth ${ratio.toFixed(3)}×, expected 1.2×`;
+}
+
 const SCENARIOS: [string, () => string | null][] = [
   ['chain', chain],
   ['orbit', orbit],
@@ -836,6 +920,11 @@ const SCENARIOS: [string, () => string | null][] = [
   ['wick-of-haste', wickOfHaste],
   ['martyrs-bell', martyrsBell],
   ['thorned-crown', thornedCrown],
+  ['pact-embers', pactEmbers],
+  ['pact-haste', pactHaste],
+  ['pact-teeth', pactTeeth],
+  ['pact-ash', pactAsh],
+  ['pact-reward', pactReward],
 ];
 
 let failed = false;

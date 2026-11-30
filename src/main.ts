@@ -8,10 +8,11 @@ import { botInput, chestPick, pickBy } from './sim/bot';
 import { applyUpgrade } from './sim/upgrades';
 import { spawnBoss } from './sim/boss';
 import { STEP, World } from './sim/world';
-import { Hud } from './ui/hud';
+import { Hud, readSavedPacts } from './ui/hud';
 
 const params = new URLSearchParams(location.search);
 const DEBUG = params.has('debug');
+const SKIP_START = DEBUG || params.has('bot') || params.has('god') || params.has('seed');
 const HERO = 'pyromancer';
 const parsedSpeed = Number(params.get('speed'));
 let speed = Number.isInteger(parsedSpeed) && parsedSpeed >= 1 && parsedSpeed <= 16 ? parsedSpeed : 1;
@@ -24,20 +25,28 @@ async function boot(): Promise<void> {
 
   const input = new InputController(renderer.app.canvas);
   let seed = Number(params.get('seed')) || (Date.now() % 1e9);
+  let pacts = SKIP_START ? [] : readSavedPacts();
+  let started = SKIP_START;
+  let running = SKIP_START;
   let world = newWorld(seed);
   let paused = false;
   let acc = 0;
   let autopick = params.has('bot');
   if (params.has('bot')) input.override = () => botInput(world);
 
+  function nextSeed(s: number): number {
+    return (s * 16807) % 2147483647 || 1;
+  }
+
   function newWorld(s: number): World {
-    const w = new World(s, HERO);
+    const w = new World(s, HERO, pacts);
     w.invulnerable = params.has('god');
     return w;
   }
 
   const router = new SfxRouter(audio);
-  const hud = new Hud(
+  let hud: Hud;
+  hud = new Hud(
     (i) => world.choose(i),
     (i) => world.banish(i),
     () => world.reroll(),
@@ -45,16 +54,34 @@ async function boot(): Promise<void> {
     (i) => world.takeRelic(i),
     () => world.takeChestLevel(),
     () => {
-      seed = (seed * 16807) % 2147483647 || 1;
+      seed = nextSeed(seed);
       world = newWorld(seed);
       input.reset();
       acc = 0;
+      paused = false;
+      running = true;
     },
     () => (paused = false),
     () => {
-      if (world.state === 'playing') paused = !paused;
+      if (running && world.state === 'playing') paused = !paused;
+    },
+    () => {
+      pacts = hud.selectedPactIds();
+      if (started) seed = nextSeed(seed);
+      started = true;
+      world = newWorld(seed);
+      input.reset();
+      acc = 0;
+      paused = false;
+      running = true;
+    },
+    () => {
+      running = false;
+      paused = false;
+      hud.showStartScreen();
     },
   );
+  if (!SKIP_START) hud.showStartScreen();
 
   // The first real gesture unlocks AudioContext (iOS requires this inside the gesture).
   const unlock = () => {
@@ -65,20 +92,20 @@ async function boot(): Promise<void> {
   }
 
   window.addEventListener('keydown', (e) => {
-    if ((e.code === 'Escape' || e.code === 'KeyP') && world.state === 'playing') paused = !paused;
+    if ((e.code === 'Escape' || e.code === 'KeyP') && running && world.state === 'playing') paused = !paused;
     if (!DEBUG) return;
     if (e.code === 'BracketLeft') speed = Math.max(1, Math.floor(speed / 2));
     else if (e.code === 'BracketRight') speed = Math.min(16, speed * 2);
   });
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden && world.state === 'playing') paused = true;
+    if (document.hidden && running && world.state === 'playing') paused = true;
   });
 
   const cpuMs: number[] = []; // debug: JS time per frame spent in sim + sprite updates
   renderer.app.ticker.add((ticker) => {
     const t0 = performance.now();
     const dt = Math.min(ticker.deltaMS / 1000, 0.1);
-    if (!paused) {
+    if (!paused && running) {
       acc += dt * speed;
       let steps = 0;
       const cap = 5 * speed;
@@ -92,7 +119,7 @@ async function boot(): Promise<void> {
       if (steps === cap) acc = 0; // fell behind: drop time rather than spiral
     }
     router.update(world);
-    renderer.render(world, paused ? 0 : dt);
+    renderer.render(world, paused || !running ? 0 : dt);
     hud.update(world, paused, speed);
     world.clearEvents();
     if (DEBUG) {

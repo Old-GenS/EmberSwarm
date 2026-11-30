@@ -300,7 +300,7 @@ export function applyUpgrade(w: World, id: string): void {
       break;
     case 'ember-heart':
       w.stats.maxHp += 20;
-      w.hp = Math.min(w.stats.maxHp, w.hp + 20);
+      w.heal(20);
       break;
     case 'soulpull':
       w.stats.magnet *= 1.4;

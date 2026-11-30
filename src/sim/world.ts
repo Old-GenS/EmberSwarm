@@ -7,6 +7,7 @@
 
 import { AFFIXES, BOMBER, CASTER, CHARGER, CLOT, CRAWLER, DASH, ENEMIES, HEROES, IMP_SPIT, type HeroDef } from '../content/defs';
 import { RELICS } from '../content/relics';
+import { PACT_EMBER_BONUS, PACTS } from '../content/pacts';
 import { EVENTS, hpMulAt } from '../content/waves';
 import { TUNING } from '../content/tuning';
 import { applyUpgrade, rollChoices, type UpgradeDef } from './upgrades';
@@ -158,15 +159,27 @@ export class World {
   banished: string[] = [];
   /** Relic ids owned this run, in the order taken. */
   relics: string[] = [];
+  /** Pact ids sworn for this run, in the canonical content order. */
+  readonly pacts: string[];
+  /** Number of pacts sworn: the run's difficulty rank. */
+  readonly pactRank: number;
+  /** Gem-value multiplier from pacts (additive +10% per pact). */
+  private readonly pactEmberMul: number;
+  /** Healing multiplier (Pact of Ash). */
+  private readonly pactHealMul: number;
+  /** Regular-spawn-rate multiplier (Pact of the Horde). */
+  readonly pactSpawnMul: number;
+  /** Enemy maximum-health multiplier (Pact of Embers). */
+  readonly pactHpMul: number;
   /** Relic ids offered by the open chest choice (empty outside 'chest'). */
   relicChoices: string[] = [];
   /** Separate stream so a bot taking the level option never touches w.rng. */
   private relicRng: Rng;
   /** Ember (XP) value multiplier from relics. */
   xpMul = 1;
-  /** Enemy movement multiplier from relics. */
+  /** Enemy movement multiplier from relics and pacts. */
   enemySpeedMul = 1;
-  /** Multiplier on all damage the player takes, from relics. */
+  /** Multiplier on all damage the player takes, from relics and pacts. */
   damageTakenMul = 1;
   /** Multiplier on the dash cooldown, from relics. */
   dashCooldownMul = 1;
@@ -338,7 +351,16 @@ export class World {
     rerolls: 0,
   };
 
-  constructor(seed = 1, heroId = 'pyromancer') {
+  constructor(seed = 1, heroId = 'pyromancer', pacts: string[] = []) {
+    const chosen = new Set(pacts);
+    this.pacts = PACTS.filter((p) => chosen.has(p.id)).map((p) => p.id);
+    this.pactRank = this.pacts.length;
+    this.pactEmberMul = 1 + PACT_EMBER_BONUS * this.pactRank;
+    this.pactHealMul = chosen.has('pact-ash') ? 0.5 : 1;
+    this.pactSpawnMul = chosen.has('pact-horde') ? 1.25 : 1;
+    this.pactHpMul = chosen.has('pact-embers') ? 1.25 : 1;
+    this.enemySpeedMul = chosen.has('pact-haste') ? 1.15 : 1;
+    this.damageTakenMul = chosen.has('pact-teeth') ? 1.3 : 1;
     this.rng = new Rng(seed);
     this.relicRng = new Rng(seed ^ 0x5eed);
     this.hero = HEROES[heroId];
@@ -406,7 +428,7 @@ export class World {
     this.updateChests(dt);
     this.contactDamage(dt);
 
-    if (this.stats.regen > 0) this.hp = Math.min(this.stats.maxHp, this.hp + this.stats.regen * dt);
+    if (this.stats.regen > 0) this.heal(this.stats.regen * dt);
     if (this.hp <= 0) {
       this.hp = 0;
       if ((this.state as RunState) !== 'won') this.state = 'dead';
@@ -502,6 +524,11 @@ export class World {
     if (this.iframes > 0) this.iframes -= dt;
   }
 
+  /** Restore health, scaled by healing burdens (Pact of Ash). */
+  heal(amount: number): void {
+    this.hp = Math.min(this.stats.maxHp, this.hp + amount * this.pactHealMul);
+  }
+
   /** Single gate for every source of player damage (contact, enemy shots, hazards). */
   private playerCanBeHurt(): boolean {
     return !this.invulnerable && this.iframes <= 0 && this.dashInvuln <= 0;
@@ -521,7 +548,7 @@ export class World {
     this.ex[i] = x;
     this.ey[i] = y;
     this.etype[i] = type;
-    this.ehp[i] = ENEMIES[type].hp * hpMul;
+    this.ehp[i] = ENEMIES[type].hp * hpMul * this.pactHpMul;
     this.emaxHp[i] = this.ehp[i];
     this.eflash[i] = 0;
     this.eburn[i] = 0;
@@ -1357,12 +1384,12 @@ export class World {
           best = g;
         }
       }
-      this.gval[best] += val;
+      this.gval[best] += val * this.pactEmberMul;
       return;
     }
     this.gx[i] = x;
     this.gy[i] = y;
-    this.gval[i] = val;
+    this.gval[i] = val * this.pactEmberMul;
     this.galive[i] = 1;
     this.gpulled[i] = 0;
     this.gemCount++;
@@ -1510,7 +1537,7 @@ export class World {
         break;
       case 'molten-shell':
         this.stats.maxHp += 40;
-        this.hp = Math.min(this.stats.maxHp, this.hp + 40);
+        this.heal(40);
         break;
       case 'thorned-crown':
         this.banishes = Math.max(0, this.banishes - 1);
@@ -1579,7 +1606,7 @@ export class World {
   /** Forgo the offer for 15 hp and close this level-up. */
   skip(): void {
     if (this.state !== 'levelup') return;
-    this.hp = Math.min(this.stats.maxHp, this.hp + 15);
+    this.heal(15);
     this.choices = [];
     this.pendingLevels--;
     this.state = 'playing';

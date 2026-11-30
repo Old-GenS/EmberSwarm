@@ -72,7 +72,8 @@ A rough prototype, reusing Emberfall's existing art as-is:
   fan, bomber fuse, crawler ground patches, clot split — bullets, enemy shots, hazards, chests,
   burn, meteors, burning patches, elite affixes (haste, molten trail, warding aura, death nova),
   XP gems, level-ups (reroll/banish/skip charges and the banished list), chest relic choices
-  (`chest` run state, owned `relics`, boon/cost effects), `won`), `weapons.ts` (Ember Bolt, Ember Lance,
+  (`chest` run state, owned `relics`, boon/cost effects), optional pre-run `pacts` and their
+  burdens, `won`), `weapons.ts` (Ember Bolt, Ember Lance,
   Brimstone Bell, Cinder Orbit, Ash Nova,
   fork/splinter/pyre/ashen-echo/cinderfall, relic projectile-count effects and resonances), `director.ts` +
   `src/content/waves.ts` (10-minute phase table with an eight-type spawn mix and scheduled
@@ -87,6 +88,8 @@ A rough prototype, reusing Emberfall's existing art as-is:
   `STEP = 1/60`. No DOM.
 - `src/content/relics.ts` — the ten elite-chest relics: id, name, boon and cost (pure data; the sim
   applies the effects by id).
+- `src/content/pacts.ts` — the five pre-run pacts: id, name and burden (pure data; each adds +10%
+  ember value and raises the run's pact rank).
 - `src/content/defs.ts` — heroes, enemies (including the Molten Warden and the five Ashen Reach
   behaviours), dash/imp-spit/charger/caster/bomber/crawler/clot constants, elite affix constants,
   realm colours (pure data).
@@ -104,7 +107,8 @@ A rough prototype, reusing Emberfall's existing art as-is:
   (R/B/S, Escape cancels banish mode), chest relic-choice overlay (click or 1–3), relic pills under
   the HP bar and the full relic list on pause, banners, boss bar, dash
   cooldown ring/pip, pause
-  (Esc/P or the touch pause button), sound/music toggles, death and victory screens.
+  (Esc/P or the touch pause button), sound/music toggles, death and victory screens, and the
+  start screen with pact toggles (skipped by `?debug`, `?bot`, `?god` or `?seed`).
 - `src/audio/` — Toneweft audio: `audio.ts` (master/music/SFX buses, reverb, `Engine` + `Sfx`,
   Boss-layer fades, sound/music on/off), `music.ts` (song texts, loops, measured theme gains),
   `sfx-router.ts` (sim events and run-state transitions → sounds/cues). `sfx/emberswarm.sfx` is the
@@ -127,8 +131,8 @@ Commands:
   resonance offers, the wave schedule, boss telegraphs, boss win, imp spit, lance, bell, echo,
   cinderfall, last-rite, dawn-lance, dash movement, dash invulnerability, dash cooldown, charger,
   caster, bomber, crawler, clot, the four elite affixes, reroll, banish, skip, chest rerolls and
-  chest choice, plus Glass Ember, Hollow Crown, Wick of Haste, Martyr's Bell and Thorned Crown;
-  prints 40 lines.
+  chest choice, plus Glass Ember, Hollow Crown, Wick of Haste, Martyr's Bell and Thorned Crown,
+  and the five pacts (health, speed, contact damage, healing, ember value); prints 45 lines.
 - `npm test` = `npm run sim && npm run check:mechanics`.
 - `npm run balance`: headless balance harness. Flags `--seeds N` (default 20), `--seed-start N`
   (default 1; seeds are `N .. N+seeds-1`), `--jobs N` (default `min(4, cpus)`), `--out FILE`

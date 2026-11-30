@@ -29,7 +29,7 @@ function fireEvent(w: World, index: number): void {
       const def = ENEMIES[e.enemy];
       w.eelite[i] = 1;
       w.erad[i] *= 1.35;
-      w.ehp[i] = def.hp * hpMulAtTime(w) * 15;
+      w.ehp[i] = def.hp * hpMulAtTime(w) * 15 * w.pactHpMul;
       w.emaxHp[i] = w.ehp[i];
       // 2:00 and 4:00 get one affix; 6:00 and 8:00 get two distinct ones.
       const count = EVENTS[index].at >= 360 ? 2 : 1;
@@ -73,7 +73,7 @@ export function updateDirector(w: World, dt: number): void {
   const u = Number.isFinite(p.to) ? Math.min(1, Math.max(0, (w.time - p.from) / (p.to - p.from))) : 0;
   const rate = p.rate[0] + (p.rate[1] - p.rate[0]) * u;
   const hpMul = p.hpMul[0] + (p.hpMul[1] - p.hpMul[0]) * u;
-  w.spawnAcc += rate * dt;
+  w.spawnAcc += rate * dt * w.pactSpawnMul;
   while (w.spawnAcc >= 1) {
     w.spawnAcc -= 1;
     if (w.enemyCount >= MAX_REGULAR) {

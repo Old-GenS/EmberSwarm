@@ -37,6 +37,17 @@
 
     <button id="dash-btn" aria-label="Dash" title="Dash"></button>
 
+    <div id="start" class="overlay" hidden>
+      <div class="start-panel">
+        <h1>Emberswarm</h1>
+        <p class="start-subtitle">The Ashen Reach</p>
+        <div id="pact-cards"></div>
+        <p id="pact-rank">Pact rank 0</p>
+        <button id="rise-btn" class="btn">Rise</button>
+        <p class="start-hint">Press Enter</p>
+      </div>
+    </div>
+
     <div id="levelup" class="overlay" hidden>
       <h2>The embers answer</h2>
       <div id="cards"></div>
@@ -58,6 +69,7 @@
         <h3>Relics</h3>
         <div id="pause-relics"></div>
       </div>
+      <p id="pause-pact-rank" hidden></p>
       <div class="pause-toggles">
         <button id="toggle-music" class="btn small">Music: On</button>
         <button id="toggle-sfx" class="btn small">Sound: On</button>
@@ -68,13 +80,21 @@
     <div id="death" class="overlay" hidden>
       <h2>Your flame gutters out</h2>
       <p id="death-stats"></p>
-      <button id="restart" class="btn">Rise again</button>
+      <p id="death-pact-rank" hidden></p>
+      <div class="overlay-actions">
+        <button id="restart" class="btn">Rise again</button>
+        <button class="btn small pacts-btn">Pacts</button>
+      </div>
     </div>
 
     <div id="victory" class="overlay" hidden>
       <h2>The Warden falls</h2>
       <p id="victory-stats"></p>
-      <button id="victory-restart" class="btn">Rise again</button>
+      <p id="victory-pact-rank" hidden></p>
+      <div class="overlay-actions">
+        <button id="victory-restart" class="btn">Rise again</button>
+        <button class="btn small pacts-btn">Pacts</button>
+      </div>
     </div>
 
     <script type="module" src="/src/main.ts"></script>
