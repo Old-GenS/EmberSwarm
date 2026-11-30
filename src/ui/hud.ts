@@ -59,7 +59,11 @@ const KIND_TAG: Record<string, string> = {
   resonance: 'Resonance',
 };
 
+/** Keys pressed this soon after a level-up or chest opens are ignored (they were meant for movement). */
+const CHOICE_GRACE_MS = 300;
+
 export class Hud {
+  private choiceOpenedAt = 0;
   private hpFill = $('#hp-fill');
   private xpFill = $('#xp-fill');
   private timer = $('#timer');
@@ -212,6 +216,10 @@ export class Hud {
         }
         return;
       }
+      // Movement keys are held while dodging: ignore auto-repeats and anything pressed in the first
+      // moments after a choice screen opens, so a level-up or chest can't be taken or skipped by accident.
+      const choiceScreen = !this.levelup.hidden || !this.chest.hidden;
+      if (choiceScreen && (e.repeat || performance.now() - this.choiceOpenedAt < CHOICE_GRACE_MS)) return;
       if (!this.levelup.hidden) {
         if (/^Digit[1-3]$/.test(e.code)) {
           const i = Number(e.code.slice(5)) - 1;
@@ -233,7 +241,7 @@ export class Hud {
             audio.sfx('click');
             this.setBanishMode(!this.banishMode);
           }
-        } else if (e.code === 'KeyS') {
+        } else if (e.code === 'KeyX') {
           audio.sfx('click');
           this.setBanishMode(false);
           this.onSkip();
@@ -548,14 +556,18 @@ export class Hud {
         }),
       );
     }
-    this.levelup.hidden = w.state !== 'levelup';
+    const levelupOpen = w.state === 'levelup';
+    if (levelupOpen && this.levelup.hidden) this.choiceOpenedAt = performance.now();
+    this.levelup.hidden = !levelupOpen;
     if (w.state !== 'levelup') this.shownChoices = null;
 
     if (w.state === 'chest' && this.shownChestChoices !== w.relicChoices) {
       this.shownChestChoices = w.relicChoices;
       this.buildChest(w);
     }
-    this.chest.hidden = w.state !== 'chest';
+    const chestOpen = w.state === 'chest';
+    if (chestOpen && this.chest.hidden) this.choiceOpenedAt = performance.now();
+    this.chest.hidden = !chestOpen;
     if (w.state !== 'chest') {
       this.shownChestChoices = null;
       this.chestRelicCount = 0;

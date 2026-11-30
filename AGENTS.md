@@ -105,7 +105,7 @@ A rough prototype, reusing Emberfall's existing art as-is:
 - `src/input/input.ts` — keyboard (WASD/arrows, Space/Shift dash) + floating joystick + touch dash
   button. `src/ui/hud.ts` + `index.html` +
   `src/style.css` — DOM HUD, kind-tagged level-up cards (click or 1–3), reroll/banish/skip buttons
-  (R/B/S, Escape cancels banish mode), chest relic-choice overlay (click or 1–3), relic pills under
+  (R/B/X, Escape cancels banish mode; held keys and keys pressed in the first 0.3 s are ignored), chest relic-choice overlay (click or 1–3), relic pills under
   the HP bar and the full relic list on pause, banners, boss bar, dash
   cooldown ring/pip, pause
   (Esc/P or the touch pause button), sound/music toggles, death and victory screens, and the
