@@ -1,6 +1,6 @@
 // Balance harness entry point. Runs the danger and build-power matrices over a
 // worker pool and writes a JSON + self-contained HTML report.
-//   npm run balance -- --seeds 20 --jobs 4 [--out FILE] [--compare FILE] [--strict]
+//   npm run balance -- --seeds 20 --seed-start 1 --jobs 4 [--out FILE] [--compare FILE] [--strict]
 import { readFileSync } from 'node:fs';
 import { cpus } from 'node:os';
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
@@ -86,6 +86,7 @@ async function main(): Promise<void> {
     return i >= 0 && i + 1 < args.length ? args[i + 1] : def;
   };
   const seeds = Math.max(1, Math.floor(Number(value('seeds', '20')) || 20));
+  const seedStart = Math.floor(Number(value('seed-start', '1')) || 1);
   const jobs = Math.max(1, Math.floor(Number(value('jobs', String(Math.min(4, cpus().length)))) || 1));
   const out = value('out', 'balance-report/latest.json');
   const comparePath = args.includes('--compare') ? value('compare', '') : '';
@@ -94,7 +95,7 @@ async function main(): Promise<void> {
   const configs = buildConfigs();
   const tasks: Task[] = [];
   for (let c = 0; c < configs.length; c++) {
-    for (let seed = 1; seed <= seeds; seed++) {
+    for (let seed = seedStart; seed < seedStart + seeds; seed++) {
       tasks.push({ index: tasks.length, cfg: { ...configs[c], seed } });
     }
   }
@@ -108,7 +109,7 @@ async function main(): Promise<void> {
   results.sort((a, b) => a.index - b.index);
   const runs: RunResult[] = results.map((r) => ({ cfg: tasks[r.index].cfg, stats: r.stats }));
 
-  console.log(`balance: ${configs.length} configs × ${seeds} seeds = ${runs.length} runs (jobs ${jobs})`);
+  console.log(`balance: ${configs.length} configs × ${seeds} seeds (${seedStart}–${seedStart + seeds - 1}) = ${runs.length} runs (jobs ${jobs})`);
   for (const cfg of configs) {
     const stats = runs.filter((r) => configKey(r.cfg) === configKey(cfg)).map((r) => r.stats);
     console.log(summaryLine(cfg, stats));
@@ -121,7 +122,7 @@ async function main(): Promise<void> {
     console.log(`${t.id.padEnd(7)} ${(t.pass ? 'PASS' : 'FAIL').padEnd(6)}  ${t.display.padEnd(9)} ${t.range.padEnd(20)} ${t.description}`);
   }
 
-  const data: ReportData = { version: 1, seeds, configs, runs, targets };
+  const data: ReportData & { seedStart: number } = { version: 1, seeds, seedStart, configs, runs, targets };
   const files = writeReportFiles(out, data);
   console.log('');
   console.log(`wrote ${files.jsonPath}`);

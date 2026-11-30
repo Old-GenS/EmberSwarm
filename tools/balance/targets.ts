@@ -184,7 +184,36 @@ export function evaluateTargets(runs: RunResult[]): TargetResult[] {
     '%',
   );
 
-  return [t1, t2, t3, t4, t5, t6, t7, t8];
+  // T9/T10: god-mode levelling pace across all four build paths, pooled.
+  const godRuns = runs.filter((r) => r.cfg.god && r.cfg.bot === 'skilled');
+  const levelAt = (minute: number): number[] =>
+    godRuns
+      .map((r) => r.stats.minutes.find((m) => m.minute === minute)?.level)
+      .filter((v): v is number => v !== undefined);
+  const level6 = median(levelAt(6));
+  const t9 = target(
+    'T9',
+    'God mode: median player level at minute 6 is 15–22',
+    '15–22',
+    level6,
+    level6 >= 15 && level6 <= 22,
+    '',
+  );
+  const level10 = median(levelAt(10));
+  const t10 = target('T10', 'God mode: median player level at minute 10 is ≤ 45', '≤ 45', level10, level10 <= 45, '');
+
+  // T11: the boss is a fight on every path, not a pop.
+  const fastestBoss = Math.min(...godDurations.map((g) => g.median));
+  const t11 = target(
+    'T11',
+    'God mode: every path median boss-kill duration ≥ 45 s',
+    'all ≥ 45 s',
+    fastestBoss,
+    godDurations.every((g) => g.median >= 45),
+    ' s',
+  );
+
+  return [t1, t2, t3, t4, t5, t6, t7, t8, t9, t10, t11];
 }
 
 export const DANGER_BOT_IDS = DANGER_BOTS;

@@ -93,7 +93,7 @@ A rough prototype, reusing Emberfall's existing art as-is:
   `sfx-router.ts` (sim events and run-state transitions → sounds/cues). `sfx/emberswarm.sfx` is the
   sound bank; `music/*.song` are the Toneweft songs and `music/CUES.md` is the cue sheet.
 - `tools/balance/` — the balance harness: `cli.ts` (argument parsing, worker pool, console
-  summary, JSON + HTML report), `run.ts` (one deterministic run → `RunStats`), `targets.ts` (T1–T8),
+  summary, JSON + HTML report), `run.ts` (one deterministic run → `RunStats`), `targets.ts` (T1–T11),
   `report.ts` (inline-SVG report + compare). Measures danger (three bot tiers) and build power
   (god-mode build paths); it does not tune the game.
 - URL flags: `?debug=1` exposes `window.__game` (`world`, `stress(n)`, `bot()`, `grant(id, ranks)`,
@@ -109,13 +109,15 @@ Commands:
 - `npm run check:mechanics`: headless assertions for chain, orbit, nova, burn, pyre, splinter,
   resonance offers, the wave schedule, boss telegraphs, boss win and imp spit; prints 11 lines.
 - `npm test` = `npm run sim && npm run check:mechanics`.
-- `npm run balance`: headless balance harness. Flags `--seeds N` (default 20), `--jobs N`
-  (default `min(4, cpus)`), `--out FILE` (default `balance-report/latest.json`; HTML beside it),
+- `npm run balance`: headless balance harness. Flags `--seeds N` (default 20), `--seed-start N`
+  (default 1; seeds are `N .. N+seeds-1`), `--jobs N` (default `min(4, cpus)`), `--out FILE`
+  (default `balance-report/latest.json`; HTML beside it),
   `--compare FILE` (previous JSON: per-target deltas + `identical`), `--strict` (exit 1 on any
   failing target). Matrix: danger (`still`/`kiter`/`skilled`, default picks, god off) and build
-  power (`skilled`, `orbit-chain`/`nova-burn`/`splinter-pyre`/`stats`, god on). Reports T1–T8
-  PASS/FAIL with survival, swarm, boss-duration and resonance charts. Failing targets are expected
-  findings, not something to fix by bending the game.
+  power (`skilled`, `orbit-chain`/`nova-burn`/`splinter-pyre`/`stats`, god on). Reports T1–T11
+  PASS/FAIL with survival, swarm, boss-duration, levelling-pace and resonance charts. T9/T10 check
+  the god-mode levelling curve at minutes 6 and 10; T11 requires every path's median boss kill ≥ 45 s.
+  Failing targets are expected findings, not something to fix by bending the game.
 - `npm run check:sfx`: `npx toneweft check sfx` plus the rendered SFX table (length, peak, loudness,
   repeat stacking); fails on clipping.
 - `npm run check:audio`: builds, then drives the game in headless Chromium and checks the running
