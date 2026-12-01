@@ -25,4 +25,19 @@ export const TUNING = {
    * Swarm damage is unaffected.
    */
   bigTargetMul: { bolt: 0.5, shard: 1, orbit: 1, nova: 2, explosion: 2, burn: 2, lance: 2, meteor: 2, slash: 1.0 },
+  /** Shadowblade melee knobs (issue #21). Each allowed range is enforced by review, not code. */
+  shadowblade: {
+    /** Shade Arc base damage. allowed range 14–26. */
+    arcDamage: 14,
+    /** Shade Arc base radius; rank 5 keeps its +25 over this. allowed range 95–125. */
+    arcRadius: 95,
+    /** Umbral Step dash cut damage. allowed range 20–45. */
+    dashCutDamage: 20,
+    /** Health restored per enemy killed by Shade Arc / Umbral Step. allowed range 0.5–2. */
+    healPerKill: 0.5,
+    /** Most health a slash kill can restore per second. allowed range 2–8. */
+    healCapPerSec: 2,
+    /** Shadowblade starting max health. allowed range 100–130. */
+    maxHp: 100,
+  },
 } as const;

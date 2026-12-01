@@ -1,89 +1,99 @@
-# Emberswarm: readability late in a run, and damage numbers
+# Emberswarm: Shadowblade — melee survivability, melee-aware bots, tuning (issue #21)
 
 ## Goal
 
-Owner feedback: late in a run it gets hard to see what is going on, and they would like damage
-numbers without killing performance or adding clutter (read `AGENTS.md` "Decisions" and the
-performance rules). Four changes:
+The Shadowblade feels weaker than the Pyromancer (owner playtest) and measures 3 of 11 targets
+(held-out seeds 101–112). Three causes, three steps (read `AGENTS.md` and `docs/BALANCE.md` first):
 
-1. **Embers merge** into bigger tiers so hundreds of gems become a few dozen.
-2. **Danger on top:** enemy shots draw above the player's projectiles and effects.
-3. **Effects budget:** when the screen is busy, the player's effects get smaller and fainter.
-4. **Damage numbers:** pooled bitmap text, summed per enemy, by default only on elites and the
-   boss; a setting chooses Off / Big targets / All.
+1. **Melee design:** he stands in the swarm with less health (85) than the ranged Pyromancer.
+   Give him melee survivability (owner-approved): 110 health, armour 1, and healing on Shade Arc kills.
+2. **The bots play him like a ranged hero:** they hold 200–330 units from the boss (Shade Arc reaches
+   95) and flee crowds. Make the skilled bot melee-aware, and give him his own build paths.
+3. **Tune** his own numbers with knobs, on held-out seeds.
 
-All numbers are design values: use them exactly.
+**The Pyromancer must stay byte-identical** (identity check). All numbers are design values or knob
+starting points as stated.
 
 ## Files to touch
 
-- `src/sim/world.ts` — ember merging; a damage event stream.
-- `src/render/renderer.ts` (and `bake.ts` only if needed) — ember tiers, layer order, effects
-  budget, damage numbers.
-- `src/ui/hud.ts`, `index.html`, `src/style.css` — damage-number setting on the pause/Build screen.
-- `src/main.ts` — pass the setting to the renderer; `?dmg=off|big|all` URL flag for tests.
-- `tools/mechanics-check.ts` — one new scenario (51 total).
-- `tools/perf-check.mjs` — a `desktop-stress-dmg` scenario.
-- `AGENTS.md` — "Project layout" and command list only.
+- `src/content/defs.ts` — Shadowblade `maxHp` and a new `armour` hero field (default 0).
+- `src/content/tuning.ts` — new `shadowblade` knob group (Step 4).
+- `src/sim/world.ts` — hero armour applied as the starting `stats.armour`; Shade Arc kill healing.
+- `src/sim/weapons.ts` — Shade Arc and Umbral Step read their numbers from the knobs.
+- `src/sim/bot.ts` — melee-aware `skilledInput`; Shadowblade build paths; `focused` aware of the
+  Shadowblade's core.
+- `tools/balance/cli.ts`, `tools/balance/targets.ts` — per-hero build-path lists.
+- `tools/mechanics-check.ts` — update scenarios that encode 85 health; one new scenario (52 total).
+- `docs/BALANCE.md` — Shadowblade section, knobs and history row.
+- `AGENTS.md` — "Project layout" only.
 
 ## Steps
 
-### 0. Setup
-`npm ci`. Read `AGENTS.md`, `src/sim/world.ts` (`spawnGem`, `updateGems`, `damageEnemy`, events),
-`src/render/renderer.ts` (layers at the `this.world.addChild(...)` call, gems, bullets, enemy
-shots, fx pools, novas, slashes), `src/ui/hud.ts`, `src/main.ts`, `tools/mechanics-check.ts`,
-`tools/perf-check.mjs`. Record
-`npm run balance -- --seed-start 101 --seeds 12 --jobs 3 --out /tmp/before.json`.
+### 0. Setup and identity reference
+`npm ci`. Read `AGENTS.md`, `docs/BALANCE.md`, `src/content/defs.ts`, `src/content/tuning.ts`,
+`src/sim/world.ts` (stats, armour, `damageEnemy`, `killEnemy`, heal helper), `src/sim/weapons.ts`
+(`SHADE_ARC`, Umbral Step), `src/sim/bot.ts` (`skilledInput`, boss band, crowd term, `PATH_PRIORITY`,
+`PATH_CORE`, `focusedPick`), `tools/balance/*.ts`, `tools/mechanics-check.ts`. Record
+`npm run balance -- --hero shadowblade --seed-start 101 --seeds 12 --jobs 3 --out /tmp/sb-before.json`.
 
-### 1. Ember merging (sim, deterministic)
-Every 0.5 s of sim time, merge gems that are not being pulled by the magnet: for each live gem in
-index order, absorb every later live, unpulled gem within the merge radius into it (sum `gval`,
-free the absorbed slot). Merge radius 28 units, or 48 when more than 300 gems are alive. Total
-ember value must be preserved exactly. No `w.rng` calls.
+### 1. Melee survivability (design values)
+- Shadowblade `maxHp` 85 → 110; new hero field `armour: 1` (Pyromancer 0) used as the starting
+  `stats.armour` (pacts add to it).
+- **Shade Arc kills heal:** each enemy killed by `source 'slash'` heals the player
+  `TUNING.shadowblade.healPerKill` (start 1), at most `TUNING.shadowblade.healCapPerSec` (start 4)
+  per second, through the existing heal helper (so Pact of Ash halves it).
 
-### 2. Ember tiers (renderer)
-By `gval`: < 5 — the current ember (scale 0.55); 5–24 — gold (`tint 0xffd27a`, scale 0.8);
-≥ 25 — white-hot (`tint 0xfff6dc`, scale 1.0, plus a soft additive glow using the bolt orb texture
-at scale 1.6, alpha 0.4).
+### 2. Melee-aware skilled bot
+When the hero's start weapon is `shade-arc` (read from `w.hero`; no hero-id string checks spread
+around): boss band 60–110 instead of 200–330; crowd-avoidance weight ×0.35; still leave damaging
+telegraphs as today. Nothing changes for the Pyromancer (identity check below).
 
-### 3. Danger on top (renderer)
-Layer order becomes: shadows, hazards, gems, glows, ghosts, units, player bullets, novas, player fx,
-**enemy shots**, screen. Enemy shots additionally get a thin dark outline so they read over bright
-effects (bake once: the enemy-shot texture drawn with a 2 px `#1a0406` rim).
+### 3. Shadowblade build paths
+- `PATH_PRIORITY` gains `arc-nova`: `funeral-pyre, shade-arc, ash-nova, kindled-wounds, cinderfall,
+  pyre, kindling, quickflame, wide-ash, ember-heart` and `arc-orbit`: `wheel-of-cinders, shade-arc,
+  cinder-orbit, forked-flame, kindled-wounds, kindling, quickflame, wide-ash, ember-heart, ashwalker`.
+- `PATH_CORE` gains `arc-nova`: `shade-arc, ash-nova, kindled-wounds, funeral-pyre` and
+  `arc-orbit`: `shade-arc, cinder-orbit, forked-flame, wheel-of-cinders`. `focused` considers only
+  the paths valid for the hero: Pyromancer — the existing four; Shadowblade — `arc-nova`,
+  `arc-orbit` (it must never commit to a bolt or lance path).
+- Harness: build-path configs come from the hero — Pyromancer: `orbit-chain, nova-burn,
+  splinter-pyre, stats, lance-bell` (unchanged); Shadowblade: `arc-nova, arc-orbit, stats`
+  (resonances for T8: `funeral-pyre`, `wheel-of-cinders`; `stats` has none).
 
-### 4. Effects budget (renderer)
-Count visible player fx sprites each frame (fire-burst/explosion fx, slashes, novas). When more than
-40 are visible, multiply each one's alpha by `40 / visible` and its scale by
-`max(0.7, sqrt(40 / visible))`. When more than 150 player bullets are visible, draw bullets at
-alpha 0.75. Enemy shots, hazards and telegraphs are never dimmed.
+### 4. Shadowblade knobs and tuning
+Add to `tuning.ts` a `shadowblade` group (each with an `allowed range` comment):
+| knob | start | allowed range |
+|---|---|---|
+| `arcDamage` | 16 | 14–26 |
+| `arcRadius` | 95 | 95–125 |
+| `dashCutDamage` | 20 | 20–45 |
+| `healPerKill` | 1 | 0.5–2 |
+| `healCapPerSec` | 4 | 2–8 |
+| `maxHp` | 110 | 100–130 |
+`SHADE_ARC.damage`, `SHADE_ARC.radius` (R5 keeps its +25 over the base), Umbral Step's cut damage
+and the hero's `maxHp` read from these. Tune **only** these knobs, on held-out seeds:
+`npm run balance -- --hero shadowblade --seed-start 101 --seeds 16 --jobs 3 --out /tmp/sb-round-N.json`.
+Priority: T1, T4 must pass; then T2/T3; then T7, T8, T9, T10, T11; then T5, T6. Log every round.
+Final: `npm run balance -- --hero shadowblade --seed-start 101 --seeds 20 --jobs 3 --out balance-report/shadowblade-holdout.json`.
 
-### 5. Damage numbers
-- Sim: `events.damage` — flat `[enemySlot, amount]` pushed in `damageEnemy` for every hit
-  (cleared with the other events). The sim does not know about the setting.
-- Renderer: accumulate damage per enemy slot; every 0.2 s per slot with pending damage, show one
-  number at the enemy's position (rounded, at least 1). Pool of 40 `BitmapText` sprites (install one
-  bitmap font once at load: Cinzel if available as a web font, else a bold serif; size 14,
-  white with a 2 px dark stroke; gold `0xffd27a` for elites and the boss). Each number rises 18
-  units and fades over 0.6 s. When the pool is full, recycle the oldest.
-- Setting: `Off`, `Big targets` (default; only elites and the boss), `All`. A three-way toggle on
-  the pause/Build screen next to Music and Sound, saved in `localStorage['emberswarm.dmg']`
-  (try/catch). `?dmg=off|big|all` overrides it for tests.
-
-### 6. Checks
-- `tools/mechanics-check.ts`: `gem-merge` — spawn 10 gems of value 1 within 20 units of a point far
-  from the player; after 1 s of sim, exactly 1 gem remains there with value 10.
-- `tools/perf-check.mjs`: add `desktop-stress-dmg` (1280×720, `?debug=1&seed=1&dmg=all`, the same
-  500-enemy stress and full build as `desktop-stress-500`); it is subject to the same `--max-cpu50` gate.
+### 5. Checks and docs
+- Mechanics: update any scenario that assumes the Shadowblade's 85 health; add `shadowblade-heal`:
+  Shadowblade at 50 hp; kill 3 imps (hp 1) with `damageEnemy(…, 'slash')` within one second → hp is
+  50 + 3 × `healPerKill`; then, in the next second, kill 10 more → hp rises by exactly
+  `healCapPerSec` in that second.
+- `docs/BALANCE.md`: Shadowblade knobs in the Knobs table, the final held-out table in Current result,
+  a History row. Do not run seeds 1–20 (the reviewer verifies on them).
 
 ## Acceptance
 
 1. `npm ci` exits 0.
 2. `npm run build` exits 0.
-3. `npm test` exits 0; `npm run check:mechanics` prints exactly 51 lines starting with `ok   `.
-4. `npm run check:perf` exits 0, prints the new `desktop-stress-dmg` line, and its cpu p50 is within
-   the 10 ms gate; report it next to `desktop-stress-500`.
-5. `npm run check:audio` exits 0.
-6. `npm run balance -- --seed-start 101 --seeds 12 --jobs 3 --out /tmp/after.json` exits 0; report
-   before and after tables (merging may shift ember pickup slightly; no target required to pass).
+3. `npm test` exits 0; `npm run check:mechanics` prints exactly 52 lines starting with `ok   `.
+4. `npm run balance -- --seed-start 101 --seeds 3 --jobs 3 --out /tmp/pyro.json --compare .handoff/ref/sb-pyro-101-3.json`
+   prints `identical: yes` (Pyromancer unchanged).
+5. The final Shadowblade held-out command exits 0 and prints 11 target rows; report Step 0's
+   before table and the final table.
+6. Every Shadowblade knob is inside its range (final table in the report).
 7. `git diff --stat` shows only files from **Files to touch** (plus `.handoff/`).
 
 ## Parallel work
@@ -95,17 +105,19 @@ None — do it sequentially.
 - Do not commit, push, or switch branches.
 - A step may touch a file outside **Files to touch** when it has to (the clone is discarded), but
   list every such file in the report under "outside the plan", one line each with why.
-- Do not add npm dependencies (Pixi's `BitmapText`/`BitmapFont` are already available).
-- No changes to tuning, upgrades, enemies, bots, targets or harness logic.
+- Do not add npm dependencies. Do not change existing tuning values, Pyromancer behaviour, enemies,
+  relics, pacts or targets.
+- Never meet a target by removing, hiding, shrinking or making rare the feature it measures.
+  A failing target is an acceptable outcome; a bent game is not.
+- Never run balance on seeds 1–20. Before starting any balance run, append one line to
+  `.handoff/progress.log`.
 - The sim stays deterministic and DOM-free.
-- Performance rules from `AGENTS.md`: pool everything, no per-frame `Text` creation, no filters.
-- Before starting any balance or perf run, append one line to `.handoff/progress.log`.
-- The only checks to run are the Acceptance commands (plus Step 0's baseline).
+- The only checks to run are the Acceptance commands, Step 0's baseline and the tuning rounds.
 
 ## Out of scope
 
-Health bars on regular enemies, crit system, Shadowblade changes (next handoff).
+Shadowblade art or animation, new upgrades, Pyromancer tuning.
 
 ## If blocked
 
-Do the rest, report what blocked it, and stop.
+Do the rest, keep the best values by the priority above, report per-round values, and stop.

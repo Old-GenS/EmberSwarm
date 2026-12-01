@@ -54,6 +54,12 @@ move only these, only inside their ranges.
 | `bossHp` | 6000 | 2500–6000 | Molten Warden health |
 | `enemyDamageMul` | 0.7 | 0.7–1.0 | all damage the player takes |
 | `bigTargetMul.*` | bolt 0.5, shard 1, orbit 1, slash 1, nova 2, explosion 2, burn 2, lance 2, meteor 2 | 0.5–2.0 each | damage against the **boss only**, per damage source |
+| `shadowblade.arcDamage` | 14 | 14–26 | Shade Arc base damage |
+| `shadowblade.arcRadius` | 95 | 95–125 | Shade Arc base radius (rank 5 keeps +25) |
+| `shadowblade.dashCutDamage` | 20 | 20–45 | Umbral Step dash cut damage |
+| `shadowblade.healPerKill` | 0.5 | 0.5–2 | health restored per slash kill |
+| `shadowblade.healCapPerSec` | 2 | 2–8 | most slash-kill healing per second |
+| `shadowblade.maxHp` | 100 | 100–130 | Shadowblade starting max health |
 
 Balance-relevant design constants (not knobs; changing them is a design decision): elite health
 5× a regular enemy of its type (`ELITE_HP_MUL`), elites move at least 95 units/s
@@ -72,9 +78,22 @@ Pyromancer, `main` at 2026-11-30 (after ember merging), seeds 1–20: **8 of 11*
 T6 misses by a hair; T9 (level 23 at 6:00, cap 22) moved with ember merging; T8 is the main open
 miss. A next pass would slow the XP curve slightly and look at resonance timing.
 
-**Shadowblade** (held-out seeds 101–112, 2026-11-30): 3 of 11; the skilled bot reaches the boss in
-25%. The bot build paths and `focused` draft assume Ember Bolt, so this partly measures the bots
-(issue #21).
+**Shadowblade** (seeds 1–20, 2026-12-01, after melee survivability, melee-aware bot and
+`arc-nova`/`arc-orbit` paths): **7 of 11** (was 3 of 11). T1 91 s ✓, T2 65% ✓, T3 55% ✓, T4 421 s ✓,
+T5 64 s ✓, T6 1.9× ✗, T7 590 ✓, T8 30% ✗, T9 23.5 ✗, T10 40 ✓, T11 33.5 s ✗. God-mode boss-kill
+medians: arc-nova 36.5 s, arc-orbit 64.5 s, stats 72.5 s.
+
+Held-out seeds 101–120 (the tuning set) read worse, 4 of 11:
+
+| T1 | T2 | T3 | T4 | T5 | T6 | T7 | T8 | T9 | T10 | T11 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 86.5 s ✓ | 85% ✗ | 80% ✗ | 481.8 s ✓ | 63.7 s ✓ | 2.5× ✗ | 610.8 ✗ | 40% ✗ | 23 ✗ | 41 ✓ | 25.2 s ✗ |
+
+The melee package overshoots survival: the skilled bot reaches the boss in 85% and wins 80%, where
+the target is 50–80% reach and 30–60% wins, and the arc paths kill the boss much faster than the
+stats path (arc-nova median 25.2 s vs stats 41.0 s; T6/T11 miss). T7/T8/T9 sit at or near their
+edges as on the Pyromancer. A 3-seed Pyromancer run with `--compare` against
+`.handoff/ref/sb-pyro-101-3.json` prints `identical: yes`.
 
 **Not measured:** relics (bots always take the chest's level-up) and pacts (bots play without pacts).
 
@@ -101,6 +120,7 @@ against the previous `main` printed `identical: yes`.
 | 2026-11-30 | `21a77ce` `9f44a44` `7281c5a` `f976322` `c0ed762` | Reroll/banish/skip, relics, pacts, heroes, build screen | identical (bots don't use them) |
 | 2026-11-30 | `c9b8e26` | Playtest: elites 15× → 5× health, big-target multiplier boss-only, elite minimum speed 95; pacts give power boons | 8 of 11 (T3 65%, T6 1.6×, T8 45%) |
 | 2026-11-30 | (readability) | Embers merge every 0.5 s (radius 28, or 48 above 300 gems; value preserved); damage numbers and effects budget are render-only | 8 of 11 (T6 1.5×, T8 30%, T9 level 23); easier for the bots: less walking to collect XP, so T3 now passes (55%) and levelling is slightly faster |
+| 2026-12-01 | (issue #21) | Shadowblade melee package: hero armour and maxHp knob, slash-kill healing (per-kill and per-second caps), melee-aware skilled bot (boss band 60–110, crowd weight ×0.35), per-hero `arc-nova`/`arc-orbit` build paths, six Shadowblade knobs | Seeds 1–20: 7 of 11 (was 3; T6 1.9×, T8 30%, T9 23.5, T11 33.5 s fail). Held-out 101–120: 4 of 11 (survival overshoots there). Pyromancer `identical: yes`. Final knobs at the low end: arc 14, radius 95, dash cut 20, heal 0.5 (2/s), max health 100, armour 1 |
 
 ## Open findings
 
@@ -108,7 +128,12 @@ against the previous `main` printed `identical: yes`.
   and verify on seeds 1–40.
 - **The danger bots run from elites,** so they kill them late and rarely pick up chests; check
   features that need engagement with a targeted simulation (as done for elites on 2026-11-30).
-- **Shadowblade** needs its own bot build paths before tuning (issue #21).
+- **Shadowblade:** 7 of 11 on seeds 1–20 but 4 of 11 on the held-out tuning seeds (survival
+  overshoots there). The arc-nova path melts the boss (36.5 s median): the melee bot stands inside
+  Ash Nova's radius, where nova and burn hit the boss with their ×2 big-target multipliers.
+- **Big-target multipliers assume ranged play.** `nova` and `burn` were set to 2.0 while the Pyromancer's
+  bot stayed 200–330 units from the boss, out of nova range. A human who fights close with nova will
+  out-damage the measured numbers. Revisit `bigTargetMul.nova`/`burn` with a close-range check.
 - **Relic and pact balance** is unmeasured until bots choose them.
 
 ## Rules

@@ -13,6 +13,8 @@ export interface HeroDef {
   radius: number; // collision radius
   speed: number; // units / s
   maxHp: number;
+  /** Flat damage reduction per hit before pacts (Pact of Teeth adds 2). */
+  armour: number;
   /** Upgrade ranks the run starts with (the hero's starting weapon). */
   startRanks: Record<string, number>;
   /** Named hero passive the sim implements by id, or null. */
@@ -47,6 +49,7 @@ export const HEROES: Record<string, HeroDef> = {
     radius: 12,
     speed: 150,
     maxHp: 100,
+    armour: 0,
     startRanks: { 'ember-bolt': 1 },
     passive: null,
     offerWeights: {},
@@ -60,7 +63,8 @@ export const HEROES: Record<string, HeroDef> = {
     height: 58,
     radius: 12,
     speed: 170,
-    maxHp: 85,
+    maxHp: TUNING.shadowblade.maxHp,
+    armour: 1,
     startRanks: { 'shade-arc': 1 },
     passive: 'umbral-step',
     offerWeights: {

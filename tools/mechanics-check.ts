@@ -999,6 +999,28 @@ function umbralStep(): string | null {
   return Math.abs(lost - 20) <= 1e-6 ? null : `imp lost ${lost} hp, expected 20 once`;
 }
 
+function shadowbladeHeal(): string | null {
+  const w = new World(17, 'shadowblade');
+  w.directorEnabled = false;
+  w.invulnerable = true;
+  w.weaponsEnabled = false;
+  w.time = 0;
+  w.hp = 50;
+  for (let k = 0; k < 3; k++) {
+    const i = put(w, 0, 0.1, 40 + k * 30, 0);
+    w.damageEnemy(i, 999, 0, 0, 'slash');
+  }
+  const expectedFirst = 50 + 3 * TUNING.shadowblade.healPerKill;
+  if (Math.abs(w.hp - expectedFirst) > 1e-9) return `after 3 slash kills hp ${w.hp}, expected ${expectedFirst}`;
+  w.time = 1;
+  for (let k = 0; k < 10; k++) {
+    const i = put(w, 0, 0.1, -40 - k * 30, 0);
+    w.damageEnemy(i, 999, 0, 0, 'slash');
+  }
+  const expectedSecond = expectedFirst + TUNING.shadowblade.healCapPerSec;
+  return Math.abs(w.hp - expectedSecond) > 1e-9 ? `next second hp ${w.hp}, expected ${expectedSecond}` : null;
+}
+
 function offerWeights(): string | null {
   const w = new World(3, 'shadowblade');
   w.directorEnabled = false;
@@ -1135,6 +1157,7 @@ const SCENARIOS: [string, () => string | null][] = [  ['chain', chain],
   ['pact-boons', pactBoonChecks],
   ['shade-arc', shadeArc],
   ['umbral-step', umbralStep],
+  ['shadowblade-heal', shadowbladeHeal],
   ['offer-weights', offerWeights],
   ['pyromancer-same', pyromancerSame],
   ['gem-merge', gemMerge],

@@ -93,9 +93,9 @@ timing) sit near their edges and swing with the seed set.
   `boss.ts` (Molten Warden cleave, eruption, furnace loop), `upgrades.ts` (weapons, modifiers, stat
   boons, resonances; offers exclude banished ids), `rng.ts` (seeded; the sim never uses `Math.random` or the clock), `bot.ts`
   (still/kiter/skilled bots, where the skilled bot engages the boss, routes embers and spends the
-  dash; `BOTS`,
-  `BOT_PRIORITY`, build-path pick policies including the committed `focused` draft used by danger
-  runs; `chestPick` always takes the chest's level-up). `world.ts` also
+  dash, and closes to melee range and discounts crowds when the hero starts with Shade Arc; `BOTS`,
+  `BOT_PRIORITY`, per-hero build paths (`arc-nova`/`arc-orbit` for the Shadowblade) and the
+  committed `focused` draft used by danger runs; `chestPick` always takes the chest's level-up). `world.ts` also
   carries the read-only run counters `spawned`, `damageTaken` and `lastHurtBy`, plus the
   `events.damage` `[slot, amount]` stream the renderer turns into numbers. Fixed step
   `STEP = 1/60`. No DOM.
@@ -109,7 +109,8 @@ timing) sit near their edges and swing with the seed set.
   elite-health constants, realm colours (pure data).
 - `src/content/tuning.ts` — the first-pass balance knobs (XP curve, magnet, offer weighting, phase
   rate/hp multipliers, boss hp, player-facing enemy damage multiplier, big-target damage
-  multipliers), each with its allowed range in a comment.
+  multipliers, and the Shadowblade's melee group: arc damage/radius, dash cut, slash-kill healing
+  and max health), each with its allowed range in a comment.
 - `src/render/` — PixiJS 8: `bake.ts` bakes every texture once at load (downscaled units, white
   hit-flash silhouettes, shadows, orbs, gem, ring, enemy shot, hazard circle/cone, tileable ground);
   `renderer.ts` mirrors sim slots onto pooled sprites each frame (transforms and texture swaps only)
@@ -154,7 +155,7 @@ Commands:
   invulnerability, dash cooldown, charger, caster, bomber, crawler, clot, the four elite affixes,
   reroll, banish, skip, chest rerolls and chest choice, plus Glass Ember, Hollow Crown, Wick of
   Haste, Martyr's Bell and Thorned Crown, the five pacts' burdens and boons, shade-arc,
-  umbral-step, hero offer weights, Pyromancer parity and gem merging; prints 51 lines.
+  umbral-step, hero offer weights, Pyromancer parity and gem merging; prints 52 lines.
 - `npm test` = `npm run sim && npm run check:mechanics`.
 - `npm run balance`: headless balance harness. Flags `--seeds N` (default 20), `--seed-start N`
   (default 1; seeds are `N .. N+seeds-1`), `--jobs N` (default `min(4, cpus)`), `--hero ID`

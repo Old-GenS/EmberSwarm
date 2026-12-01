@@ -1,5 +1,6 @@
 // Weapon and modifier behaviour. Everything here reads ranks off the world and
 // calls back into its pools; all randomness goes through w.rng.
+import { TUNING } from '../content/tuning';
 import type { World } from './world';
 
 export const EMBER_BOLT = {
@@ -12,13 +13,13 @@ export const EMBER_BOLT = {
 };
 
 export const SHADE_ARC = {
-  damage: 16,
+  damage: TUNING.shadowblade.arcDamage,
   damageBonus: 1.3,
   cooldown: 0.8,
   fastCooldown: 0.6,
   range: 110,
-  radius: 95,
-  wideRadius: 120,
+  radius: TUNING.shadowblade.arcRadius,
+  wideRadius: TUNING.shadowblade.arcRadius + 25,
   arc: (100 * Math.PI) / 180,
   wideArc: (140 * Math.PI) / 180,
   knockback: 20,

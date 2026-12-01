@@ -190,6 +190,9 @@ export class World {
   private dashTrailAcc = 0;
   /** Umbral Step: enemies already cut by the current dash. */
   private dashHit = new Set<number>();
+  /** Slash-kill healing: the current whole-second window and its remaining budget. */
+  private slashHealWindow = 0;
+  private slashHealBudget = TUNING.shadowblade.healCapPerSec;
   stats: PlayerStats;
   ranks: Record<string, number> = { 'ember-bolt': 1 };
   choices: UpgradeDef[] = [];
@@ -383,7 +386,7 @@ export class World {
       speedMul: chosen.has('pact-haste') ? 1.15 : 1,
       magnet: TUNING.magnet * (chosen.has('pact-ash') ? 1.3 : 1),
       maxHp: this.hero.maxHp + (chosen.has('pact-teeth') ? 50 : 0),
-      armour: chosen.has('pact-teeth') ? 2 : 0,
+      armour: this.hero.armour + (chosen.has('pact-teeth') ? 2 : 0),
       regen: 0,
       lifeMul: 1,
     };
@@ -554,13 +557,26 @@ export class World {
       const dy = this.ey[i] - this.py;
       if (dx * dx + dy * dy > 24 * 24) continue;
       this.dashHit.add(i);
-      this.damageEnemy(i, 20 * this.stats.damageMul, 0, 0, 'slash');
+      this.damageEnemy(i, TUNING.shadowblade.dashCutDamage * this.stats.damageMul, 0, 0, 'slash');
     }
   }
 
   /** Restore health, scaled by healing burdens (Pact of Ash). */
   heal(amount: number): void {
     this.hp = Math.min(this.stats.maxHp, this.hp + amount * this.pactHealMul);
+  }
+
+  /** Shade Arc / Umbral Step kills heal, capped in whole-second windows. */
+  private slashKillHeal(): void {
+    const window = Math.floor(this.time);
+    if (window !== this.slashHealWindow) {
+      this.slashHealWindow = window;
+      this.slashHealBudget = TUNING.shadowblade.healCapPerSec;
+    }
+    const amount = Math.min(TUNING.shadowblade.healPerKill, this.slashHealBudget);
+    if (amount <= 0) return;
+    this.slashHealBudget -= amount;
+    this.heal(amount);
   }
 
   /** Single gate for every source of player damage (contact, enemy shots, hazards). */
@@ -653,6 +669,7 @@ export class World {
         this.spawnEnemy(0, hpMul, x + Math.cos(a) * CLOT.offset, y + Math.sin(a) * CLOT.offset);
       }
     }
+    if (source === 'slash') this.slashKillHeal();
     this.eFree.push(i);
     this.kills++;
     this.events.kills.push(x, y, type);

@@ -145,6 +145,9 @@ const FAR_WEIGHT = 0.6;
 /** Boss band: stay close enough for Ember Bolt (420) but far enough to dodge. */
 const BOSS_BAND_MIN = 200;
 const BOSS_BAND_MAX = 330;
+/** Melee band: close enough for Shade Arc (110) but far enough to leave a telegraph. */
+const MELEE_BOSS_BAND_MIN = 60;
+const MELEE_BOSS_BAND_MAX = 110;
 const BOSS_BAND_WEIGHT = 0.004;
 
 const GEM_RADIUS = 400;
@@ -153,6 +156,8 @@ const GEM_WEIGHT = 0.0008;
 const GEM_SUM_CAP = 20;
 const CROWD_RADIUS = 220;
 const CROWD_WEIGHT = 0.0004;
+/** Melee heroes stand in the crowd on purpose, so crowds weigh much less for them. */
+const MELEE_CROWD_WEIGHT_MUL = 0.35;
 const CONTINUITY_WEIGHT = 0.005;
 /** Candidate-score threshold at which the skilled bot spends its dash (0.02–0.2). */
 const DASH_DANGER_SCORE = 0.05;
@@ -319,12 +324,15 @@ function bossBandDanger(w: World, px: number, py: number): number {
   const dx = w.ex[b] - px;
   const dy = w.ey[b] - py;
   const d = Math.sqrt(dx * dx + dy * dy);
-  if (d > BOSS_BAND_MAX) {
-    const over = (d - BOSS_BAND_MAX) / 100;
+  const melee = isMeleeHero(w);
+  const min = melee ? MELEE_BOSS_BAND_MIN : BOSS_BAND_MIN;
+  const max = melee ? MELEE_BOSS_BAND_MAX : BOSS_BAND_MAX;
+  if (d > max) {
+    const over = (d - max) / 100;
     return BOSS_BAND_WEIGHT * over * over;
   }
-  if (d < BOSS_BAND_MIN) {
-    const over = (BOSS_BAND_MIN - d) / 100;
+  if (d < min) {
+    const over = (min - d) / 100;
     return BOSS_BAND_WEIGHT * over * over;
   }
   return 0;
@@ -343,7 +351,7 @@ function crowdDanger(w: World, px: number, py: number, mx: number, my: number): 
     if (mx === 0 && my === 0) count++;
     else if (dx * mx + dy * my > 0) count++;
   }
-  return CROWD_WEIGHT * count;
+  return CROWD_WEIGHT * (isMeleeHero(w) ? MELEE_CROWD_WEIGHT_MUL : 1) * count;
 }
 
 /** Enemies are assumed to chase the predicted position in a straight line. */
@@ -432,7 +440,16 @@ function hazardDanger(w: World, px: number, py: number): number {
 
 // ------------------------------------------------------------ build policies
 
-export type PickId = 'default' | 'focused' | 'orbit-chain' | 'nova-burn' | 'splinter-pyre' | 'stats' | 'lance-bell';
+export type PickId =
+  | 'default'
+  | 'focused'
+  | 'orbit-chain'
+  | 'nova-burn'
+  | 'splinter-pyre'
+  | 'stats'
+  | 'lance-bell'
+  | 'arc-nova'
+  | 'arc-orbit';
 
 type PathId = Exclude<PickId, 'default' | 'focused'>;
 type FocusedPath = Exclude<PathId, 'stats'>;
@@ -483,6 +500,30 @@ const PATH_PRIORITY: Record<PathId, string[]> = {
     'wide-ash',
     'ember-heart',
   ],
+  'arc-nova': [
+    'funeral-pyre',
+    'shade-arc',
+    'ash-nova',
+    'kindled-wounds',
+    'cinderfall',
+    'pyre',
+    'kindling',
+    'quickflame',
+    'wide-ash',
+    'ember-heart',
+  ],
+  'arc-orbit': [
+    'wheel-of-cinders',
+    'shade-arc',
+    'cinder-orbit',
+    'forked-flame',
+    'kindled-wounds',
+    'kindling',
+    'quickflame',
+    'wide-ash',
+    'ember-heart',
+    'ashwalker',
+  ],
   stats: [
     'kindling',
     'quickflame',
@@ -497,13 +538,25 @@ const PATH_PRIORITY: Record<PathId, string[]> = {
 };
 
 /** The focused policy commits to one build path, the way a player drafts. */
-const FOCUSED_PATHS: FocusedPath[] = ['orbit-chain', 'nova-burn', 'splinter-pyre', 'lance-bell'];
+const PYRO_FOCUSED_PATHS: FocusedPath[] = ['orbit-chain', 'nova-burn', 'splinter-pyre', 'lance-bell'];
+const SHADOWBLADE_FOCUSED_PATHS: FocusedPath[] = ['arc-nova', 'arc-orbit'];
+
+/** The hero's start weapon decides the melee build paths (no hero-id checks). */
+function isMeleeHero(w: World): boolean {
+  return (w.hero.startRanks['shade-arc'] ?? 0) > 0;
+}
+
+function focusedPaths(w: World): FocusedPath[] {
+  return isMeleeHero(w) ? SHADOWBLADE_FOCUSED_PATHS : PYRO_FOCUSED_PATHS;
+}
 
 const PATH_CORE: Record<FocusedPath, string[]> = {
   'orbit-chain': ['cinder-orbit', 'forked-flame', 'wheel-of-cinders'],
   'nova-burn': ['ash-nova', 'kindled-wounds', 'funeral-pyre'],
   'splinter-pyre': ['splinter', 'pyre', 'cascading-ruin'],
   'lance-bell': ['ember-lance', 'brimstone-bell', 'dawn-lance', 'last-rite'],
+  'arc-nova': ['shade-arc', 'ash-nova', 'kindled-wounds', 'funeral-pyre'],
+  'arc-orbit': ['shade-arc', 'cinder-orbit', 'forked-flame', 'wheel-of-cinders'],
 };
 
 const FOCUSED_FALLBACK: string[] = [
@@ -538,10 +591,11 @@ function focusedPick(w: World): number {
     if (u.kind === 'resonance' && requirementsMet(w, u)) return i;
   }
 
-  let bestPath = FOCUSED_PATHS[0];
+  const paths = focusedPaths(w);
+  let bestPath = paths[0];
   let bestScore = -1;
   let bestCoreOffer = Infinity;
-  for (const path of FOCUSED_PATHS) {
+  for (const path of paths) {
     let score = 0;
     for (const id of PATH_CORE[path]) score += w.ranks[id] ?? 0;
     const coreOffer = earliestOffered(w, PATH_CORE[path]);

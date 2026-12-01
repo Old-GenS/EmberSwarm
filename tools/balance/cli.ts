@@ -7,7 +7,7 @@ import { isMainThread, parentPort, Worker, workerData } from 'node:worker_thread
 import type { BotId, PickId } from '../../src/sim/bot';
 import { runsIdentical, writeReportFiles, type ReportData } from './report';
 import { runOne, type RunConfig, type RunResult, type RunStats } from './run';
-import { evaluateTargets, quantile } from './targets';
+import { buildsFor, evaluateTargets, quantile } from './targets';
 
 interface Task {
   index: number;
@@ -19,7 +19,6 @@ interface WorkerData {
 }
 
 const DANGER_BOTS: BotId[] = ['still', 'kiter', 'skilled'];
-const BUILDS: PickId[] = ['orbit-chain', 'nova-burn', 'splinter-pyre', 'stats', 'lance-bell'];
 
 function label(cfg: RunConfig): string {
   return `${cfg.god ? 'build' : 'danger'} ${cfg.bot}/${cfg.pick}`;
@@ -28,7 +27,7 @@ function label(cfg: RunConfig): string {
 function buildConfigs(hero: string): RunConfig[] {
   const out: RunConfig[] = [];
   for (const bot of DANGER_BOTS) out.push({ bot, pick: 'focused', god: false, hero });
-  for (const pick of BUILDS) out.push({ bot: 'skilled', pick, god: true, hero });
+  for (const build of buildsFor(hero)) out.push({ bot: 'skilled', pick: build.pick, god: true, hero });
   return out;
 }
 

@@ -14,13 +14,29 @@ export interface TargetResult {
 }
 
 const DANGER_BOTS = ['still', 'kiter', 'skilled'] as const;
-const BUILDS: { pick: PickId; resonance: string }[] = [
-  { pick: 'orbit-chain', resonance: 'wheel-of-cinders' },
-  { pick: 'nova-burn', resonance: 'funeral-pyre' },
-  { pick: 'splinter-pyre', resonance: 'cascading-ruin' },
-  { pick: 'stats', resonance: '' },
-  { pick: 'lance-bell', resonance: 'dawn-lance' },
-];
+
+export interface BuildDef {
+  pick: PickId;
+  resonance: string;
+}
+
+/** Build paths are per hero: each path's core must exist for that hero. */
+export function buildsFor(hero: string): BuildDef[] {
+  if (hero === 'shadowblade') {
+    return [
+      { pick: 'arc-nova', resonance: 'funeral-pyre' },
+      { pick: 'arc-orbit', resonance: 'wheel-of-cinders' },
+      { pick: 'stats', resonance: '' },
+    ];
+  }
+  return [
+    { pick: 'orbit-chain', resonance: 'wheel-of-cinders' },
+    { pick: 'nova-burn', resonance: 'funeral-pyre' },
+    { pick: 'splinter-pyre', resonance: 'cascading-ruin' },
+    { pick: 'stats', resonance: '' },
+    { pick: 'lance-bell', resonance: 'dawn-lance' },
+  ];
+}
 
 function key(cfg: RunConfig): string {
   return `${cfg.bot}|${cfg.pick}|${cfg.god}`;
@@ -87,6 +103,8 @@ function target(
 
 export function evaluateTargets(runs: RunResult[]): TargetResult[] {
   const groups = group(runs);
+  const hero = runs[0]?.cfg.hero ?? 'pyromancer';
+  const BUILDS = buildsFor(hero);
   const of = (bot: string, pick: PickId, god: boolean) => groups.get(`${bot}|${pick}|${god}`) ?? [];
 
   // T1: still bot dies quickly.
@@ -218,4 +236,3 @@ export function evaluateTargets(runs: RunResult[]): TargetResult[] {
 }
 
 export const DANGER_BOT_IDS = DANGER_BOTS;
-export const BUILD_IDS = BUILDS;
