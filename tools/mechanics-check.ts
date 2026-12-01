@@ -3,7 +3,7 @@
 import { applyUpgrade, requirementsMet, rollChoices, UPGRADES } from '../src/sim/upgrades';
 import { spawnBoss } from '../src/sim/boss';
 import { botInput, botPick, chestPick } from '../src/sim/bot';
-import { MAX_ENEMIES, World, type Hazard, type Input } from '../src/sim/world';
+import { MAX_ENEMIES, MAX_GEMS, World, type Hazard, type Input } from '../src/sim/world';
 import { TUNING } from '../src/content/tuning';
 import { AFFIXES, AFFIX_ORDER, DASH, ELITE_HP_MUL, ENEMIES, HEROES } from '../src/content/defs';
 import { hpMulAt } from '../src/content/waves';
@@ -1059,6 +1059,34 @@ function pyromancerSame(): string | null {
   return null;
 }
 
+/** Nearby unpulled embers fold into one gem and keep every point of value. */
+function gemMerge(): string | null {
+  const w = make();
+  w.weaponsEnabled = false;
+  const spawnGem = (w as unknown as { spawnGem: (x: number, y: number, val: number) => void }).spawnGem.bind(w);
+  const cx = w.px + 300;
+  const cy = w.py + 300;
+  for (let k = 0; k < 10; k++) {
+    const a = (k / 10) * Math.PI * 2;
+    spawnGem(cx + Math.cos(a) * 10, cy + Math.sin(a) * 10, 1);
+  }
+  for (let s = 0; s < 60; s++) {
+    w.step(STILL);
+    w.clearEvents();
+  }
+  let count = 0;
+  let total = 0;
+  for (let g = 0; g < MAX_GEMS; g++) {
+    if (!w.galive[g]) continue;
+    if (Math.abs(w.gx[g] - cx) > 40 || Math.abs(w.gy[g] - cy) > 40) continue;
+    count++;
+    total += w.gval[g];
+  }
+  if (count !== 1) return `${count} gems remain near the merge point, expected 1`;
+  if (total !== 10) return `merged gem value is ${total}, expected 10`;
+  return null;
+}
+
 const SCENARIOS: [string, () => string | null][] = [  ['chain', chain],
   ['orbit', orbit],
   ['nova', nova],
@@ -1109,6 +1137,7 @@ const SCENARIOS: [string, () => string | null][] = [  ['chain', chain],
   ['umbral-step', umbralStep],
   ['offer-weights', offerWeights],
   ['pyromancer-same', pyromancerSame],
+  ['gem-merge', gemMerge],
 ];
 
 let failed = false;

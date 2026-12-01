@@ -1,6 +1,6 @@
 // PixiJS renderer. Reads World state each frame and mirrors it onto pooled sprites
 // (one sprite per sim slot). It never mutates the sim.
-import { Application, Container, Sprite, Texture, TilingSprite } from 'pixi.js';
+import { Application, BitmapFont, BitmapText, Container, Sprite, Texture, TilingSprite } from 'pixi.js';
 import { AFFIXES, AFFIX_ORDER, CHARGER, ENEMIES, HEROES, REALM, type HeroDef } from '../content/defs';
 import { orbitPositions, meteorRadius } from '../sim/weapons';
 import {
@@ -52,6 +52,11 @@ const DASH_GHOSTS = 4;
 const DASH_GHOST_INTERVAL = 0.04;
 const DASH_GHOST_LIFE = 0.2;
 const CHARGER_LINES = 64;
+const DAMAGE_POOL = 40;
+const DAMAGE_LIFE = 0.6;
+const DAMAGE_RISE = 18;
+const DAMAGE_INTERVAL = 0.2;
+const DAMAGE_FONT = 'EmberswarmDamage';
 
 interface Fx {
   sprite: Sprite;
@@ -77,6 +82,14 @@ interface SlashFx {
   sprite: Sprite;
   life: number;
   max: number;
+  size: number;
+}
+
+interface DamageNumber {
+  sprite: BitmapText;
+  life: number;
+  max: number;
+  baseY: number;
 }
 
 /** The first affix in canonical AFFIX_ORDER, used for the elite glow tint. */
@@ -100,6 +113,7 @@ export class Renderer {
   private shotLayer = new Container();
   private novaLayer = new Container();
   private fxLayer = new Container();
+  private dmgLayer = new Container();
   private screenLayer = new Container();
 
   private units!: Record<string, UnitArt>;
@@ -121,6 +135,7 @@ export class Renderer {
   private wardingRings: Sprite[] = [];
   private bulletSprites: Sprite[] = [];
   private gemSprites: Sprite[] = [];
+  private gemGlows: Sprite[] = [];
   private chestSprites: Sprite[] = [];
   private chestRings: Sprite[] = [];
   private chestArrows: Sprite[] = [];
@@ -143,6 +158,13 @@ export class Renderer {
   private novaNext = 0;
   private slashes: SlashFx[] = [];
   private slashNext = 0;
+  private dmgTexts: DamageNumber[] = [];
+  private dmgNext = 0;
+  private dmgPending = new Float32Array(MAX_ENEMIES);
+  private dmgWait = new Float32Array(MAX_ENEMIES);
+  private dmgX = new Float32Array(MAX_ENEMIES);
+  private dmgY = new Float32Array(MAX_ENEMIES);
+  private damageMode: 'off' | 'big' | 'all' = 'big';
   private fxTex!: Texture;
   private player!: Sprite;
   private playerShadow!: Sprite;
@@ -195,6 +217,7 @@ export class Renderer {
     this.chargerLineTex = bakeChargerLine();
     this.arrowTex = bakeChestArrow();
     const gemTex = bakeGem();
+    await this.installDamageFont();
 
     this.ground = new TilingSprite({ texture: groundTex, width: 1, height: 1 });
     this.shade = new TilingSprite({ texture: bakeShade(7), width: 1, height: 1 });
@@ -210,9 +233,10 @@ export class Renderer {
       this.ghostLayer,
       this.unitLayer,
       this.bulletLayer,
-      this.shotLayer,
       this.novaLayer,
       this.fxLayer,
+      this.shotLayer,
+      this.dmgLayer,
     );
     this.app.stage.addChild(this.world, this.screenLayer);
 
@@ -254,6 +278,14 @@ export class Renderer {
       s.visible = false;
       this.gemLayer.addChild(s);
       this.gemSprites.push(s);
+      const glow = new Sprite(this.boltTex);
+      glow.anchor.set(0.5);
+      glow.blendMode = 'add';
+      glow.tint = 0xfff6dc;
+      glow.alpha = 0.4;
+      glow.visible = false;
+      this.glowLayer.addChild(glow);
+      this.gemGlows.push(glow);
     }
     for (let i = 0; i < MAX_CHESTS; i++) {
       const ring = new Sprite(this.ringTex);
@@ -377,7 +409,14 @@ export class Renderer {
       s.blendMode = 'add';
       s.visible = false;
       this.fxLayer.addChild(s);
-      this.slashes.push({ sprite: s, life: 0, max: SLASH_FX_LIFE });
+      this.slashes.push({ sprite: s, life: 0, max: SLASH_FX_LIFE, size: 1 });
+    }
+    for (let i = 0; i < DAMAGE_POOL; i++) {
+      const text = new BitmapText({ text: '', style: { fontFamily: DAMAGE_FONT, fontSize: 14 } });
+      text.anchor.set(0.5, 1);
+      text.visible = false;
+      this.dmgLayer.addChild(text);
+      this.dmgTexts.push({ sprite: text, life: 0, max: DAMAGE_LIFE, baseY: 0 });
     }
 
     this.playerShadow = new Sprite(this.shadowTex);
@@ -406,6 +445,37 @@ export class Renderer {
       s.visible = false;
       this.ghostLayer.addChild(s);
       this.ghosts.push({ sprite: s, life: 0, max: DASH_GHOST_LIFE });
+    }
+  }
+
+  /** Install the one bitmap font the damage numbers use; never create Text per frame. */
+  private async installDamageFont(): Promise<void> {
+    let cinzel = false;
+    try {
+      await document.fonts.load('600 14px Cinzel');
+      cinzel = document.fonts.check('600 14px Cinzel');
+    } catch { /* fonts unavailable: fall back to a bold serif */ }
+    BitmapFont.install({
+      name: DAMAGE_FONT,
+      style: {
+        fontFamily: cinzel ? 'Cinzel' : 'serif',
+        fontWeight: cinzel ? '600' : 'bold',
+        fontSize: 14,
+        fill: '#ffffff',
+        stroke: { color: '#1a0406', width: 2 },
+      },
+      chars: '0123456789',
+      resolution: 2,
+      padding: 2,
+    });
+  }
+
+  /** Off / Big targets / All damage numbers. */
+  setDamageMode(mode: 'off' | 'big' | 'all'): void {
+    this.damageMode = mode;
+    if (mode === 'off') {
+      this.dmgPending.fill(0);
+      this.dmgWait.fill(0);
     }
   }
 
@@ -445,6 +515,14 @@ export class Renderer {
     // View rectangle in world units, plus margin, for culling.
     const hw = sw / z / 2 + 80;
     const hh = sh / z / 2 + 100;
+
+    // Effects budget: count live player fx (fire bursts/explosions, slashes, novas).
+    let visibleFx = 0;
+    for (const f of this.fx) if (f.life > 0) visibleFx++;
+    for (const f of this.slashes) if (f.life > 0) visibleFx++;
+    for (const f of this.novas) if (f.life > 0) visibleFx++;
+    const fxAlpha = visibleFx > 40 ? 40 / visibleFx : 1;
+    const fxScale = visibleFx > 40 ? Math.max(0.7, Math.sqrt(fxAlpha)) : 1;
 
     // Hazards (telegraphs sit on the ground under everything else).
     for (let i = 0; i < MAX_HAZARDS; i++) {
@@ -685,6 +763,7 @@ export class Renderer {
         continue;
       }
       s.visible = true;
+      s.alpha = w.bulletCount > 150 ? 0.75 : 1;
       s.position.set(w.bx[b], w.by[b]);
       s.rotation = Math.atan2(w.bvy[b], w.bvx[b]);
       if (w.bkind[b] === 1) {
@@ -711,17 +790,32 @@ export class Renderer {
       s.scale.set(1);
     }
 
-    // Gems: gentle pulse.
+    // Gems: three tiers by accumulated value, with a soft glow on the top tier.
+    for (const gl of this.gemGlows) gl.visible = false;
     for (let g = 0; g < MAX_GEMS; g++) {
       const s = this.gemSprites[g];
       if (!w.galive[g] || Math.abs(w.gx[g] - camX) > hw || Math.abs(w.gy[g] - camY) > hh) {
         s.visible = false;
         continue;
       }
+      const value = w.gval[g];
+      const y = w.gy[g] - 4 + Math.sin(t * 4 + g) * 1.5;
       s.visible = true;
-      s.position.set(w.gx[g], w.gy[g] - 4 + Math.sin(t * 4 + g) * 1.5);
-      const big = w.gval[g] > 3 ? 0.8 : 0.55;
-      s.scale.set(big);
+      s.position.set(w.gx[g], y);
+      if (value >= 25) {
+        s.scale.set(1);
+        s.tint = 0xfff6dc;
+        const glow = this.gemGlows[g];
+        glow.visible = true;
+        glow.position.set(w.gx[g], y);
+        glow.scale.set(1.6);
+      } else if (value >= 5) {
+        s.scale.set(0.8);
+        s.tint = 0xffd27a;
+      } else {
+        s.scale.set(0.55);
+        s.tint = 0xffffff;
+      }
     }
 
     // Chests: a bigger holy-flare with a pulsing glow and a soft gold ring under it.
@@ -806,8 +900,8 @@ export class Renderer {
       }
       const p = 1 - f.life / f.max;
       const r = f.r * (0.6 + 0.4 * p);
-      f.sprite.scale.set((r * 2) / 128);
-      f.sprite.alpha = 1 - p;
+      f.sprite.scale.set(((r * 2) / 128) * fxScale);
+      f.sprite.alpha = (1 - p) * fxAlpha;
     }
 
     // Shade Arc: a pooled slash arc, rotated along its cut and sized to its radius.
@@ -818,8 +912,9 @@ export class Renderer {
       f.sprite.visible = true;
       f.sprite.position.set(sl[e], sl[e + 1] - 12);
       f.sprite.rotation = sl[e + 2];
-      f.sprite.scale.set((sl[e + 3] * 2) / 128);
-      f.sprite.alpha = 1;
+      f.size = (sl[e + 3] * 2) / 128;
+      f.sprite.scale.set(f.size * fxScale);
+      f.sprite.alpha = fxAlpha;
       f.life = f.max = SLASH_FX_LIFE;
     }
     for (const f of this.slashes) {
@@ -829,7 +924,8 @@ export class Renderer {
         f.sprite.visible = false;
         continue;
       }
-      f.sprite.alpha = f.life / f.max;
+      f.sprite.scale.set(f.size * fxScale);
+      f.sprite.alpha = (f.life / f.max) * fxAlpha;
     }
 
     // Kill bursts and explosions from sim events.
@@ -849,9 +945,58 @@ export class Renderer {
         continue;
       }
       const p = 1 - f.life / f.max;
-      f.sprite.alpha = 1 - p;
-      f.sprite.scale.set(f.grow * (0.35 + p * 0.5));
+      f.sprite.alpha = (1 - p) * fxAlpha;
+      f.sprite.scale.set(f.grow * (0.35 + p * 0.5) * fxScale);
     }
+
+    this.updateDamageNumbers(w, dt);
+  }
+
+  /** Accumulate damage events and flush one pooled number every 0.2 s per enemy. */
+  private updateDamageNumbers(w: World, dt: number): void {
+    if (this.damageMode !== 'off') {
+      const d = w.events.damage;
+      for (let e = 0; e < d.length; e += 2) {
+        const i = d[e];
+        if (this.damageMode === 'big' && w.eelite[i] !== 1 && i !== w.bossSlot) continue;
+        if (this.dmgPending[i] <= 0) this.dmgWait[i] = DAMAGE_INTERVAL;
+        this.dmgPending[i] += d[e + 1];
+        this.dmgX[i] = w.ex[i];
+        this.dmgY[i] = w.ey[i];
+      }
+    }
+    for (let i = 0; i < MAX_ENEMIES; i++) {
+      if (this.dmgPending[i] <= 0) continue;
+      this.dmgWait[i] -= dt;
+      if (this.dmgWait[i] > 0) continue;
+      const amount = Math.max(1, Math.round(this.dmgPending[i]));
+      this.dmgPending[i] = 0;
+      this.dmgWait[i] = 0;
+      this.spawnDamageNumber(this.dmgX[i], this.dmgY[i], amount, w.eelite[i] === 1 || i === w.bossSlot);
+    }
+    for (const n of this.dmgTexts) {
+      if (n.life <= 0) continue;
+      n.life -= dt;
+      if (n.life <= 0) {
+        n.sprite.visible = false;
+        continue;
+      }
+      const p = 1 - n.life / n.max;
+      n.sprite.y = n.baseY - DAMAGE_RISE * p;
+      n.sprite.alpha = 1 - p;
+    }
+  }
+
+  private spawnDamageNumber(x: number, y: number, amount: number, gold: boolean): void {
+    const n = this.dmgTexts[this.dmgNext];
+    this.dmgNext = (this.dmgNext + 1) % this.dmgTexts.length;
+    n.sprite.text = `${amount}`;
+    n.sprite.tint = gold ? 0xffd27a : 0xffffff;
+    n.sprite.position.set(x, y);
+    n.sprite.alpha = 1;
+    n.sprite.visible = true;
+    n.baseY = y;
+    n.life = n.max = DAMAGE_LIFE;
   }
 
   private fxNext = 0;

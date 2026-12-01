@@ -8,13 +8,15 @@ import { botInput, chestPick, pickBy } from './sim/bot';
 import { applyUpgrade } from './sim/upgrades';
 import { spawnBoss } from './sim/boss';
 import { STEP, World } from './sim/world';
-import { Hud, readSavedHero, readSavedPacts } from './ui/hud';
+import { Hud, readSavedDamageMode, readSavedHero, readSavedPacts, type DamageMode } from './ui/hud';
 
 const params = new URLSearchParams(location.search);
 const DEBUG = params.has('debug');
 const SKIP_START = DEBUG || params.has('bot') || params.has('god') || params.has('seed');
 const urlHero = params.get('hero');
 let hero = urlHero && HEROES[urlHero] ? urlHero : readSavedHero();
+const urlDamage = params.get('dmg');
+const damageMode: DamageMode = urlDamage === 'off' || urlDamage === 'big' || urlDamage === 'all' ? urlDamage : readSavedDamageMode();
 const parsedSpeed = Number(params.get('speed'));
 let speed = Number.isInteger(parsedSpeed) && parsedSpeed >= 1 && parsedSpeed <= 16 ? parsedSpeed : 1;
 
@@ -22,6 +24,7 @@ async function boot(): Promise<void> {
   const root = document.getElementById('game')!;
   const renderer = new Renderer();
   await renderer.init(root, HEROES[hero]);
+  renderer.setDamageMode(damageMode);
   document.getElementById('loading')?.remove();
 
   const input = new InputController(renderer.app.canvas);
@@ -87,6 +90,8 @@ async function boot(): Promise<void> {
       hud.showStartScreen();
     },
     hero,
+    (mode) => renderer.setDamageMode(mode),
+    damageMode,
   );
   if (!SKIP_START) hud.showStartScreen();
 

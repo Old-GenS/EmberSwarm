@@ -94,6 +94,7 @@ export interface SimEvents {
   explosions: number[]; // flat [x, y, r, ...]
   novas: number[]; // flat [x, y, r, ...]
   slashes: number[]; // flat [x, y, angle, radius, arc, ...]
+  damage: number[]; // flat [enemySlot, amount, ...] per hit
   hazardHits: number[]; // flat [x, y, r, ...]
   meteors: number[]; // flat [x, y, r, ...] per impact
   banners: string[];
@@ -309,6 +310,7 @@ export class World {
   galive = new Uint8Array(MAX_GEMS);
   gpulled = new Uint8Array(MAX_GEMS);
   gemCount = 0;
+  private gemMergeTimer = 0;
   private gFree: number[] = [];
 
   // Spatial grid over enemies (counting sort, rebuilt every step)
@@ -338,6 +340,7 @@ export class World {
     explosions: [],
     novas: [],
     slashes: [],
+    damage: [],
     hazardHits: [],
     meteors: [],
     banners: [],
@@ -417,7 +420,8 @@ export class World {
     const dt = STEP;
     this.time += dt;
     this.explosionsThisStep = 0;
-    if (this.events.kills.length > 8192) this.clearEvents(); // headless runs never consume
+    // Headless runs never consume events; keep the flat arrays bounded.
+    if (this.events.kills.length > 8192 || this.events.damage.length > 8192) this.clearEvents();
 
     this.movePlayer(input, dt);
     updateDirector(this, dt);
@@ -453,6 +457,7 @@ export class World {
     e.explosions.length = 0;
     e.novas.length = 0;
     e.slashes.length = 0;
+    e.damage.length = 0;
     e.hazardHits.length = 0;
     e.meteors.length = 0;
     e.banners.length = 0;
@@ -1058,6 +1063,7 @@ export class World {
       }
     }
     this.ehp[i] -= dmg;
+    this.events.damage.push(i, dmg);
     if (source !== 'burn') {
       // Burn ticks every step: flashing or logging a hit per tick would keep the enemy white.
       this.eflash[i] = 0.08;
@@ -1433,6 +1439,11 @@ export class World {
   }
 
   private updateGems(dt: number): void {
+    this.gemMergeTimer += dt;
+    if (this.gemMergeTimer >= 0.5) {
+      this.gemMergeTimer -= 0.5;
+      this.mergeGems();
+    }
     const mag2 = this.stats.magnet * this.stats.magnet;
     const pick2 = (this.hero.radius + 8) ** 2;
     for (let g = 0; g < MAX_GEMS; g++) {
@@ -1454,6 +1465,28 @@ export class World {
         const sp = 420 * dt;
         this.gx[g] += (dx / d) * Math.min(sp, d);
         this.gy[g] += (dy / d) * Math.min(sp, d);
+      }
+    }
+  }
+
+  /**
+   * Fold nearby unpulled embers together so a long run leaves a few dozen gems
+   * instead of hundreds. Deterministic: index order, no rng. Value is preserved.
+   */
+  private mergeGems(): void {
+    const radius = this.gemCount > 300 ? 48 : 28;
+    const r2 = radius * radius;
+    for (let i = 0; i < MAX_GEMS; i++) {
+      if (!this.galive[i] || this.gpulled[i]) continue;
+      for (let j = i + 1; j < MAX_GEMS; j++) {
+        if (!this.galive[j] || this.gpulled[j]) continue;
+        const dx = this.gx[i] - this.gx[j];
+        const dy = this.gy[i] - this.gy[j];
+        if (dx * dx + dy * dy > r2) continue;
+        this.gval[i] += this.gval[j];
+        this.galive[j] = 0;
+        this.gFree.push(j);
+        this.gemCount--;
       }
     }
   }

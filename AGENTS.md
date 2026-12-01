@@ -83,7 +83,7 @@ timing) sit near their edges and swing with the seed set.
   dash state and invulnerability, enemies, five enemy behaviours — charger telegraph/dash, caster
   fan, bomber fuse, crawler ground patches, clot split — bullets, enemy shots, hazards, chests,
   burn, meteors, burning patches, elite affixes (haste, molten trail, warding aura, death nova),
-  XP gems, level-ups (reroll/banish/skip charges and the banished list), chest relic choices
+  XP gems (nearby unpulled embers merge every 0.5 s, preserving value), level-ups (reroll/banish/skip charges and the banished list), chest relic choices
   (`chest` run state, owned `relics`, boon/cost effects), optional pre-run `pacts` with their
   burdens and boons (including the player's `armour` stat), `won`), `weapons.ts` (Ember Bolt, Ember Lance,
   Brimstone Bell, Cinder Orbit, Ash Nova, Shade Arc,
@@ -96,7 +96,8 @@ timing) sit near their edges and swing with the seed set.
   dash; `BOTS`,
   `BOT_PRIORITY`, build-path pick policies including the committed `focused` draft used by danger
   runs; `chestPick` always takes the chest's level-up). `world.ts` also
-  carries the read-only run counters `spawned`, `damageTaken` and `lastHurtBy`. Fixed step
+  carries the read-only run counters `spawned`, `damageTaken` and `lastHurtBy`, plus the
+  `events.damage` `[slot, amount]` stream the renderer turns into numbers. Fixed step
   `STEP = 1/60`. No DOM.
 - `src/content/relics.ts` — the ten elite-chest relics: id, name, boon and cost (pure data; the sim
   applies the effects by id).
@@ -115,6 +116,9 @@ timing) sit near their edges and swing with the seed set.
   including orbit embers, novas, slash arcs, telegraphs, boss, bright relic chests, off-screen edge
   arrows for chests (gold) and live elites (red), charger lines, enemy ground patches, elite affix
   glows/warding auras, and hero mounts (`MOUNTS`: the Shadowblade's blade-board with a wisp trail).
+  Ember tiers by value (small ember, gold, glowing white-hot), enemy shots drawn above player fx
+  with a dark rim, an effects budget that fades/shrinks player fx above 40 visible, and pooled
+  `BitmapText` damage numbers (Off / Big targets / All, set on the Build screen or `?dmg=`).
 - `src/input/input.ts` — keyboard (WASD/arrows, Space/Shift dash) + floating joystick + touch dash
   button. `src/ui/hud.ts` + `index.html` +
   `src/style.css` — DOM HUD, kind-tagged level-up cards (click or 1–3), reroll/banish/skip buttons
@@ -150,7 +154,7 @@ Commands:
   invulnerability, dash cooldown, charger, caster, bomber, crawler, clot, the four elite affixes,
   reroll, banish, skip, chest rerolls and chest choice, plus Glass Ember, Hollow Crown, Wick of
   Haste, Martyr's Bell and Thorned Crown, the five pacts' burdens and boons, shade-arc,
-  umbral-step, hero offer weights and Pyromancer parity; prints 50 lines.
+  umbral-step, hero offer weights, Pyromancer parity and gem merging; prints 51 lines.
 - `npm test` = `npm run sim && npm run check:mechanics`.
 - `npm run balance`: headless balance harness. Flags `--seeds N` (default 20), `--seed-start N`
   (default 1; seeds are `N .. N+seeds-1`), `--jobs N` (default `min(4, cpus)`), `--hero ID`
@@ -167,7 +171,8 @@ Commands:
 - `npm run check:audio`: builds, then drives the game in headless Chromium and checks the running
   AudioContext, run/boss/death sounds and the play-rate cap via `window.__audio`; prints 5 lines.
 - `npm run check:perf`: builds, then headless Chromium scenarios (`desktop-bot`,
-  `desktop-stress-500`, `phone-stress-500`, `desktop-boss`, `desktop-speed`) with rAF stats and `cpu` (JS ms per frame
+  `desktop-stress-500`, `desktop-stress-dmg`, `phone-stress-500`, `desktop-boss`, `desktop-speed`)
+  with rAF stats and `cpu` (JS ms per frame
   in sim + sprite updates). Fails when a stress scenario's cpu p50 exceeds `--max-cpu50` (default
   10 ms). Flags `--enemies N --seconds S --shots DIR --only NAME --css '<ablation css>'`. Software
   raster makes a near-empty 1280×720 canvas cost ~33 ms per frame here (measured: hiding the canvas

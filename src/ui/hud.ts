@@ -12,6 +12,26 @@ const $ = <T extends HTMLElement>(sel: string) => document.querySelector(sel) as
 
 const PACT_STORAGE = 'emberswarm.pacts';
 const HERO_STORAGE = 'emberswarm.hero';
+const DMG_STORAGE = 'emberswarm.dmg';
+
+export type DamageMode = 'off' | 'big' | 'all';
+const DAMAGE_MODES: DamageMode[] = ['off', 'big', 'all'];
+const DAMAGE_LABELS: Record<DamageMode, string> = { off: 'Off', big: 'Big targets', all: 'All' };
+
+/** Read the saved damage-number mode; default is Big targets. */
+export function readSavedDamageMode(): DamageMode {
+  try {
+    const raw = localStorage.getItem(DMG_STORAGE);
+    if (raw === 'off' || raw === 'big' || raw === 'all') return raw;
+  } catch { /* ignore unavailable storage */ }
+  return 'big';
+}
+
+function saveDamageMode(mode: DamageMode): void {
+  try {
+    localStorage.setItem(DMG_STORAGE, mode);
+  } catch { /* ignore unavailable storage */ }
+}
 
 const HERO_SUMMARIES: Record<string, string> = {
   pyromancer: 'Bolts of ember from afar.',
@@ -137,6 +157,7 @@ export class Hud {
   private bannerUntil = 0;
   private musicOn = true;
   private sfxOn = true;
+  private damageMode: DamageMode = 'big';
 
   constructor(
     private onChoose: (i: number) => void,
@@ -151,7 +172,10 @@ export class Hud {
     private onRise: () => void,
     private onPacts: () => void,
     initialHero = 'pyromancer',
+    private onDamageMode: (mode: DamageMode) => void = () => {},
+    initialDamage: DamageMode = readSavedDamageMode(),
   ) {
+    this.damageMode = initialDamage;
     try {
       const raw = localStorage.getItem('emberswarm.audio');
       if (raw) {
@@ -163,6 +187,7 @@ export class Hud {
     audio.setMusicOn(this.musicOn);
     audio.setSfxOn(this.sfxOn);
     this.updateAudioLabels();
+    this.updateDamageLabel();
     if (HEROES[initialHero]) this.selectedHero = initialHero;
     this.buildHeroCards();
     this.syncHeroSelection();
@@ -209,6 +234,14 @@ export class Hud {
       audio.setSfxOn(this.sfxOn);
       this.saveAudioPrefs();
       this.updateAudioLabels();
+    });
+    $('#toggle-dmg').addEventListener('click', () => {
+      audio.sfx('click');
+      const at = DAMAGE_MODES.indexOf(this.damageMode);
+      this.damageMode = DAMAGE_MODES[(at + 1) % DAMAGE_MODES.length];
+      saveDamageMode(this.damageMode);
+      this.updateDamageLabel();
+      this.onDamageMode(this.damageMode);
     });
     this.rerollBtn.addEventListener('click', () => {
       if (this.rerolls <= 0) return;
@@ -594,6 +627,10 @@ export class Hud {
   private updateAudioLabels(): void {
     $('#toggle-music').textContent = `Music: ${this.musicOn ? 'On' : 'Off'}`;
     $('#toggle-sfx').textContent = `Sound: ${this.sfxOn ? 'On' : 'Off'}`;
+  }
+
+  private updateDamageLabel(): void {
+    $('#toggle-dmg').textContent = `Damage: ${DAMAGE_LABELS[this.damageMode]}`;
   }
 
   update(w: World, paused: boolean, speed = 1): void {

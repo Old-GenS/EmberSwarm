@@ -63,15 +63,14 @@ Balance-relevant design constants (not knobs; changing them is a design decision
 
 ## Current result
 
-Pyromancer, `main` at 2026-11-30, seeds 1–20: **8 of 11**.
+Pyromancer, `main` at 2026-11-30 (after ember merging), seeds 1–20: **8 of 11**.
 
 | T1 | T2 | T3 | T4 | T5 | T6 | T7 | T8 | T9 | T10 | T11 |
 |---|---|---|---|---|---|---|---|---|---|---|
-| 63.7 s ✓ | 70% ✓ | 65% ✗ | 386 s ✓ | 158 s ✓ | 1.6× ✗ | 379 ✓ | 45% ✗ | 22 ✓ | 35 ✓ | 99 s ✓ |
+| 63.7 s ✓ | 55% ✓ | 55% ✓ | 425 s ✓ | 115 s ✓ | 1.5× ✗ | 176 ✓ | 30% ✗ | 23 ✗ | 40 ✓ | 77 s ✓ |
 
-The three misses sit near their edges and swing between seed sets (held-out seeds 101–120 passed
-10 of 11 after pass 5). God-mode boss-kill medians: orbit-chain 132 s, nova-burn 153 s,
-splinter-pyre 91 s, stats 95 s.
+T6 misses by a hair; T9 (level 23 at 6:00, cap 22) moved with ember merging; T8 is the main open
+miss. A next pass would slow the XP curve slightly and look at resonance timing.
 
 **Shadowblade** (held-out seeds 101–112, 2026-11-30): 3 of 11; the skilled bot reaches the boss in
 25%. The bot build paths and `focused` draft assume Ember Bolt, so this partly measures the bots
@@ -101,10 +100,11 @@ against the previous `main` printed `identical: yes`.
 | 2026-11-30 | `6a2bd7c` | Tuning pass 5: big-target range 0.5–2.0, bolt 0.5 (plain stat-stacking should not be the best boss killer), shard 1.0 | 9 of 11 (T6 1.7×); held-out 10 of 11 |
 | 2026-11-30 | `21a77ce` `9f44a44` `7281c5a` `f976322` `c0ed762` | Reroll/banish/skip, relics, pacts, heroes, build screen | identical (bots don't use them) |
 | 2026-11-30 | `c9b8e26` | Playtest: elites 15× → 5× health, big-target multiplier boss-only, elite minimum speed 95; pacts give power boons | 8 of 11 (T3 65%, T6 1.6×, T8 45%) |
+| 2026-11-30 | (readability) | Embers merge every 0.5 s (radius 28, or 48 above 300 gems; value preserved); damage numbers and effects budget are render-only | 8 of 11 (T6 1.5×, T8 30%, T9 level 23); easier for the bots: less walking to collect XP, so T3 now passes (55%) and levelling is slightly faster |
 
 ## Open findings
 
-- **T3, T6, T8 sit at their edges.** The next Pyromancer pass should use 20 held-out seeds per round
+- **T6, T8, T9 sit at or near their edges.** The next Pyromancer pass should use 20 held-out seeds per round
   and verify on seeds 1–40.
 - **The danger bots run from elites,** so they kill them late and rarely pick up chests; check
   features that need engagement with a targeted simulation (as done for elites on 2026-11-30).

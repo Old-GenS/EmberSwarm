@@ -178,10 +178,14 @@ export function bakeEnemyShot(): Texture {
   const r = S / 2;
   ctx.beginPath();
   ctx.arc(r, r, r - 1, 0, Math.PI * 2);
+  ctx.fillStyle = '#1a0406';
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(r, r, r - 3, 0, Math.PI * 2);
   ctx.fillStyle = '#3a0508';
   ctx.fill();
   ctx.beginPath();
-  ctx.arc(r, r, r - 4, 0, Math.PI * 2);
+  ctx.arc(r, r, r - 5, 0, Math.PI * 2);
   ctx.fillStyle = '#ff3b1f';
   ctx.fill();
   ctx.beginPath();

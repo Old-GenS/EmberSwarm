@@ -67,7 +67,7 @@ async function scenario(name, viewport, opts = {}) {
   const page = await ctx.newPage();
   page.on('pageerror', (e) => errors.push(`${name}: ${e.message}`));
   page.on('console', (m) => m.type() === 'error' && errors.push(`${name}: ${m.text()}`));
-  await page.goto(`${base}?debug=1&seed=1${opts.bot ? '&bot=1' : ''}`);
+  await page.goto(`${base}?debug=1&seed=1${opts.bot ? '&bot=1' : ''}${opts.dmg ? `&dmg=${opts.dmg}` : ''}`);
   await page.waitForFunction(() => !!window.__game, null, { timeout: 20000 });
   if (CSS) await page.addStyleTag({ content: CSS });
   if (opts.stress) await page.evaluate((n) => window.__game.stress(n), ENEMIES);
@@ -181,6 +181,7 @@ async function speedScenario() {
 try {
   await scenario('desktop-bot', { width: 1280, height: 720 }, { bot: true, warm: 4000 });
   await scenario(`desktop-stress-${ENEMIES}`, { width: 1280, height: 720 }, { stress: true });
+  await scenario('desktop-stress-dmg', { width: 1280, height: 720 }, { stress: true, dmg: 'all' });
   await scenario(`phone-stress-${ENEMIES}`, { width: 390, height: 844 }, { stress: true, touch: true });
   await scenario('desktop-boss', { width: 1280, height: 720 }, { boss: true, warm: 2500 });
   await speedScenario();
