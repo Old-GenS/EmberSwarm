@@ -178,6 +178,9 @@ frame in headless Chromium (includes catch-up sim steps because headless frames 
 
 ### Balance workflow (learned on this project)
 
+`docs/BALANCE.md` is the balance log: targets, knobs, current result and history. Update it in the
+same commit as any change that moves balance.
+
 - Tune only knobs in `src/content/tuning.ts`, each with an `allowed range` comment; freeze the rest.
 - **Tune on held-out seeds** (`--seed-start 101`, 16–20 seeds per round) and **verify on seeds 1–20**
   (and 1–40 when results sit near target edges). 8–12 seeds per round fitted noise more than once.

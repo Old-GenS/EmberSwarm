@@ -42,4 +42,5 @@ npm run check:audio      # browser audio check
 
 Web, TypeScript, Vite and PixiJS; deployed to GitHub Pages on every push to `main`. Work is tracked
 in [GitHub issues](https://github.com/Old-GenS/Emberswarm/issues). The brief, decisions, project
-layout and lessons for contributors (human or agent) are in [AGENTS.md](AGENTS.md).
+layout and lessons for contributors (human or agent) are in [AGENTS.md](AGENTS.md); balance
+targets, knobs and history are in [docs/BALANCE.md](docs/BALANCE.md).
