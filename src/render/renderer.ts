@@ -45,6 +45,8 @@ const MOUNTS: Record<string, { tex: string; width: number; lift: number }> = {
 const WISPS = 16;
 const WISP_LIFE = 0.45;
 const ELITE_ARROWS = 4;
+/** Pulled embers fade from 40% to 8% alpha over this distance from the hero. */
+const GEM_FADE_DIST = 160;
 const MAX_SLASH_FX = 24;
 const SLASH_FX_LIFE = 0.18;
 const ORBIT_SPRITES = 16;
@@ -802,18 +804,31 @@ export class Renderer {
       const y = w.gy[g] - 4 + Math.sin(t * 4 + g) * 1.5;
       s.visible = true;
       s.position.set(w.gx[g], y);
+      // Embers being pulled in by the magnet fade and shrink as they near the hero, so they never
+      // read as something flying at you.
+      let fade = 1;
+      let shrink = 1;
+      if (w.gpulled[g]) {
+        const dx = w.gx[g] - w.px;
+        const dy = w.gy[g] - w.py;
+        const k = Math.min(1, Math.sqrt(dx * dx + dy * dy) / GEM_FADE_DIST);
+        fade = 0.08 + 0.32 * k;
+        shrink = 0.55 + 0.45 * k;
+      }
+      s.alpha = fade;
       if (value >= 25) {
-        s.scale.set(1);
+        s.scale.set(1 * shrink);
         s.tint = 0xfff6dc;
         const glow = this.gemGlows[g];
         glow.visible = true;
         glow.position.set(w.gx[g], y);
-        glow.scale.set(1.6);
+        glow.scale.set(1.6 * shrink);
+        glow.alpha = 0.4 * fade;
       } else if (value >= 5) {
-        s.scale.set(0.8);
+        s.scale.set(0.8 * shrink);
         s.tint = 0xffd27a;
       } else {
-        s.scale.set(0.55);
+        s.scale.set(0.55 * shrink);
         s.tint = 0xffffff;
       }
     }
