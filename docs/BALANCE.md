@@ -120,6 +120,7 @@ against the previous `main` printed `identical: yes`.
 | 2026-11-30 | (readability) | Embers merge every 0.5 s (radius 28, or 48 above 300 gems; value preserved); damage numbers and effects budget are render-only | 8 of 11 (T6 1.5×, T8 30%, T9 level 23); easier for the bots: less walking to collect XP, so T3 now passes (55%) and levelling is slightly faster |
 | 2026-12-01 | (issue #21) | Shadowblade melee package: hero armour and maxHp knob, slash-kill healing (per-kill and per-second caps), melee-aware skilled bot (boss band 60–110, crowd weight ×0.35), per-hero `arc-nova`/`arc-orbit` build paths, six Shadowblade knobs | Seeds 1–20: 7 of 11 (was 3; T6 1.9×, T8 30%, T9 23.5, T11 33.5 s fail). Held-out 101–120: 4 of 11 (survival overshoots there). Pyromancer `identical: yes`. Final knobs at the low end: arc 14, radius 95, dash cut 20, heal 0.5 (2/s), max health 100, armour 1 |
 | 2026-12-01 | (working tree) | Close-range big-target pass: `nova` 2→0.5, `burn` 2→0.5, `explosion` 2→1, `slash` 1→0.5, `orbit` 1→2; only `bigTargetMul` changed | Held-out 101–120: Pyro 9 of 11 (T5/T6/T11 114.4 s / 1.4× / 79.6 s; T2 45% and T9 23 fail); SB 6 of 11 (T5/T6/T11 68.9 s / 1.2× / 58.9 s; T2/T3/T7/T8/T9 fail). Every other target held its previous pass/fail state on shared seeds |
+| 2026-12-02 | (rejected) | Tuning pass for T8/T9/T6 (dsh, 8 held-out rounds; VM timed out in the final run): `xpLinear` 1.55→1.8, `lance` 2→1, `meteor` 2→1, `slash` 0.5→1.5; `ownedWeight` 4 tried, kept 3 | **Rejected.** Seeds 1–20: Pyro 9 of 11 (T6 1.6×, T3 65% fail; T8 55%, T9 22.0 now pass); SB 5 of 11 (was 9: T2 95%, T3 85%, T7 611, T8 10%, T9 22.5, T11 43.2 s fail). `slash` 1.5 overshoots the Shadowblade's boss kill, and one XP curve can't put both heroes in T9 with T8 intact. Next: tune `xpLinear` alone (1.7–1.8) with `slash` ≤ 0.75, or accept T8/T9 near their edges |
 
 ## Open findings
 
@@ -135,6 +136,10 @@ against the previous `main` printed `identical: yes`.
   Pyromancer 200–330 units from the boss. Lowering `nova`, `burn`, `explosion` and `slash` and raising
   `orbit` gives the melee bot a real boss fight without slowing the Pyromancer's paths past T5/T6.
   `bigTargetMul` still trades off across Pyro's splinter/nova paths, so re-check both heroes together.
+- **T8/T9 pull against each other across heroes (2026-12-02).** A steeper XP curve (`xpLinear` 1.8)
+  fixed both for the Pyromancer but left the Shadowblade at level 22.5 with resonances offered by 6:00
+  in only 10% of seeds. He levels faster (melee kills next to him, slash healing keeps him
+  collecting), so a shared curve may need a per-hero answer or an accepted miss.
 - **Relic and pact balance** is unmeasured until bots choose them.
 
 ## Rules
