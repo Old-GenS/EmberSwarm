@@ -24,7 +24,7 @@ export const TUNING = {
    * Per-source damage multiplier against the boss only. allowed range 0.5–2.0 each.
    * Swarm damage is unaffected.
    */
-  bigTargetMul: { bolt: 0.5, shard: 1, orbit: 1, nova: 2, explosion: 2, burn: 2, lance: 2, meteor: 2, slash: 1.0 },
+  bigTargetMul: { bolt: 0.5, shard: 1, orbit: 2, nova: 0.5, explosion: 1.0, burn: 0.5, lance: 2, meteor: 2, slash: 0.5 },
   /** Shadowblade melee knobs (issue #21). Each allowed range is enforced by review, not code. */
   shadowblade: {
     /** Shade Arc base damage. allowed range 14–26. */

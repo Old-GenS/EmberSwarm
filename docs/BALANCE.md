@@ -53,7 +53,7 @@ move only these, only inside their ranges.
 | `hpMulScale` | 0.6 | 0.6–1.0 | enemy health growth from 3:00 on |
 | `bossHp` | 6000 | 2500–6000 | Molten Warden health |
 | `enemyDamageMul` | 0.7 | 0.7–1.0 | all damage the player takes |
-| `bigTargetMul.*` | bolt 0.5, shard 1, orbit 1, slash 1, nova 2, explosion 2, burn 2, lance 2, meteor 2 | 0.5–2.0 each | damage against the **boss only**, per damage source |
+| `bigTargetMul.*` | bolt 0.5, shard 1, orbit 2, slash 0.5, nova 0.5, explosion 1, burn 0.5, lance 2, meteor 2 | 0.5–2.0 each | damage against the **boss only**, per damage source |
 | `shadowblade.arcDamage` | 14 | 14–26 | Shade Arc base damage |
 | `shadowblade.arcRadius` | 95 | 95–125 | Shade Arc base radius (rank 5 keeps +25) |
 | `shadowblade.dashCutDamage` | 20 | 20–45 | Umbral Step dash cut damage |
@@ -69,31 +69,29 @@ Balance-relevant design constants (not knobs; changing them is a design decision
 
 ## Current result
 
-Pyromancer, `main` at 2026-11-30 (after ember merging), seeds 1–20: **8 of 11**.
+Held-out tuning seeds 101–120 (2026-12-01, after the close-range big-target pass), both heroes.
+
+**Pyromancer: 9 of 11.**
 
 | T1 | T2 | T3 | T4 | T5 | T6 | T7 | T8 | T9 | T10 | T11 |
 |---|---|---|---|---|---|---|---|---|---|---|
-| 63.7 s ✓ | 55% ✓ | 55% ✓ | 425 s ✓ | 115 s ✓ | 1.5× ✗ | 176 ✓ | 30% ✗ | 23 ✗ | 40 ✓ | 77 s ✓ |
+| 63.3 s ✓ | 45% ✗ | 45% ✓ | 363.4 s ✓ | 114.4 s ✓ | 1.4× ✓ | 174.0 ✓ | 50% ✓ | 23.0 ✗ | 40.0 ✓ | 79.6 s ✓ |
 
-T6 misses by a hair; T9 (level 23 at 6:00, cap 22) moved with ember merging; T8 is the main open
-miss. A next pass would slow the XP curve slightly and look at resonance timing.
+God-mode boss-kill medians: orbit-chain 92.4 s, nova-burn 95.1 s, splinter-pyre 114.4 s, stats 79.6 s,
+lance-bell 95.2 s. T5/T6/T11 pass. T8 now sits exactly on its 50% edge and T9 is still one level high.
+T2 reads 45% on seeds 101–120: seeds 117–120 all die before the boss. Boss-only knobs cannot move
+that matrix; the shared-seed danger runs are byte-identical apart from boss-fight outcomes (same boss
+reach on every shared seed).
 
-**Shadowblade** (seeds 1–20, 2026-12-01, after melee survivability, melee-aware bot and
-`arc-nova`/`arc-orbit` paths): **7 of 11** (was 3 of 11). T1 91 s ✓, T2 65% ✓, T3 55% ✓, T4 421 s ✓,
-T5 64 s ✓, T6 1.9× ✗, T7 590 ✓, T8 30% ✗, T9 23.5 ✗, T10 40 ✓, T11 33.5 s ✗. God-mode boss-kill
-medians: arc-nova 36.5 s, arc-orbit 64.5 s, stats 72.5 s.
-
-Held-out seeds 101–120 (the tuning set) read worse, 4 of 11:
+**Shadowblade: 6 of 11.**
 
 | T1 | T2 | T3 | T4 | T5 | T6 | T7 | T8 | T9 | T10 | T11 |
 |---|---|---|---|---|---|---|---|---|---|---|
-| 86.5 s ✓ | 85% ✗ | 80% ✗ | 481.8 s ✓ | 63.7 s ✓ | 2.5× ✗ | 610.8 ✗ | 40% ✗ | 23 ✗ | 41 ✓ | 25.2 s ✗ |
+| 86.5 s ✓ | 85% ✗ | 80% ✗ | 481.8 s ✓ | 68.9 s ✓ | 1.2× ✓ | 610.8 ✗ | 40% ✗ | 23.0 ✗ | 42.0 ✓ | 58.9 s ✓ |
 
-The melee package overshoots survival: the skilled bot reaches the boss in 85% and wins 80%, where
-the target is 50–80% reach and 30–60% wins, and the arc paths kill the boss much faster than the
-stats path (arc-nova median 25.2 s vs stats 41.0 s; T6/T11 miss). T7/T8/T9 sit at or near their
-edges as on the Pyromancer. A 3-seed Pyromancer run with `--compare` against
-`.handoff/ref/sb-pyro-101-3.json` prints `identical: yes`.
+God-mode boss-kill medians: arc-nova 58.9 s, arc-orbit 68.9 s, stats 65.2 s. The close-range pass
+fixes T5/T6/T11 (was 63.7 s / 2.5× / 25.2 s on the same seed set). Survival still overshoots (T2/T3),
+and T7/T8/T9 remain the familiar open misses.
 
 **Not measured:** relics (bots always take the chest's level-up) and pacts (bots play without pacts).
 
@@ -121,19 +119,22 @@ against the previous `main` printed `identical: yes`.
 | 2026-11-30 | `c9b8e26` | Playtest: elites 15× → 5× health, big-target multiplier boss-only, elite minimum speed 95; pacts give power boons | 8 of 11 (T3 65%, T6 1.6×, T8 45%) |
 | 2026-11-30 | (readability) | Embers merge every 0.5 s (radius 28, or 48 above 300 gems; value preserved); damage numbers and effects budget are render-only | 8 of 11 (T6 1.5×, T8 30%, T9 level 23); easier for the bots: less walking to collect XP, so T3 now passes (55%) and levelling is slightly faster |
 | 2026-12-01 | (issue #21) | Shadowblade melee package: hero armour and maxHp knob, slash-kill healing (per-kill and per-second caps), melee-aware skilled bot (boss band 60–110, crowd weight ×0.35), per-hero `arc-nova`/`arc-orbit` build paths, six Shadowblade knobs | Seeds 1–20: 7 of 11 (was 3; T6 1.9×, T8 30%, T9 23.5, T11 33.5 s fail). Held-out 101–120: 4 of 11 (survival overshoots there). Pyromancer `identical: yes`. Final knobs at the low end: arc 14, radius 95, dash cut 20, heal 0.5 (2/s), max health 100, armour 1 |
+| 2026-12-01 | (working tree) | Close-range big-target pass: `nova` 2→0.5, `burn` 2→0.5, `explosion` 2→1, `slash` 1→0.5, `orbit` 1→2; only `bigTargetMul` changed | Held-out 101–120: Pyro 9 of 11 (T5/T6/T11 114.4 s / 1.4× / 79.6 s; T2 45% and T9 23 fail); SB 6 of 11 (T5/T6/T11 68.9 s / 1.2× / 58.9 s; T2/T3/T7/T8/T9 fail). Every other target held its previous pass/fail state on shared seeds |
 
 ## Open findings
 
-- **T6, T8, T9 sit at or near their edges.** The next Pyromancer pass should use 20 held-out seeds per round
-  and verify on seeds 1–40.
+- **T6, T8, T9 sit at or near their edges.** Pyromancer T6 is 1.4× (splinter 114.4 s vs stats 79.6 s)
+  and T8 is exactly 50%; the next Pyromancer pass should use 20 held-out seeds and verify on seeds
+  1–40.
 - **The danger bots run from elites,** so they kill them late and rarely pick up chests; check
   features that need engagement with a targeted simulation (as done for elites on 2026-11-30).
-- **Shadowblade:** 7 of 11 on seeds 1–20 but 4 of 11 on the held-out tuning seeds (survival
-  overshoots there). The arc-nova path melts the boss (36.5 s median): the melee bot stands inside
-  Ash Nova's radius, where nova and burn hit the boss with their ×2 big-target multipliers.
-- **Big-target multipliers assume ranged play.** `nova` and `burn` were set to 2.0 while the Pyromancer's
-  bot stayed 200–330 units from the boss, out of nova range. A human who fights close with nova will
-  out-damage the measured numbers. Revisit `bigTargetMul.nova`/`burn` with a close-range check.
+- **Shadowblade survives too well on the held-out set:** T2 85% and T3 80% against 50–80% / 30–60%.
+  The close-range big-target pass fixed the boss (T5/T6/T11), so the remaining work is the melee
+  survival package, not boss damage.
+- **Close-range big-target is now measured.** The old `nova`/`burn` 2.0 values were tuned with the
+  Pyromancer 200–330 units from the boss. Lowering `nova`, `burn`, `explosion` and `slash` and raising
+  `orbit` gives the melee bot a real boss fight without slowing the Pyromancer's paths past T5/T6.
+  `bigTargetMul` still trades off across Pyro's splinter/nova paths, so re-check both heroes together.
 - **Relic and pact balance** is unmeasured until bots choose them.
 
 ## Rules
@@ -146,3 +147,8 @@ against the previous `main` printed `identical: yes`.
   `--compare` must print `identical: yes`. New randomness that bots don't use comes from a separate
   seeded `Rng`.
 - Process notes for running tuning through dsh are in `AGENTS.md` ("Balance workflow").
+
+### Verification of the close-range big-target pass (2026-12-02, seeds 1–20)
+
+Pyromancer **8 of 11** (T6 1.7×, T8 30%, T9 23.0 fail; same count as before, T6 was 1.5×).
+Shadowblade **9 of 11** (was 7: T6 now 1.3×, T11 59.0 s; T8 30%, T9 23.5 fail).
