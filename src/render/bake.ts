@@ -246,6 +246,24 @@ export function bakeHazardCircle(): Texture {
   return Texture.from(c);
 }
 
+/**
+ * Neutral circle for player-owned and harmless ground markers: white, so a tint shows its own
+ * colour (tinting the red hazard circle can only produce red).
+ */
+export function bakeMarkerCircle(): Texture {
+  const S = 128;
+  const [c, ctx] = canvas(S, S);
+  const r = S / 2;
+  ctx.beginPath();
+  ctx.arc(r, r, r - 3, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(255,255,255,0.22)';
+  ctx.fill();
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+  ctx.stroke();
+  return Texture.from(c);
+}
+
 /** Telegraph cone: a 120-degree wedge from the centre pointing +x. */
 export function bakeHazardCone(): Texture {
   const S = 256;

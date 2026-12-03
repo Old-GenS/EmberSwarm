@@ -23,6 +23,7 @@ import {
   bakeShade,
   loadTexture,
   bakeHazardCircle,
+  bakeMarkerCircle,
   bakeHazardCone,
   bakeOrb,
   bakeRing,
@@ -124,6 +125,7 @@ export class Renderer {
   private boltTex!: Texture;
   private shotTex!: Texture;
   private circleTex!: Texture;
+  private markerTex!: Texture;
   private coneTex!: Texture;
   private chargerLineTex!: Texture;
   private ringTex!: Texture;
@@ -215,6 +217,7 @@ export class Renderer {
     this.ringTex = bakeRing();
     this.shotTex = bakeEnemyShot();
     this.circleTex = bakeHazardCircle();
+    this.markerTex = bakeMarkerCircle();
     this.coneTex = bakeHazardCone();
     this.chargerLineTex = bakeChargerLine();
     this.arrowTex = bakeChestArrow();
@@ -343,10 +346,10 @@ export class Renderer {
     }
     // Player-owned ground markers: dim gold so they never read as boss telegraphs.
     for (let i = 0; i < MAX_METEORS; i++) {
-      const m = new Sprite(this.circleTex);
+      const m = new Sprite(this.markerTex);
       m.anchor.set(0.5);
-      m.tint = 0xffb070;
-      m.alpha = 0.35;
+      m.tint = 0xffc860;
+      m.alpha = 0.5;
       m.visible = false;
       this.hazardLayer.addChild(m);
       this.meteorMarkers.push(m);
@@ -359,7 +362,7 @@ export class Renderer {
       this.meteorOrbs.push(o);
     }
     for (let i = 0; i < MAX_PATCHES; i++) {
-      const p = new Sprite(this.circleTex);
+      const p = new Sprite(this.markerTex);
       p.anchor.set(0.5);
       p.tint = 0xffa040;
       p.visible = false;
@@ -369,7 +372,7 @@ export class Renderer {
     for (let i = 0; i < MAX_ENEMY_PATCHES; i++) {
       const p = new Sprite(this.circleTex);
       p.anchor.set(0.5);
-      p.tint = 0xff4a20;
+      p.tint = 0xa04030; // darker, duller than bomber/boss telegraphs: lingering ground, not a blast
       p.visible = false;
       this.hazardLayer.addChild(p);
       this.enemyPatchSprites.push(p);
@@ -541,7 +544,7 @@ export class Renderer {
       const texR = h.kind === 'cone' ? 124 : 62;
       s.scale.set(h.r / texR);
       s.alpha = 0.35 + 0.65 * (1 - h.telegraph / h.total);
-      s.tint = h.damage === 0 ? 0xffd27a : 0xffffff;
+      s.tint = 0xffffff; // every hazard is enemy danger: keep the baked red
     }
 
     // Charger telegraph: a pooled line along the frozen dash direction.
@@ -582,7 +585,7 @@ export class Renderer {
       s.visible = true;
       s.position.set(w.epatchX[i], w.epatchY[i]);
       s.scale.set(w.epatchR[i] / 62);
-      s.alpha = 0.35 * Math.min(1, w.epatchLife[i] / 0.5);
+      s.alpha = 0.5 * Math.min(1, w.epatchLife[i] / 0.5);
     }
 
     // Brimstone Bell: a gold ground marker plus the falling orb.
