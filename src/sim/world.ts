@@ -15,6 +15,17 @@ import { updateDirector } from './director';
 import { updateBoss } from './boss';
 import { onBoltHit, onBoltExpired, onEnemyKilled, onLanceExpired, updateWeapons, meteorDamage, meteorRadius } from './weapons';
 import { Rng } from './rng';
+import {
+  ObjectLayer,
+  blockerAt,
+  gemSpawnPosition,
+  isObjectEnemy,
+  pushEnemyOutOfBlockers,
+  resolvePlayerBlockers,
+  rewardReliquary,
+  steerEnemyAroundBlockers,
+  type ShrineKind,
+} from './objects';
 
 export const STEP = 1 / 60;
 
@@ -111,6 +122,8 @@ export interface SimEvents {
   charges: number; // chargers that started a telegraph this frame
   fuses: number; // bombers that lit their fuse this frame
   rerolls: number; // level-up rerolls spent this frame
+  objectsBroken: number; // reliquaries broken this frame
+  shrinesCharged: number; // shrines fully charged this frame
 }
 
 export class World {
@@ -131,6 +144,16 @@ export class World {
   directorEnabled = true;
   /** Debug: no bolt/orbit/nova firing or damage when false. */
   weaponsEnabled = true;
+
+  /** Map objects currently in view (placement, blockers, shrines, reliquaries). */
+  readonly objects: ObjectLayer;
+  /** Enemies alive that are map objects (excluded from the balance swarm average). */
+  objectEnemyCount = 0;
+  /** Active shrine buff kind, or null; the HUD shows its remaining time. */
+  shrineBuff: ShrineKind | null = null;
+  shrineTimer = 0;
+  /** Reused steering output: no per-enemy allocation in the movement loop. */
+  private steerScratch = { x: 0, y: 0 };
 
   // Player
   px = 0;
@@ -360,6 +383,8 @@ export class World {
     charges: 0,
     fuses: 0,
     rerolls: 0,
+    objectsBroken: 0,
+    shrinesCharged: 0,
   };
 
   constructor(seed = 1, heroId = 'pyromancer', pacts: string[] = []) {
@@ -373,6 +398,7 @@ export class World {
     this.damageTakenMul = chosen.has('pact-teeth') ? 1.3 : 1;
     this.rng = new Rng(seed);
     this.relicRng = new Rng(seed ^ 0x5eed);
+    this.objects = new ObjectLayer(seed);
     this.hero = HEROES[heroId] ?? HEROES.pyromancer;
     this.ranks = { ...this.hero.startRanks };
     // Umbral Step folds into the same multiplier relic dash costs use, so the
@@ -426,6 +452,7 @@ export class World {
     // Headless runs never consume events; keep the flat arrays bounded.
     if (this.events.kills.length > 8192 || this.events.damage.length > 8192) this.clearEvents();
 
+    this.objects.update(this, dt);
     this.movePlayer(input, dt);
     updateDirector(this, dt);
     updateBoss(this, dt);
@@ -477,6 +504,8 @@ export class World {
     e.charges = 0;
     e.fuses = 0;
     e.rerolls = 0;
+    e.objectsBroken = 0;
+    e.shrinesCharged = 0;
   }
 
   // ---------------------------------------------------------------- player
@@ -541,6 +570,7 @@ export class World {
       if (mx > 0.05) this.facing = 1;
       else if (mx < -0.05) this.facing = -1;
     }
+    resolvePlayerBlockers(this);
     if (this.iframes > 0) this.iframes -= dt;
   }
 
@@ -628,6 +658,7 @@ export class World {
     this.emass[i] = ENEMIES[type].mass;
     this.espit[i] = type === 0 ? this.rng.range(IMP_SPIT.minGap, IMP_SPIT.maxGap) : 0;
     this.ealive[i] = 1;
+    if (ENEMIES[type].object) this.objectEnemyCount++;
     this.alivePos[i] = this.aliveList.length;
     this.aliveList.push(i);
     this.enemyCount++;
@@ -641,6 +672,14 @@ export class World {
     const y = this.ey[i];
     const elite = this.eelite[i] === 1;
     const boss = i === this.bossSlot;
+    const def = ENEMIES[type];
+    if (def.object) {
+      // A reliquary is scenery: no kill, gem, onEnemyKilled, slash heal or death nova.
+      const cell = this.objects.breakReliquary(i);
+      this.removeEnemySlot(i);
+      if (cell) rewardReliquary(this, cell.cx, cell.cy, x, y);
+      return;
+    }
     this.ealive[i] = 0;
     const pos = this.alivePos[i];
     const last = this.aliveList.pop()!;
@@ -673,7 +712,6 @@ export class World {
     this.eFree.push(i);
     this.kills++;
     this.events.kills.push(x, y, type);
-    const def = ENEMIES[type];
     if (boss) {
       this.bossSlot = -1;
       this.state = 'won';
@@ -685,6 +723,21 @@ export class World {
     } else if (!this.enogem[i]) {
       this.spawnGem(x, y, def.xp);
     }
+  }
+
+  /** Free an enemy slot without kill effects (object despawn or a broken reliquary). */
+  removeEnemySlot(i: number): void {
+    if (!this.ealive[i]) return;
+    this.ealive[i] = 0;
+    const pos = this.alivePos[i];
+    const last = this.aliveList.pop()!;
+    if (pos < this.aliveList.length) {
+      this.aliveList[pos] = last;
+      this.alivePos[last] = pos;
+    }
+    this.enemyCount--;
+    if (ENEMIES[this.etype[i]].object) this.objectEnemyCount = Math.max(0, this.objectEnemyCount - 1);
+    this.eFree.push(i);
   }
 
   // ---------------------------------------------------------------- imp spit
@@ -833,6 +886,13 @@ export class World {
           const dashSpeed = (CHARGER.dashDistance / CHARGER.dashDuration) * this.enemySpeedMul;
           this.ex[i] += this.echargeDirX[i] * dashSpeed * dt;
           this.ey[i] += this.echargeDirY[i] * dashSpeed * dt;
+          if (pushEnemyOutOfBlockers(this, i)) {
+            // A charger that slams into a landmark ends its dash.
+            this.echarge[i] = 0;
+            this.echargeTimer[i] = 0;
+            this.echargeCd[i] = CHARGER.interval;
+            continue;
+          }
           this.echargeTimer[i] -= dt;
           if (this.echargeTimer[i] <= 0) {
             this.echarge[i] = 0;
@@ -900,11 +960,15 @@ export class World {
             mx = -dy * this.ecastStrafe[i];
             my = dx * this.ecastStrafe[i];
           }
-          this.ex[i] += mx * speed * dt;
-          this.ey[i] += my * speed * dt;
+          steerEnemyAroundBlockers(this, this.ex[i], this.ey[i], mx, my, this.erad[i], this.steerScratch);
+          this.ex[i] += this.steerScratch.x * speed * dt;
+          this.ey[i] += this.steerScratch.y * speed * dt;
+          pushEnemyOutOfBlockers(this, i);
         } else {
-          this.ex[i] += dx * speed * dt;
-          this.ey[i] += dy * speed * dt;
+          steerEnemyAroundBlockers(this, this.ex[i], this.ey[i], dx, dy, this.erad[i], this.steerScratch);
+          this.ex[i] += this.steerScratch.x * speed * dt;
+          this.ey[i] += this.steerScratch.y * speed * dt;
+          pushEnemyOutOfBlockers(this, i);
         }
       }
     }
@@ -951,6 +1015,8 @@ export class World {
         }
       }
     }
+    // Separation can push a body back into a landmark; settle every enemy once more.
+    for (let k = 0; k < this.aliveList.length; k++) pushEnemyOutOfBlockers(this, this.aliveList[k]);
   }
 
   private fireCasterFan(i: number): void {
@@ -1293,6 +1359,7 @@ export class World {
     let bestD = maxDist * maxDist;
     for (let k = 0; k < this.aliveList.length; k++) {
       const i = this.aliveList[k];
+      if (isObjectEnemy(this.etype[i])) continue;
       const dx = this.ex[i] - this.px;
       const dy = this.ey[i] - this.py;
       const d = dx * dx + dy * dy;
@@ -1339,6 +1406,11 @@ export class World {
       }
       const x = (this.sx[i] += this.svx[i] * dt);
       const y = (this.sy[i] += this.svy[i] * dt);
+      if (blockerAt(this, x, y)) {
+        // A landmark gives cover: enemy shots that fly into it are spent.
+        this.freeShot(i);
+        continue;
+      }
       const dx = x - this.px;
       const dy = y - this.py;
       if (dx * dx + dy * dy >= hitR2) continue;
@@ -1431,7 +1503,10 @@ export class World {
 
   // ---------------------------------------------------------------- gems, chests & levels
 
-  private spawnGem(x: number, y: number, val: number): void {
+  spawnGem(x: number, y: number, val: number): number {
+    const p = gemSpawnPosition(this, x, y);
+    x = p.x;
+    y = p.y;
     let i = this.gFree.pop();
     if (i === undefined) {
       // Pool full: fold the value into the nearest existing gem instead of dropping it.
@@ -1445,7 +1520,7 @@ export class World {
         }
       }
       this.gval[best] += val;
-      return;
+      return best;
     }
     this.gx[i] = x;
     this.gy[i] = y;
@@ -1453,6 +1528,7 @@ export class World {
     this.galive[i] = 1;
     this.gpulled[i] = 0;
     this.gemCount++;
+    return i;
   }
 
   private updateGems(dt: number): void {

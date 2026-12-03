@@ -2,6 +2,7 @@
 // calls back into its pools; all randomness goes through w.rng.
 import { TUNING } from '../content/tuning';
 import type { World } from './world';
+import { isObjectEnemy } from './objects';
 
 export const EMBER_BOLT = {
   damage: 12,
@@ -128,7 +129,7 @@ export function nearestOther(w: World, x: number, y: number, maxDist: number, ex
   let bestD = maxDist * maxDist;
   for (let k = 0; k < w.aliveList.length; k++) {
     const i = w.aliveList[k];
-    if (i === exclude) continue;
+    if (i === exclude || isObjectEnemy(w.etype[i])) continue;
     const dx = w.ex[i] - x;
     const dy = w.ey[i] - 10 - y;
     const d2 = dx * dx + dy * dy;
@@ -330,6 +331,7 @@ function fireBell(w: World): void {
   const range2 = BELL.range * BELL.range;
   for (let k = 0; k < w.aliveList.length; k++) {
     const i = w.aliveList[k];
+    if (isObjectEnemy(w.etype[i])) continue;
     const dx = w.ex[i] - w.px;
     const dy = w.ey[i] - w.py;
     if (dx * dx + dy * dy <= range2) candidates.push(i);

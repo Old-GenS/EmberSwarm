@@ -58,6 +58,8 @@ specific mechanics wholesale.
 - A **Build screen** on pause shows the run's choices.
 - **No decorative map props (2026-12-03):** scattered scenery that doesn't block felt cluttered and
   added nothing; it also hid the small embers. Map objects must do something (block, break, buff).
+- Map objects are sparse (about one in view) and each does something: blockers (district
+  landmarks), reliquaries, shrines.
 
 ### Status (2026-11-30)
 
@@ -105,6 +107,11 @@ timing) sit near their edges and swing with the seed set.
   applies the effects by id).
 - `src/content/pacts.ts` — the five pre-run pacts: id, name, burden and power boon (pure data;
   each raises the run's pact rank).
+- `src/content/objects.ts` — map-object data: cell size/chance and kind weights, blocker styles
+  (pillar/obelisk/chimney/skull), reliquary reward values and shrine charge/buff values.
+- `src/sim/objects.ts` — deterministic hashed placement (own integer hash, never the sim `Rng`),
+  3×3-cell activation/deactivation, blocker collisions and enemy steering, reliquary rewards and
+  shrine charging/buffs.
 - `src/content/defs.ts` — heroes (Pyromancer, and the Shadowblade with its Shade Arc, Umbral Step
   and offer lean), enemies (including the Molten Warden and the five Ashen Reach
   behaviours), dash/imp-spit/charger/caster/bomber/crawler/clot constants, elite affix and
@@ -118,7 +125,8 @@ timing) sit near their edges and swing with the seed set.
   `renderer.ts` mirrors sim slots onto pooled sprites each frame (transforms and texture swaps only)
   including orbit embers, novas, slash arcs, telegraphs, boss, bright relic chests, off-screen edge
   arrows for chests (gold) and live elites (red), charger lines, enemy ground patches, elite affix
-  glows/warding auras, and hero mounts (`MOUNTS`: the Shadowblade's blade-board with a wisp trail).
+  glows/warding auras, hero mounts (`MOUNTS`: the Shadowblade's blade-board with a wisp trail),
+  and map-object sprites (blockers, reliquaries, shrine altars and their charge rings).
   Ember tiers by value (small ember, gold, glowing white-hot), enemy shots drawn above player fx
   with a dark rim, an effects budget that fades/shrinks player fx above 40 visible, and pooled
   `BitmapText` damage numbers (Off / Big targets / All, set on the Build screen or `?dmg=`).
@@ -157,7 +165,8 @@ Commands:
   invulnerability, dash cooldown, charger, caster, bomber, crawler, clot, the four elite affixes,
   reroll, banish, skip, chest rerolls and chest choice, plus Glass Ember, Hollow Crown, Wick of
   Haste, Martyr's Bell and Thorned Crown, the five pacts' burdens and boons, shade-arc,
-  umbral-step, hero offer weights, Pyromancer parity and gem merging; prints 52 lines.
+  umbral-step, hero offer weights, Pyromancer parity, gem merging, object placement, districts,
+  blocker/player/enemy/shot collisions, reliquary breaking and shrine buffs; prints 59 lines.
 - `npm test` = `npm run sim && npm run check:mechanics`.
 - `npm run balance`: headless balance harness. Flags `--seeds N` (default 20), `--seed-start N`
   (default 1; seeds are `N .. N+seeds-1`), `--jobs N` (default `min(4, cpus)`), `--hero ID`

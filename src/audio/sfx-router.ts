@@ -43,6 +43,8 @@ export class SfxRouter {
     if (ev.fuses > 0) this.audio.sfx('fuse');
     if (ev.hazardHits.length > 0) this.audio.sfx('slam');
     if (ev.chests > 0) this.audio.sfx('chest');
+    if (ev.objectsBroken > 0) this.audio.sfx('chest');
+    if (ev.shrinesCharged > 0) this.audio.sfx('toll');
     if (ev.levelUps > 0) this.audio.sfx('levelup');
 
     let bossBanner = false;

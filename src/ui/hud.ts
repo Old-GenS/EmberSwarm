@@ -110,6 +110,7 @@ export class Hud {
   private chest = $('#chest');
   private relicCards = $('#relic-cards');
   private relicPills = $('#relic-pills');
+  private shrinePill = $('#shrine-pill');
   private buildHero = $('#build-hero');
   private buildUpgrades = $('#build-upgrades');
   private buildRelics = $('#build-relics');
@@ -653,6 +654,10 @@ export class Hud {
       this.shownRelics = relicKey;
       this.updateRelics(w);
     }
+    const shrineLabel =
+      w.shrineBuff === 'fury' ? 'Fury' : w.shrineBuff === 'haste' ? 'Haste' : w.shrineBuff === 'swift' ? 'Swift' : null;
+    this.shrinePill.hidden = shrineLabel === null;
+    if (shrineLabel) this.shrinePill.textContent = `${shrineLabel} ${Math.ceil(w.shrineTimer)}s`;
     if (w.events.playerHurt > 0) {
       this.hurt.classList.remove('flash');
       void this.hurt.offsetWidth; // restart the CSS animation

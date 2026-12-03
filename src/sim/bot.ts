@@ -1,6 +1,7 @@
 // A simple kiting bot, used by the headless sim check and by ?bot=1 in the browser.
 import { requirementsMet } from './upgrades';
 import { MAX_CHESTS, MAX_ENEMY_PATCHES, MAX_ENEMY_SHOTS, MAX_GEMS, type Input, type World } from './world';
+import { isObjectEnemy } from './objects';
 
 /** Preferred level-up order: resonances first, then the build that enables them. */
 export const BOT_PRIORITY: string[] = [
@@ -97,6 +98,17 @@ export function botInput(w: World): Input {
       fy += dy * m;
     }
   }
+  // Blockers: repulse before the gem pull so the kiter walks around landmarks, not into them.
+  for (const b of w.objects.blockers) {
+    const dx = w.px - b.x;
+    const dy = w.py - b.y;
+    const d = Math.sqrt(dx * dx + dy * dy) || 0.001;
+    const reach = b.r + 60;
+    if (d >= reach) continue;
+    const m = (1 - d / reach) * 2;
+    fx += (dx / d) * m;
+    fy += (dy / d) * m;
+  }
   let gd = Infinity;
   let gx = 0;
   let gy = 0;
@@ -179,6 +191,48 @@ export function skilledInput(w: World): Input {
   const currentDanger = enemyShotDanger(w, w.px, w.py, NEAR_HORIZON);
   const greed = currentDanger < 0.02;
 
+  // Shrines: when the coast is clear, walk into an unused shrine and stay until it charges.
+  if (!w.shrineBuff && currentDanger < 0.02) {
+    let best: { x: number; y: number } | null = null;
+    let bestD = 450 * 450;
+    for (const shrine of w.objects.shrines) {
+      if (shrine.used) continue;
+      const dx = shrine.x - w.px;
+      const dy = shrine.y - w.py;
+      const d2 = dx * dx + dy * dy;
+      if (d2 >= bestD) continue;
+      bestD = d2;
+      best = shrine;
+    }
+    if (best) {
+      const dx = best.x - w.px;
+      const dy = best.y - w.py;
+      const d = Math.sqrt(dx * dx + dy * dy);
+      if (d > 4) {
+        const steer = repulseFromBlockers(w, dx / d, dy / d, w.px, w.py);
+        const len = Math.sqrt(steer.x * steer.x + steer.y * steer.y) || 1;
+        return { mx: steer.x / len, my: steer.y / len };
+      }
+      return { mx: 0, my: 0 };
+    }
+  }
+
+  // Reliquaries: a short detour worth taking when no regular enemy is close.
+  if (currentDanger < 0.02) {
+    for (const reliquary of w.objects.reliquaries) {
+      if (reliquary.slot < 0 || !w.ealive[reliquary.slot]) continue;
+      const dx = reliquary.x - w.px;
+      const dy = reliquary.y - w.py;
+      const d2 = dx * dx + dy * dy;
+      if (d2 > 250 * 250 || d2 < 1e-6) continue;
+      if (enemyNear(w, w.px, w.py, 150)) continue;
+      const d = Math.sqrt(d2);
+      const steer = repulseFromBlockers(w, dx / d, dy / d, w.px, w.py);
+      const len = Math.sqrt(steer.x * steer.x + steer.y * steer.y) || 1;
+      return { mx: steer.x / len, my: steer.y / len };
+    }
+  }
+
   let gemN = 0;
   if (greed) {
     for (let g = 0; g < MAX_GEMS; g++) {
@@ -241,7 +295,9 @@ export function skilledInput(w: World): Input {
       bestY = my;
     }
   }
-  return { mx: bestX, my: bestY, dash: wantsDash(w, bestScore) };
+  const steer = repulseFromBlockers(w, bestX, bestY, w.px, w.py);
+  const len = Math.sqrt(steer.x * steer.x + steer.y * steer.y) || 1;
+  return { mx: steer.x / len, my: steer.y / len, dash: wantsDash(w, bestScore) };
 }
 
 /** Dash when a hazard is about to land on us or the best move is still highly dangerous. */
@@ -280,6 +336,7 @@ function positionScore(
 ): number {
   let score = enemyShotDanger(w, px, py, horizon);
   score += hazardDanger(w, px, py);
+  score += blockerDanger(w, px, py);
   score += bossBandDanger(w, px, py);
   score += crowdDanger(w, px, py, mx, my);
   if (greed) {
@@ -302,11 +359,40 @@ function positionScore(
   return score;
 }
 
+/** Candidate positions near or inside a blocker are penalised so the skilled bot routes around. */
+function blockerDanger(w: World, px: number, py: number): number {
+  let score = 0;
+  for (const b of w.objects.blockers) {
+    const dx = px - b.x;
+    const dy = py - b.y;
+    const d = Math.sqrt(dx * dx + dy * dy);
+    const reach = b.r + w.hero.radius + 26;
+    if (d >= reach) continue;
+    score += 2 * (1 - d / reach);
+  }
+  return score;
+}
+
+/** Add blocker repulsion to a steering vector (every bot gets this, not just the kiter). */
+function repulseFromBlockers(w: World, fx: number, fy: number, x: number, y: number): { x: number; y: number } {
+  for (const b of w.objects.blockers) {
+    const dx = x - b.x;
+    const dy = y - b.y;
+    const d = Math.sqrt(dx * dx + dy * dy) || 0.001;
+    const reach = b.r + 60;
+    if (d >= reach) continue;
+    const m = (1 - d / reach) * 2;
+    fx += (dx / d) * m;
+    fy += (dy / d) * m;
+  }
+  return { x: fx, y: fy };
+}
+
 /** Is any living enemy within `radius` of a point? */
 function enemyNear(w: World, x: number, y: number, radius: number): boolean {
   let found = false;
   w.forEachNear(x, y, radius, (i) => {
-    if (!w.ealive[i]) return;
+    if (!w.ealive[i] || isObjectEnemy(w.etype[i])) return;
     const dx = w.ex[i] - x;
     const dy = w.ey[i] - y;
     if (dx * dx + dy * dy <= radius * radius) {

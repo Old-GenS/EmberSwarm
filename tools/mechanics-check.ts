@@ -7,6 +7,16 @@ import { MAX_ENEMIES, MAX_GEMS, World, type Hazard, type Input } from '../src/si
 import { TUNING } from '../src/content/tuning';
 import { AFFIXES, AFFIX_ORDER, DASH, ELITE_HP_MUL, ENEMIES, HEROES } from '../src/content/defs';
 import { hpMulAt } from '../src/content/waves';
+import { OBJECT_CELL, RELIQUARY, SHRINE } from '../src/content/objects';
+import {
+  blockersAt,
+  districtStyleAt,
+  objectCellKey,
+  objectKindAt,
+  objectPositionAt,
+  shrineKindAt,
+  type ObjectKind,
+} from '../src/sim/objects';
 
 const STILL: Input = { mx: 0, my: 0 };
 
@@ -238,8 +248,9 @@ function director(): string | null {
     if (window) before.set(w.ealive);
     w.step(botInput(w));
     for (const text of w.events.banners) {
-      // Elite deaths add a chest-drop banner; the schedule check only covers director events.
+      // Elite deaths and map objects add their own banners; this check only covers director events.
       if (text === 'A reliquary falls') continue;
+      if (text.startsWith('Reliquary — ') || text.startsWith('Shrine of ')) continue;
       seen.push({ text, time: w.time });
     }
     if (window && w.time > 570.1 && w.time < 599.9) {
@@ -1109,6 +1120,207 @@ function gemMerge(): string | null {
   return null;
 }
 
+
+// ---------------------------------------------------------------- map objects
+
+interface CellAt {
+  cx: number;
+  cy: number;
+}
+
+/** First cell (by ring distance) holding the requested object kind. */
+function findObjectCell(seed: number, kind: ObjectKind, maxRing = 20): CellAt | null {
+  for (let ring = 0; ring <= maxRing; ring++) {
+    for (let cy = -ring; cy <= ring; cy++) {
+      for (let cx = -ring; cx <= ring; cx++) {
+        if (Math.max(Math.abs(cx), Math.abs(cy)) !== ring) continue;
+        if (objectKindAt(seed, cx, cy) === kind) return { cx, cy };
+      }
+    }
+  }
+  return null;
+}
+
+/** Teleport into a cell and step once so its object is active. */
+function activateCell(w: World, cell: CellAt): void {
+  w.px = (cell.cx + 0.5) * OBJECT_CELL;
+  w.py = (cell.cy + 0.5) * OBJECT_CELL;
+  w.step(STILL);
+  w.clearEvents();
+}
+
+function objectsPlace(): string | null {
+  const seed = 7;
+  if (objectKindAt(seed, 0, 0) !== null) return 'cell (0,0) holds an object';
+  let occupied = 0;
+  for (let cy = 0; cy < 40; cy++) {
+    for (let cx = 0; cx < 40; cx++) {
+      const kind = objectKindAt(seed, cx, cy);
+      const kindAgain = objectKindAt(seed, cx, cy);
+      if (kind !== kindAgain) return `cell ${cx},${cy} changed between reads (${kind} -> ${kindAgain})`;
+      const pos = objectPositionAt(seed, cx, cy);
+      const posAgain = objectPositionAt(seed, cx, cy);
+      if (pos.x !== posAgain.x || pos.y !== posAgain.y) return `cell ${cx},${cy} position is not stable`;
+      if (kind === 'blocker' && JSON.stringify(blockersAt(seed, cx, cy)) !== JSON.stringify(blockersAt(seed, cx, cy))) {
+        return `cell ${cx},${cy} blocker layout changed between reads`;
+      }
+      if (kind) occupied++;
+    }
+  }
+  const fraction = occupied / 1600;
+  if (fraction < 0.67 || fraction > 0.83) return `object-cell fraction ${fraction.toFixed(3)}, expected 0.67–0.83`;
+  return null;
+}
+
+function districts(): string | null {
+  const seed = 7;
+  if (districtStyleAt(seed, 0, 0) !== 0) return 'origin district is not the pillar';
+  const styles = new Set<number>();
+  for (let dy = -6; dy < 6; dy++) {
+    for (let dx = -6; dx < 6; dx++) {
+      styles.add(districtStyleAt(seed, dx * 2400, dy * 2400));
+    }
+  }
+  if (styles.size < 3) return `only ${styles.size} district styles over 12×12, expected at least 3`;
+  return null;
+}
+
+function blockerPlayer(): string | null {
+  const w = make(7);
+  w.weaponsEnabled = false;
+  const cell = findObjectCell(7, 'blocker');
+  if (!cell) return 'no blocker cell found';
+  activateCell(w, cell);
+  const key = objectCellKey(cell.cx, cell.cy);
+  const b = w.objects.blockers.find((x) => x.cellKey === key);
+  if (!b) return 'blocker did not activate';
+  const min = b.r + w.hero.radius;
+  w.px = b.x - min - 80;
+  w.py = b.y;
+  for (let s = 0; s < 120; s++) {
+    w.step({ mx: 1, my: 0 });
+    w.clearEvents();
+  }
+  const d = Math.hypot(w.px - b.x, w.py - b.y);
+  return d >= min - 1e-6 ? null : `ended ${d.toFixed(2)} from the blocker, need ≥ ${min}`;
+}
+
+function blockerEnemy(): string | null {
+  const w = make(7);
+  w.weaponsEnabled = false;
+  const cell = findObjectCell(7, 'blocker');
+  if (!cell) return 'no blocker cell found';
+  activateCell(w, cell);
+  const key = objectCellKey(cell.cx, cell.cy);
+  const b = w.objects.blockers.find((x) => x.cellKey === key);
+  if (!b) return 'blocker did not activate';
+  w.px = b.x - 80;
+  w.py = b.y;
+  const imp = w.spawnEnemy(0, 100, b.x + 80, b.y);
+  if (imp < 0) return 'imp did not spawn';
+  let reached = false;
+  for (let s = 0; s < 360; s++) {
+    w.step(STILL);
+    w.clearEvents();
+    if (!w.ealive[imp]) return `imp died at step ${s}`;
+    for (const other of w.objects.blockers) {
+      const d = Math.hypot(w.ex[imp] - other.x, w.ey[imp] - other.y);
+      if (d < other.r + w.erad[imp] - 1e-4) return `imp entered a blocker at step ${s} (${d.toFixed(2)} < ${(other.r + w.erad[imp]).toFixed(2)})`;
+    }
+    if (Math.hypot(w.ex[imp] - w.px, w.ey[imp] - w.py) <= 60) reached = true;
+  }
+  return reached ? null : 'imp did not reach within 60 of the player within 6 s';
+}
+
+function blockerShot(): string | null {
+  const w = make(7);
+  w.weaponsEnabled = false;
+  const cell = findObjectCell(7, 'blocker');
+  if (!cell) return 'no blocker cell found';
+  activateCell(w, cell);
+  const key = objectCellKey(cell.cx, cell.cy);
+  const b = w.objects.blockers.find((x) => x.cellKey === key);
+  if (!b) return 'blocker did not activate';
+  w.px = b.x;
+  w.py = b.y + 200;
+  const shot = w.spawnEnemyShot(b.x - 100, b.y, 140, 0, 8, 4);
+  if (shot < 0) return 'shot did not spawn';
+  for (let s = 0; s < 60; s++) {
+    w.step(STILL);
+    w.clearEvents();
+    if (!w.salive[shot]) return null;
+  }
+  return 'shot survived flying through a blocker';
+}
+
+function reliquaryBreak(): string | null {
+  const w = make(7);
+  w.weaponsEnabled = false;
+  w.hp = 10;
+  const cell = findObjectCell(7, 'reliquary');
+  if (!cell) return 'no reliquary cell found';
+  activateCell(w, cell);
+  const key = objectCellKey(cell.cx, cell.cy);
+  const reliquary = w.objects.reliquaries.find((r) => r.cellKey === key);
+  if (!reliquary || reliquary.slot < 0) return 'reliquary did not activate';
+  const slot = reliquary.slot;
+  // A closer object enemy must never win the auto-aim pick.
+  const far = w.spawnEnemy(0, 100, w.px + 500, w.py);
+  if (w.nearestEnemy(2000) === slot) return 'nearestEnemy returned the reliquary';
+  if (w.nearestEnemy(2000) !== far) return 'nearestEnemy did not return the regular enemy';
+  const preGem = w.spawnGem(reliquary.x + 300, reliquary.y, 1);
+  const beforeHp = w.hp;
+  const killsBefore = w.kills;
+  w.damageEnemy(slot, 1e9, 0, 0, 'bolt');
+  if (w.kills !== killsBefore) return 'breaking a reliquary added a kill';
+  if (w.events.kills.length !== 0) return 'breaking a reliquary emitted a kill event';
+  if (w.ealive[slot]) return 'reliquary slot was not freed';
+  if (w.events.objectsBroken !== 1) return `objectsBroken ${w.events.objectsBroken}, expected 1`;
+  let cache = 0;
+  for (let g = 0; g < MAX_GEMS; g++) {
+    if (!w.galive[g]) continue;
+    if (Math.hypot(w.gx[g] - reliquary.x, w.gy[g] - reliquary.y) <= 50) cache++;
+  }
+  const gotCache = cache >= RELIQUARY.cacheGems;
+  const gotHeal = w.hp > beforeHp;
+  const gotMagnet = preGem >= 0 && w.gpulled[preGem] === 1;
+  const rewards = [gotCache, gotHeal, gotMagnet].filter(Boolean).length;
+  if (rewards !== 1) return `expected exactly one reward, got cache=${gotCache} heal=${gotHeal} magnet=${gotMagnet}`;
+  return null;
+}
+
+function shrineBuff(): string | null {
+  const w = make(7);
+  w.weaponsEnabled = false;
+  const cell = findObjectCell(7, 'shrine');
+  if (!cell) return 'no shrine cell found';
+  activateCell(w, cell);
+  const key = objectCellKey(cell.cx, cell.cy);
+  const shrine = w.objects.shrines.find((s) => s.cellKey === key);
+  if (!shrine) return 'shrine did not activate';
+  const kind = shrineKindAt(7, cell.cx, cell.cy);
+  const stat = kind === 'fury' ? 'damageMul' : kind === 'haste' ? 'cooldownMul' : 'speedMul';
+  const factor = kind === 'fury' ? SHRINE.buffs.fury : kind === 'haste' ? SHRINE.buffs.haste : SHRINE.buffs.swift;
+  const original = w.stats[stat];
+  w.px = shrine.x;
+  w.py = shrine.y;
+  for (let s = 0; s < 182; s++) {
+    w.step(STILL);
+    w.clearEvents();
+  }
+  if (w.shrineBuff !== kind) return `buff is ${w.shrineBuff}, expected ${kind}`;
+  if (Math.abs(w.stats[stat] - original * factor) > 1e-9) {
+    return `${stat} is ${w.stats[stat]}, expected ${original * factor}`;
+  }
+  for (let s = 0; s < 1810; s++) {
+    w.step(STILL);
+    w.clearEvents();
+  }
+  if (w.shrineBuff !== null) return `buff still active after 30 s`;
+  if (Math.abs(w.stats[stat] - original) > 1e-9) return `${stat} is ${w.stats[stat]} after expiry, expected ${original}`;
+  return null;
+}
+
 const SCENARIOS: [string, () => string | null][] = [  ['chain', chain],
   ['orbit', orbit],
   ['nova', nova],
@@ -1161,6 +1373,13 @@ const SCENARIOS: [string, () => string | null][] = [  ['chain', chain],
   ['offer-weights', offerWeights],
   ['pyromancer-same', pyromancerSame],
   ['gem-merge', gemMerge],
+  ['objects-place', objectsPlace],
+  ['districts', districts],
+  ['blocker-player', blockerPlayer],
+  ['blocker-enemy', blockerEnemy],
+  ['blocker-shot', blockerShot],
+  ['reliquary-break', reliquaryBreak],
+  ['shrine-buff', shrineBuff],
 ];
 
 let failed = false;

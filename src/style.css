@@ -75,6 +75,12 @@ html, body {
   text-overflow: ellipsis; white-space: nowrap;
 }
 .relic-pill.more { color: var(--muted); border-color: rgba(255, 210, 120, 0.25); }
+#shrine-pill {
+  align-self: flex-start; max-width: 100%; padding: 1px 6px; border: 1px solid rgba(159, 208, 255, 0.7);
+  border-radius: 2px; font: 600 0.62rem 'Inter', sans-serif; letter-spacing: 0.04em; color: #d8ecff;
+  background: rgba(16, 30, 48, 0.7); text-shadow: 0 1px 3px #000; white-space: nowrap;
+}
+#shrine-pill[hidden] { display: none; }
 #timer { font: 600 1.35rem 'Cinzel', serif; letter-spacing: 0.06em; text-shadow: 0 2px 6px #000; }
 .timer-wrap { display: flex; align-items: center; gap: 7px; }
 #speed-badge {

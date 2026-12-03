@@ -2,6 +2,7 @@
 // (one sprite per sim slot). It never mutates the sim.
 import { Application, BitmapFont, BitmapText, Container, Sprite, Texture, TilingSprite } from 'pixi.js';
 import { AFFIXES, AFFIX_ORDER, CHARGER, ENEMIES, HEROES, REALM, type HeroDef } from '../content/defs';
+import { BLOCKER_STYLES, RELIQUARY, SHRINE } from '../content/objects';
 import { orbitPositions, meteorRadius } from '../sim/weapons';
 import {
   MAX_BULLETS,
@@ -132,7 +133,17 @@ export class Renderer {
   private arrowTex!: Texture;
   private flareTex!: Texture;
   private slashTex!: Texture;
+  private blockerTexes: Texture[] = [];
+  private reliquaryTex!: Texture;
+  private shrineTex!: Texture;
 
+  private blockerSprites: Sprite[] = [];
+  private blockerShadows: Sprite[] = [];
+  private reliquarySprites: Sprite[] = [];
+  private reliquaryShadows: Sprite[] = [];
+  private shrineSprites: Sprite[] = [];
+  private shrineShadows: Sprite[] = [];
+  private shrineRings: Sprite[] = [];
   private enemySprites: Sprite[] = [];
   private enemyShadows: Sprite[] = [];
   private eliteGlows: Sprite[] = [];
@@ -197,7 +208,7 @@ export class Renderer {
 
     const heights: Record<string, number> = {};
     for (const h of Object.values(HEROES)) heights[h.sprite] = h.height * ART_OVERSAMPLE;
-    for (const e of ENEMIES) heights[e.sprite] = e.height * ART_OVERSAMPLE;
+    for (const e of ENEMIES) if (!e.object) heights[e.sprite] = e.height * ART_OVERSAMPLE;
     const [units, fxTex, flareTex, slashTex, groundTex] = await Promise.all([
       loadUnits(Object.keys(heights), heights),
       loadFx('fire-burst', 96),
@@ -206,6 +217,14 @@ export class Renderer {
       loadTexture('assets/realms/ashen-ground.webp'),
     ]);
     for (const [id, m] of Object.entries(MOUNTS)) this.boardTexes[id] = await loadTexture(m.tex);
+    const objectTexes = await Promise.all([
+      ...BLOCKER_STYLES.map((style) => loadTexture(style.file)),
+      loadTexture('assets/objects/reliquary.webp'),
+      loadTexture('assets/objects/shrine.webp'),
+    ]);
+    this.blockerTexes = objectTexes.slice(0, BLOCKER_STYLES.length);
+    this.reliquaryTex = objectTexes[BLOCKER_STYLES.length];
+    this.shrineTex = objectTexes[BLOCKER_STYLES.length + 1];
     this.units = units;
     this.fxTex = fxTex;
     this.flareTex = flareTex;
@@ -255,6 +274,46 @@ export class Renderer {
       s.visible = false;
       this.unitLayer.addChild(s);
       this.enemySprites.push(s);
+    }
+    // Map objects: fixed pools created once, like the enemy sprites.
+    for (let i = 0; i < 32; i++) {
+      const shd = new Sprite(this.shadowTex);
+      shd.anchor.set(0.5);
+      shd.visible = false;
+      this.shadowLayer.addChild(shd);
+      this.blockerShadows.push(shd);
+      const s = new Sprite(Texture.EMPTY);
+      s.visible = false;
+      this.unitLayer.addChild(s);
+      this.blockerSprites.push(s);
+    }
+    for (let i = 0; i < 12; i++) {
+      const shd = new Sprite(this.shadowTex);
+      shd.anchor.set(0.5);
+      shd.visible = false;
+      this.shadowLayer.addChild(shd);
+      this.reliquaryShadows.push(shd);
+      const s = new Sprite(Texture.EMPTY);
+      s.visible = false;
+      this.unitLayer.addChild(s);
+      this.reliquarySprites.push(s);
+    }
+    for (let i = 0; i < 12; i++) {
+      const shd = new Sprite(this.shadowTex);
+      shd.anchor.set(0.5);
+      shd.visible = false;
+      this.shadowLayer.addChild(shd);
+      this.shrineShadows.push(shd);
+      const s = new Sprite(Texture.EMPTY);
+      s.visible = false;
+      this.unitLayer.addChild(s);
+      this.shrineSprites.push(s);
+      const ring = new Sprite(this.markerTex);
+      ring.anchor.set(0.5);
+      ring.tint = 0x9fd0ff;
+      ring.visible = false;
+      this.hazardLayer.addChild(ring);
+      this.shrineRings.push(ring);
     }
     // Elite auras are a small reused pool, not one sprite per sim slot.
     for (let i = 0; i < 32; i++) {
@@ -622,6 +681,12 @@ export class Renderer {
       }
       const type = w.etype[i];
       const def = ENEMIES[type];
+      if (def.object) {
+        // Reliquaries are drawn by their own object pool, not the unit-sprite path.
+        s.visible = false;
+        shd.visible = false;
+        continue;
+      }
       const art = this.enemyArt[type];
       const elite = w.eelite[i] === 1;
       const winding = w.ewind[i] > 0;
@@ -657,6 +722,77 @@ export class Renderer {
         ring.visible = true;
         ring.position.set(w.ex[i], w.ey[i] - 4);
         ring.scale.set((AFFIXES.warding.radius * 2) / 128);
+      }
+    }
+
+    // Map objects: blockers, reliquaries and shrine altars, each sorted by its base y.
+    for (let i = 0; i < this.blockerSprites.length; i++) {
+      const s = this.blockerSprites[i];
+      const shd = this.blockerShadows[i];
+      const b = w.objects.blockers[i];
+      if (!b) {
+        s.visible = false;
+        shd.visible = false;
+        continue;
+      }
+      const style = BLOCKER_STYLES[b.style];
+      const tex = this.blockerTexes[b.style];
+      s.visible = true;
+      s.texture = tex;
+      s.anchor.set(0.5, style.anchorY);
+      s.scale.set(style.drawHeight / tex.height);
+      s.position.set(b.x, b.y);
+      s.zIndex = b.y;
+      shd.visible = true;
+      shd.position.set(b.x, b.y);
+      shd.scale.set((b.r * 2.4) / 64);
+    }
+    for (let i = 0; i < this.reliquarySprites.length; i++) {
+      const s = this.reliquarySprites[i];
+      const shd = this.reliquaryShadows[i];
+      const r = w.objects.reliquaries[i];
+      if (!r) {
+        s.visible = false;
+        shd.visible = false;
+        continue;
+      }
+      s.visible = true;
+      s.texture = this.reliquaryTex;
+      s.anchor.set(0.5, 0.9);
+      s.scale.set(RELIQUARY.drawHeight / this.reliquaryTex.height);
+      s.position.set(r.x, r.y);
+      s.zIndex = r.y;
+      shd.visible = true;
+      shd.position.set(r.x, r.y);
+      shd.scale.set((RELIQUARY.radius * 2.4) / 64);
+    }
+    const buffActive = w.shrineBuff !== null;
+    for (let i = 0; i < this.shrineSprites.length; i++) {
+      const s = this.shrineSprites[i];
+      const shd = this.shrineShadows[i];
+      const ring = this.shrineRings[i];
+      const shrine = w.objects.shrines[i];
+      if (!shrine) {
+        s.visible = false;
+        shd.visible = false;
+        ring.visible = false;
+        continue;
+      }
+      s.visible = true;
+      s.texture = this.shrineTex;
+      s.anchor.set(0.5, 0.9);
+      s.scale.set(SHRINE.drawHeight / this.shrineTex.height);
+      s.position.set(shrine.x, shrine.y);
+      s.zIndex = shrine.y;
+      s.alpha = shrine.used ? 0.45 : 1;
+      shd.visible = true;
+      shd.position.set(shrine.x, shrine.y);
+      shd.scale.set((SHRINE.radius * 1.2) / 64);
+      ring.visible = !shrine.used;
+      if (ring.visible) {
+        ring.position.set(shrine.x, shrine.y);
+        ring.scale.set((SHRINE.radius * 2) / 128);
+        ring.alpha = buffActive ? 0.12 : 0.3 + (0.6 * shrine.charge) / SHRINE.charge;
       }
     }
 

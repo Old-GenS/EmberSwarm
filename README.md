@@ -26,6 +26,8 @@ telegraphed attacks escalate while your build snowballs, until the Molten Warden
   random affixes; the Molten Warden at 10:00.
 - **Relics:** each elite drops a reliquary: choose one of two relics (each a boon with a cost) or a
   level-up.
+- **Map objects:** district landmarks block movement and shots, breakable reliquaries spill embers,
+  healing or a magnet, and shrines charge a 30-second damage, attack-speed or movement buff.
 - **Pacts:** five optional burdens on the start screen, each paired with a power boon.
 - Music and sound effects are synthesized with [Toneweft](https://github.com/Old-GenS/toneweft).
 
@@ -34,7 +36,7 @@ telegraphed attacks escalate while your build snowballs, until the Molten Warden
 ```
 npm install
 npm run dev              # local dev server
-npm test                 # headless sim check + 50 mechanics checks
+npm test                 # headless sim check + 59 mechanics checks
 npm run balance          # balance harness: bots over seeded runs, 11 targets, HTML report
 npm run check:perf       # browser perf check
 npm run check:audio      # browser audio check

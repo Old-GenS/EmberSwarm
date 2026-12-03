@@ -69,29 +69,29 @@ Balance-relevant design constants (not knobs; changing them is a design decision
 
 ## Current result
 
-Held-out tuning seeds 101–120 (2026-12-01, after the close-range big-target pass), both heroes.
+Seeds 1–20, both heroes (2026-12-03, after map objects: blockers, reliquaries, shrines). No knobs
+changed; the feature was tuned only to the design values in `src/content/objects.ts`.
 
-**Pyromancer: 9 of 11.**
-
-| T1 | T2 | T3 | T4 | T5 | T6 | T7 | T8 | T9 | T10 | T11 |
-|---|---|---|---|---|---|---|---|---|---|---|
-| 63.3 s ✓ | 45% ✗ | 45% ✓ | 363.4 s ✓ | 114.4 s ✓ | 1.4× ✓ | 174.0 ✓ | 50% ✓ | 23.0 ✗ | 40.0 ✓ | 79.6 s ✓ |
-
-God-mode boss-kill medians: orbit-chain 92.4 s, nova-burn 95.1 s, splinter-pyre 114.4 s, stats 79.6 s,
-lance-bell 95.2 s. T5/T6/T11 pass. T8 now sits exactly on its 50% edge and T9 is still one level high.
-T2 reads 45% on seeds 101–120: seeds 117–120 all die before the boss. Boss-only knobs cannot move
-that matrix; the shared-seed danger runs are byte-identical apart from boss-fight outcomes (same boss
-reach on every shared seed).
-
-**Shadowblade: 6 of 11.**
+**Pyromancer: 5 of 11.**
 
 | T1 | T2 | T3 | T4 | T5 | T6 | T7 | T8 | T9 | T10 | T11 |
 |---|---|---|---|---|---|---|---|---|---|---|
-| 86.5 s ✓ | 85% ✗ | 80% ✗ | 481.8 s ✓ | 68.9 s ✓ | 1.2× ✓ | 610.8 ✗ | 40% ✗ | 23.0 ✗ | 42.0 ✓ | 58.9 s ✓ |
+| 64.9 s ✓ | 95% ✗ | 95% ✗ | 152.6 s ✓ | 45.2 s ✓ | 1.6× ✗ | 24.8 ✓ | 80% ✓ | 41.0 ✗ | 63.0 ✗ | 27.8 s ✗ |
 
-God-mode boss-kill medians: arc-nova 58.9 s, arc-orbit 68.9 s, stats 65.2 s. The close-range pass
-fixes T5/T6/T11 (was 63.7 s / 2.5× / 25.2 s on the same seed set). Survival still overshoots (T2/T3),
-and T7/T8/T9 remain the familiar open misses.
+God-mode boss-kill medians: orbit-chain 29.9 s, nova-burn 31.3 s, splinter-pyre 47.1 s, stats 36.6 s,
+lance-bell 27.9 s. The map objects' ember caches and shrine buffs add a lot of power and XP: survival,
+levelling pace and boss-kill speed all overshoot. Those are findings from the feature, not targets
+to fix by weakening it.
+
+**Shadowblade: 5 of 11.**
+
+| T1 | T2 | T3 | T4 | T5 | T6 | T7 | T8 | T9 | T10 | T11 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 93.6 s ✓ | 100% ✗ | 100% ✗ | 157.6 s ✓ | 18.8 s ✓ | 1.3× ✓ | 92.1 ✓ | 40% ✗ | 35.0 ✗ | 62.0 ✗ | 14.5 s ✗ |
+
+God-mode boss-kill medians: arc-nova 19.0 s, arc-orbit 15.2 s, stats 14.4 s (17 of 20 runs reached the
+boss). The same overshoot is stronger here: melee range keeps the shrine and reliquary detours in the
+thick of the fight, and the boss dies far below T11's 45 s floor.
 
 **Not measured:** relics (bots always take the chest's level-up) and pacts (bots play without pacts).
 
@@ -121,6 +121,7 @@ against the previous `main` printed `identical: yes`.
 | 2026-12-01 | (issue #21) | Shadowblade melee package: hero armour and maxHp knob, slash-kill healing (per-kill and per-second caps), melee-aware skilled bot (boss band 60–110, crowd weight ×0.35), per-hero `arc-nova`/`arc-orbit` build paths, six Shadowblade knobs | Seeds 1–20: 7 of 11 (was 3; T6 1.9×, T8 30%, T9 23.5, T11 33.5 s fail). Held-out 101–120: 4 of 11 (survival overshoots there). Pyromancer `identical: yes`. Final knobs at the low end: arc 14, radius 95, dash cut 20, heal 0.5 (2/s), max health 100, armour 1 |
 | 2026-12-01 | (working tree) | Close-range big-target pass: `nova` 2→0.5, `burn` 2→0.5, `explosion` 2→1, `slash` 1→0.5, `orbit` 1→2; only `bigTargetMul` changed | Held-out 101–120: Pyro 9 of 11 (T5/T6/T11 114.4 s / 1.4× / 79.6 s; T2 45% and T9 23 fail); SB 6 of 11 (T5/T6/T11 68.9 s / 1.2× / 58.9 s; T2/T3/T7/T8/T9 fail). Every other target held its previous pass/fail state on shared seeds |
 | 2026-12-02 | (rejected) | Tuning pass for T8/T9/T6 (dsh, 8 held-out rounds; VM timed out in the final run): `xpLinear` 1.55→1.8, `lance` 2→1, `meteor` 2→1, `slash` 0.5→1.5; `ownedWeight` 4 tried, kept 3 | **Rejected.** Seeds 1–20: Pyro 9 of 11 (T6 1.6×, T3 65% fail; T8 55%, T9 22.0 now pass); SB 5 of 11 (was 9: T2 95%, T3 85%, T7 611, T8 10%, T9 22.5, T11 43.2 s fail). `slash` 1.5 overshoots the Shadowblade's boss kill, and one XP curve can't put both heroes in T9 with T8 intact. Next: tune `xpLinear` alone (1.7–1.8) with `slash` ≤ 0.75, or accept T8/T9 near their edges |
+| 2026-12-03 | (working tree) | Map objects: hashed blockers/reliquaries/shrines (0.75 occupancy, 45/35/20 kind weights), reliquary ember/heal/magnet rewards, shrine 30 s fury/haste/swift buffs, blocker collision and cover; `aliveAvg` excludes object enemies. No `tuning.ts` knobs changed | Seeds 1–20: Pyro 5 of 11 (T2/T3 95%, T6 1.6×, T9 41.0, T10 63.0, T11 27.8 s; T7 24.8, T8 80%); SB 5 of 11 (T2/T3 100%, T8 40%, T9 35.0, T10 62.0, T11 14.5 s; T6 1.3×, T7 92.1). Object rewards make builds snowball much harder and are the next balance finding |
 
 ## Open findings
 
