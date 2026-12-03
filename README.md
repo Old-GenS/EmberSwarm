@@ -27,8 +27,6 @@ telegraphed attacks escalate while your build snowballs, until the Molten Warden
 - **Relics:** each elite drops a reliquary: choose one of two relics (each a boon with a cost) or a
   level-up.
 - **Pacts:** five optional burdens on the start screen, each paired with a power boon.
-- **Scenery:** ten painted Ashen Reach props (pillars, graves, rubble and more) scattered
-  deterministically under the action.
 - Music and sound effects are synthesized with [Toneweft](https://github.com/Old-GenS/toneweft).
 
 ## Develop

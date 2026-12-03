@@ -2,7 +2,6 @@
 // (one sprite per sim slot). It never mutates the sim.
 import { Application, BitmapFont, BitmapText, Container, Sprite, Texture, TilingSprite } from 'pixi.js';
 import { AFFIXES, AFFIX_ORDER, CHARGER, ENEMIES, HEROES, REALM, type HeroDef } from '../content/defs';
-import { PROPS } from '../content/props';
 import { orbitPositions, meteorRadius } from '../sim/weapons';
 import {
   MAX_BULLETS,
@@ -37,14 +36,6 @@ import {
 const VIEW_HALF_DIAGONAL = 500;
 const GROUND_TILE = 540; // world units per painted ground tile
 const SHADE_TILE = 1730;
-const PROP_CELL = 230; // world units per scenery placement cell
-const PROP_CHANCE = 0.6;
-const PROP_POOL = 48;
-const PROP_MARGIN = 160; // world units beyond the visible edge
-const PROP_TINT = 0xd8ccc8;
-const PROP_ALPHA = 1;
-const PROP_FLAT_ALPHA = 0.85;
-const PROP_WEIGHT_TOTAL = PROPS.reduce((sum, p) => sum + p.weight, 0);
 const ART_OVERSAMPLE = 2.5; // baked texture px per world unit of sprite height
 const MAX_FX = 160;
 /** Heroes that ride something instead of walking (the art has no walk cycle). Render-only. */
@@ -109,20 +100,11 @@ function firstAffixTint(mask: number): number {
   return 0xffffff;
 }
 
-/** Stable integer hash for scenery placement: pure, never the sim RNG or Math.random. */
-function propHash(cx: number, cy: number, salt: number): number {
-  let h = Math.imul(cx | 0, 0x27d4eb2d) ^ Math.imul(cy | 0, 0x165667b1) ^ Math.imul(salt | 0, 0x9e3779b9);
-  h = Math.imul(h ^ (h >>> 15), 0x85ebca6b);
-  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
-  return (h ^ (h >>> 16)) >>> 0;
-}
-
 export class Renderer {
   readonly app = new Application();
   private world!: Container;
   private ground!: TilingSprite;
   private shade!: TilingSprite;
-  private propLayer = new Container();
   private shadowLayer = new Container();
   private hazardLayer = new Container();
   private gemLayer = new Container();
@@ -148,9 +130,7 @@ export class Renderer {
   private arrowTex!: Texture;
   private flareTex!: Texture;
   private slashTex!: Texture;
-  private propTexes: Texture[] = [];
 
-  private propSprites: Sprite[] = [];
   private enemySprites: Sprite[] = [];
   private enemyShadows: Sprite[] = [];
   private eliteGlows: Sprite[] = [];
@@ -224,7 +204,6 @@ export class Renderer {
       loadTexture('assets/realms/ashen-ground.webp'),
     ]);
     for (const [id, m] of Object.entries(MOUNTS)) this.boardTexes[id] = await loadTexture(m.tex);
-    this.propTexes = await Promise.all(PROPS.map((p) => loadTexture(p.file)));
     this.units = units;
     this.fxTex = fxTex;
     this.flareTex = flareTex;
@@ -249,7 +228,6 @@ export class Renderer {
     this.world = new Container();
     this.unitLayer.sortableChildren = true;
     this.world.addChild(
-      this.propLayer,
       this.shadowLayer,
       this.hazardLayer,
       this.gemLayer,
@@ -263,13 +241,6 @@ export class Renderer {
       this.dmgLayer,
     );
     this.app.stage.addChild(this.world, this.screenLayer);
-
-    for (let i = 0; i < PROP_POOL; i++) {
-      const s = new Sprite(Texture.EMPTY);
-      s.visible = false;
-      this.propLayer.addChild(s);
-      this.propSprites.push(s);
-    }
 
     for (let i = 0; i < MAX_ENEMIES; i++) {
       const sh = new Sprite(this.shadowTex);
@@ -542,58 +513,6 @@ export class Renderer {
     this.shade.height = sh;
     this.shade.tileScale.set((z * SHADE_TILE) / this.shade.texture.width);
     this.shade.tilePosition.set(sw / 2 - camX * z, sh / 2 - camY * z);
-
-    // Scenery props: deterministic by world cell, drawn under every gameplay layer.
-    const propLeft = camX - sw / z / 2 - PROP_MARGIN;
-    const propRight = camX + sw / z / 2 + PROP_MARGIN;
-    const propTop = camY - sh / z / 2 - PROP_MARGIN;
-    const propBottom = camY + sh / z / 2 + PROP_MARGIN;
-    const propX0 = Math.floor(propLeft / PROP_CELL);
-    const propX1 = Math.floor(propRight / PROP_CELL);
-    const propY0 = Math.floor(propTop / PROP_CELL);
-    const propY1 = Math.floor(propBottom / PROP_CELL);
-    let propNext = 0;
-    for (let cy = propY0; cy <= propY1 && propNext < PROP_POOL; cy++) {
-      for (let cx = propX0; cx <= propX1 && propNext < PROP_POOL; cx++) {
-        if (cx === 0 && cy === 0) continue;
-        if (propHash(cx, cy, 1) / 4294967296 >= PROP_CHANCE) continue;
-        let pick = (propHash(cx, cy, 2) / 4294967296) * PROP_WEIGHT_TOTAL;
-        let kind = PROPS.length - 1;
-        for (let i = 0; i < PROPS.length; i++) {
-          pick -= PROPS[i].weight;
-          if (pick < 0) {
-            kind = i;
-            break;
-          }
-        }
-        const def = PROPS[kind];
-        const s = this.propSprites[propNext++];
-        const h3 = propHash(cx, cy, 3) / 4294967296;
-        const h4 = propHash(cx, cy, 4) / 4294967296;
-        const h5 = propHash(cx, cy, 5) / 4294967296;
-        const h6 = propHash(cx, cy, 6) / 4294967296;
-        s.texture = this.propTexes[kind];
-        s.position.set(
-          cx * PROP_CELL + (0.15 + 0.7 * h3) * PROP_CELL,
-          cy * PROP_CELL + (0.15 + 0.7 * h4) * PROP_CELL,
-        );
-        const scale = (def.size * (0.85 + 0.3 * h5)) / Math.max(s.texture.width, s.texture.height);
-        s.scale.set(h6 < 0.5 ? -scale : scale, scale);
-        if (def.flat) {
-          s.anchor.set(0.5, 0.5);
-          s.rotation = (propHash(cx, cy, 7) / 4294967296) * Math.PI * 2;
-          s.alpha = PROP_FLAT_ALPHA;
-          s.tint = 0xffffff;
-        } else {
-          s.anchor.set(0.5, 0.9);
-          s.rotation = 0;
-          s.alpha = PROP_ALPHA;
-          s.tint = PROP_TINT;
-        }
-        s.visible = true;
-      }
-    }
-    for (let i = propNext; i < PROP_POOL; i++) this.propSprites[i].visible = false;
 
     // View rectangle in world units, plus margin, for culling.
     const hw = sw / z / 2 + 80;
