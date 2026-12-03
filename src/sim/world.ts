@@ -1354,20 +1354,30 @@ export class World {
     }
   }
 
+  /** Nearest living foe in range; a reliquary only when no real enemy is in range. */
   nearestEnemy(maxDist: number): number {
     let best = -1;
     let bestD = maxDist * maxDist;
+    let obj = -1;
+    let objD = maxDist * maxDist;
     for (let k = 0; k < this.aliveList.length; k++) {
       const i = this.aliveList[k];
-      if (isObjectEnemy(this.etype[i])) continue;
       const dx = this.ex[i] - this.px;
       const dy = this.ey[i] - this.py;
       const d = dx * dx + dy * dy;
+      if (isObjectEnemy(this.etype[i])) {
+        if (d < objD) {
+          objD = d;
+          obj = i;
+        }
+        continue;
+      }
       if (d < bestD) {
         bestD = d;
         best = i;
       }
     }
+    if (best < 0) best = obj;
     return best;
   }
 

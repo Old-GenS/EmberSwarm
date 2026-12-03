@@ -254,7 +254,7 @@ function director(): string | null {
       seen.push({ text, time: w.time });
     }
     if (window && w.time > 570.1 && w.time < 599.9) {
-      for (let i = 0; i < MAX_ENEMIES; i++) if (!before[i] && w.ealive[i]) lullSpawns++;
+      for (let i = 0; i < MAX_ENEMIES; i++) if (!before[i] && w.ealive[i] && !ENEMIES[w.etype[i]].object) lullSpawns++;
     }
     w.clearEvents();
   }
@@ -1264,6 +1264,8 @@ function reliquaryBreak(): string | null {
   const reliquary = w.objects.reliquaries.find((r) => r.cellKey === key);
   if (!reliquary || reliquary.slot < 0) return 'reliquary did not activate';
   const slot = reliquary.slot;
+  // With no real enemy in range, auto-aim falls back to the reliquary so weapons can break it.
+  if (w.enemyCount - w.objectEnemyCount === 0 && w.nearestEnemy(2000) !== slot) return 'auto-aim did not fall back to the lone reliquary';
   // A closer object enemy must never win the auto-aim pick.
   const far = w.spawnEnemy(0, 100, w.px + 500, w.py);
   if (w.nearestEnemy(2000) === slot) return 'nearestEnemy returned the reliquary';
