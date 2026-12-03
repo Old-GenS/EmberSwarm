@@ -56,6 +56,8 @@ specific mechanics wholesale.
   point to live elites and dropped chests.
 - The Shadowblade **rides a floating blade-board** (the painted units have no walk cycle).
 - A **Build screen** on pause shows the run's choices.
+- **No decorative map props (2026-12-03):** scattered scenery that doesn't block felt cluttered and
+  added nothing; it also hid the small embers. Map objects must do something (block, break, buff).
 
 ### Status (2026-11-30)
 
@@ -200,7 +202,7 @@ same commit as any change that moves balance.
   chests); check such features with a targeted simulation, not just the target table.
 
 Art kept for later levels: `art/candidates/` holds Krea images generated for the Ashen Reach but not
-used (ground tiles A/C/D, the iron frame pair). Not shipped; move into `public/assets/` when a level
+used (ground tiles A/C/D, the iron frame pair, and `props/`: ten keyed scenery props). Not shipped; move into `public/assets/` when a level
 uses one.
 
 ## Performance lessons from Emberfall (read before writing the renderer)
