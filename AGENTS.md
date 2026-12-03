@@ -126,7 +126,7 @@ timing) sit near their edges and swing with the seed set.
   including orbit embers, novas, slash arcs, telegraphs, boss, bright relic chests, off-screen edge
   arrows for chests (gold) and live elites (red), charger lines, enemy ground patches, elite affix
   glows/warding auras, hero mounts (`MOUNTS`: the Shadowblade's blade-board with a wisp trail),
-  and map-object sprites (blockers, reliquaries, shrine altars and their charge rings).
+  and map-object sprites (blockers, reliquaries, shrine altars and their charge rings, a dot arc that fills while charging, a swelling spirit flame and a capture burst).
   Ember tiers by value (small ember, gold, glowing white-hot), enemy shots drawn above player fx
   with a dark rim, an effects budget that fades/shrinks player fx above 40 visible, and pooled
   `BitmapText` damage numbers (Off / Big targets / All, set on the Build screen or `?dmg=`).

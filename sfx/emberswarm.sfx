@@ -107,6 +107,37 @@ sfx toll
   noise lowpass 120 dur=1.4 vol=0.025 verb=0.6
   limit voices=1
 
+# Shrine charge: one soft bell per half second, climbing D minor (quiet, under hit).
+sfx shrine1
+  tone sine D3 dur=0.4 vol=0.036 verb=0.5
+  tone sine 405.3 dur=0.2 vol=0.008 verb=0.5
+  limit voices=1
+
+sfx shrine2
+  tone sine F3 dur=0.4 vol=0.040 verb=0.5
+  tone sine 481.9 dur=0.2 vol=0.008 verb=0.5
+  limit voices=1
+
+sfx shrine3
+  tone sine G3 dur=0.4 vol=0.044 verb=0.5
+  tone sine 541.0 dur=0.2 vol=0.008 verb=0.5
+  limit voices=1
+
+sfx shrine4
+  tone sine A3 dur=0.4 vol=0.048 verb=0.5
+  tone sine 607.2 dur=0.2 vol=0.008 verb=0.5
+  limit voices=1
+
+sfx shrine5
+  tone sine C4 dur=0.4 vol=0.052 verb=0.5
+  tone sine 722.1 dur=0.2 vol=0.008 verb=0.5
+  limit voices=1
+
+sfx shrine6
+  tone sine D4 dur=0.4 vol=0.056 verb=0.5
+  tone sine 810.5 dur=0.2 vol=0.008 verb=0.5
+  limit voices=1
+
 sfx chest
   notes sine D4 F4 A4 step=0.04 dur=0.7 vol=0.055 verb=0.5
   tone sine 2349.3 dur=0.35 at=0.15 vol=0.012 verb=0.5

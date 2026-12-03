@@ -40,6 +40,8 @@ const GROUND_TILE = 540; // world units per painted ground tile
 const SHADE_TILE = 1730;
 const ART_OVERSAMPLE = 2.5; // baked texture px per world unit of sprite height
 const MAX_FX = 160;
+const SHRINE_DOTS = 36;
+const SHRINE_BURST_LIFE = 0.6;
 /** Heroes that ride something instead of walking (the art has no walk cycle). Render-only. */
 const MOUNTS: Record<string, { tex: string; width: number; lift: number }> = {
   shadowblade: { tex: 'assets/units/shadow-board.webp', width: 84, lift: 9 },
@@ -144,6 +146,11 @@ export class Renderer {
   private shrineSprites: Sprite[] = [];
   private shrineShadows: Sprite[] = [];
   private shrineRings: Sprite[] = [];
+  private shrineFlames: Sprite[] = [];
+  private shrineDots: Sprite[] = [];
+  private shrineBursts: { ring: Sprite; flash: Sprite; x: number; y: number; age: number }[] = [];
+  private shrineSeen = new WeakSet<object>();
+  private spiritTex!: Texture;
   private enemySprites: Sprite[] = [];
   private enemyShadows: Sprite[] = [];
   private eliteGlows: Sprite[] = [];
@@ -233,6 +240,7 @@ export class Renderer {
     this.playerArt = units[hero.sprite];
     this.shadowTex = bakeShadow();
     this.boltTex = bakeOrb(32, '#fff6dc', 'rgba(255,120,40,0.85)');
+    this.spiritTex = bakeOrb(32, '#ffffff', 'rgba(255,255,255,0.7)');
     this.ringTex = bakeRing();
     this.shotTex = bakeEnemyShot();
     this.circleTex = bakeHazardCircle();
@@ -314,6 +322,38 @@ export class Renderer {
       ring.visible = false;
       this.hazardLayer.addChild(ring);
       this.shrineRings.push(ring);
+      const flame = new Sprite(this.spiritTex);
+      flame.anchor.set(0.5);
+      flame.blendMode = 'add';
+      flame.tint = 0x9fd0ff;
+      flame.visible = false;
+      this.glowLayer.addChild(flame);
+      this.shrineFlames.push(flame);
+    }
+    // Shrine charge arc: dots around the ring of the shrine being charged, lit clockwise from the top.
+    for (let i = 0; i < SHRINE_DOTS; i++) {
+      const d = new Sprite(this.spiritTex);
+      d.anchor.set(0.5);
+      d.blendMode = 'add';
+      d.tint = 0xcfe8ff;
+      d.visible = false;
+      this.fxLayer.addChild(d);
+      this.shrineDots.push(d);
+    }
+    // Capture burst: an expanding pale-blue ring plus a short flash.
+    for (let i = 0; i < 2; i++) {
+      const ring = new Sprite(this.markerTex);
+      ring.anchor.set(0.5);
+      ring.tint = 0xbfe2ff;
+      ring.visible = false;
+      this.fxLayer.addChild(ring);
+      const flash = new Sprite(this.spiritTex);
+      flash.anchor.set(0.5);
+      flash.blendMode = 'add';
+      flash.tint = 0xbfe2ff;
+      flash.visible = false;
+      this.fxLayer.addChild(flash);
+      this.shrineBursts.push({ ring, flash, x: 0, y: 0, age: SHRINE_BURST_LIFE });
     }
     // Elite auras are a small reused pool, not one sprite per sim slot.
     for (let i = 0; i < 32; i++) {
@@ -767,6 +807,7 @@ export class Renderer {
       shd.scale.set((RELIQUARY.radius * 2.4) / 64);
     }
     const buffActive = w.shrineBuff !== null;
+    const charging = { frac: 0, x: 0, y: 0 };
     for (let i = 0; i < this.shrineSprites.length; i++) {
       const s = this.shrineSprites[i];
       const shd = this.shrineShadows[i];
@@ -789,11 +830,63 @@ export class Renderer {
       shd.position.set(shrine.x, shrine.y);
       shd.scale.set((SHRINE.radius * 1.2) / 64);
       ring.visible = !shrine.used;
+      const frac = shrine.used ? 0 : shrine.charge / SHRINE.charge;
       if (ring.visible) {
         ring.position.set(shrine.x, shrine.y);
         ring.scale.set((SHRINE.radius * 2) / 128);
-        ring.alpha = buffActive ? 0.12 : 0.3 + (0.6 * shrine.charge) / SHRINE.charge;
+        ring.alpha = buffActive ? 0.12 : 0.3 + 0.6 * frac;
       }
+      // The spirit flame swells and brightens while it charges.
+      const flame = this.shrineFlames[i];
+      flame.visible = !shrine.used && !buffActive;
+      if (flame.visible) {
+        const flicker = 1 + 0.08 * Math.sin(t * 13 + i) + 0.05 * Math.sin(t * 21 + i * 2);
+        flame.position.set(shrine.x, shrine.y - SHRINE.drawHeight * 0.78);
+        flame.scale.set((0.9 + 1.4 * frac) * flicker);
+        flame.alpha = 0.25 + 0.6 * frac;
+      }
+      if (frac > charging.frac) {
+        charging.frac = frac;
+        charging.x = shrine.x;
+        charging.y = shrine.y;
+      }
+      // Capture: the first frame a shrine we saw unused shows as used.
+      if (!this.shrineSeen.has(shrine)) {
+        this.shrineSeen.add(shrine);
+        if (shrine.used) (shrine as { burstDone?: boolean }).burstDone = true;
+      }
+      const tagged = shrine as { burstDone?: boolean };
+      if (shrine.used && !tagged.burstDone) {
+        tagged.burstDone = true;
+        const b = this.shrineBursts[0].age >= SHRINE_BURST_LIFE ? this.shrineBursts[0] : this.shrineBursts[1];
+        b.x = shrine.x;
+        b.y = shrine.y;
+        b.age = 0;
+      }
+    }
+    for (let k = 0; k < SHRINE_DOTS; k++) {
+      const d = this.shrineDots[k];
+      const lit = charging.frac > 0 && k < Math.floor(charging.frac * SHRINE_DOTS + 0.0001);
+      d.visible = lit;
+      if (!lit) continue;
+      const a = -Math.PI / 2 + (k / SHRINE_DOTS) * Math.PI * 2;
+      d.position.set(charging.x + Math.cos(a) * SHRINE.radius, charging.y + Math.sin(a) * SHRINE.radius);
+      d.scale.set(k === Math.floor(charging.frac * SHRINE_DOTS) - 1 ? 0.42 : 0.24);
+      d.alpha = 0.9;
+    }
+    for (const b of this.shrineBursts) {
+      b.age += dt;
+      const live = b.age < SHRINE_BURST_LIFE;
+      b.ring.visible = live;
+      b.flash.visible = live && b.age < 0.3;
+      if (!live) continue;
+      const k = b.age / SHRINE_BURST_LIFE;
+      b.ring.position.set(b.x, b.y);
+      b.ring.scale.set((SHRINE.radius * 2 * (1 + 1.6 * k)) / 128);
+      b.ring.alpha = 1 - k;
+      b.flash.position.set(b.x, b.y - SHRINE.drawHeight * 0.5);
+      b.flash.scale.set(3 + 6 * (b.age / 0.3));
+      b.flash.alpha = 0.9 * (1 - b.age / 0.3);
     }
 
     // Player

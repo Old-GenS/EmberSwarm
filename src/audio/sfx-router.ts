@@ -6,6 +6,8 @@ import type { AudioEngine } from './audio';
 export class SfxRouter {
   private prevState: RunState | null = null;
   private prevWorld: World | null = null;
+  /** Half-second steps of the most-charged shrine already sounded (0 = none). */
+  private shrineStep = 0;
 
   constructor(private audio: AudioEngine) {}
 
@@ -45,6 +47,12 @@ export class SfxRouter {
     if (ev.chests > 0) this.audio.sfx('chest');
     if (ev.objectsBroken > 0) this.audio.sfx('chest');
     if (ev.shrinesCharged > 0) this.audio.sfx('toll');
+    // Charging: a climbing bell each half second while a shrine fills; resets when it drains.
+    let charge = 0;
+    for (const s of world.objects.shrines) if (!s.used && s.charge > charge) charge = s.charge;
+    const step = Math.min(6, Math.floor(charge / 0.5));
+    if (step > this.shrineStep && step >= 1) this.audio.sfx(`shrine${step}`);
+    this.shrineStep = step;
     if (ev.levelUps > 0) this.audio.sfx('levelup');
 
     let bossBanner = false;
