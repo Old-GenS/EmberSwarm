@@ -108,7 +108,7 @@ timing) sit near their edges and swing with the seed set.
 - `src/content/pacts.ts` — the five pre-run pacts: id, name, burden and power boon (pure data;
   each raises the run's pact rank).
 - `src/content/objects.ts` — map-object data: cell size/chance and kind weights, blocker styles
-  (pillar/obelisk/chimney/skull), reliquary reward values and shrine charge/buff values.
+  (13 blocker pieces in four district themes, each with a signature landmark half the time: cathedral, graveyard, forge, ossuary; districts are centred on the start), reliquary reward values and shrine charge/buff values.
 - `src/sim/objects.ts` — deterministic hashed placement (own integer hash, never the sim `Rng`),
   3×3-cell activation/deactivation, blocker collisions and enemy steering, reliquary rewards and
   shrine charging/buffs.
@@ -211,7 +211,7 @@ same commit as any change that moves balance.
   chests); check such features with a targeted simulation, not just the target table.
 
 Art kept for later levels: `art/candidates/` holds Krea images generated for the Ashen Reach but not
-used (ground tiles A/C/D, the iron frame pair, and `props/`: ten keyed scenery props). Not shipped; move into `public/assets/` when a level
+used (ground tiles A/C/D, the iron frame pair, and `props/crack.webp`, a keyed lava-crack decal; the other props became district blockers). Not shipped; move into `public/assets/` when a level
 uses one.
 
 ## Performance lessons from Emberfall (read before writing the renderer)

@@ -4,6 +4,8 @@
 import {
   BLOCKER_GROUP,
   BLOCKER_STYLES,
+  DISTRICT_SIGNATURE,
+  DISTRICT_THEMES,
   DISTRICT_SIZE,
   OBJECT_CELL,
   OBJECT_CHANCE,
@@ -94,13 +96,24 @@ export function objectPositionAt(seed: number, cx: number, cy: number): { x: num
 
 /** The district a world position belongs to. */
 export function districtOf(x: number, y: number): { dx: number; dy: number } {
-  return { dx: Math.floor(x / DISTRICT_SIZE), dy: Math.floor(y / DISTRICT_SIZE) };
+  // Centred on the start: district (0, 0) spans -DISTRICT_SIZE/2 .. +DISTRICT_SIZE/2.
+  const h = DISTRICT_SIZE / 2;
+  return { dx: Math.floor((x + h) / DISTRICT_SIZE), dy: Math.floor((y + h) / DISTRICT_SIZE) };
 }
 
 export function districtStyleAt(seed: number, x: number, y: number): number {
   const { dx, dy } = districtOf(x, y);
-  if (dx === 0 && dy === 0) return 0; // the origin district is always the pillar
-  return hash(seed, dx, dy, 9) % BLOCKER_STYLES.length;
+  if (dx === 0 && dy === 0) return 0; // the origin district is always the cathedral (pillars)
+  return hash(seed, dx, dy, 9) % DISTRICT_THEMES.length;
+}
+
+/** The blocker art (index into BLOCKER_STYLES) at a position: its district theme's signature or a sibling. */
+export function blockerPieceAt(seed: number, x: number, y: number): number {
+  const pieces: readonly number[] = DISTRICT_THEMES[districtStyleAt(seed, x, y)].pieces;
+  const u = unit(seed, Math.round(x), Math.round(y), 10);
+  if (u < DISTRICT_SIGNATURE || pieces.length === 1) return pieces[0];
+  const k = Math.min(pieces.length - 2, Math.floor(((u - DISTRICT_SIGNATURE) / (1 - DISTRICT_SIGNATURE)) * (pieces.length - 1)));
+  return pieces[1 + k];
 }
 
 /** One or two blockers for an occupied blocker cell. */
@@ -169,7 +182,7 @@ export class ObjectLayer {
     const cell: ActiveCell = { cx, cy, key, kind, blockers: [], shrine: null, reliquary: null };
     if (kind === 'blocker') {
       for (const p of blockersAt(this.seed, cx, cy)) {
-        const style = districtStyleAt(this.seed, p.x, p.y);
+        const style = blockerPieceAt(this.seed, p.x, p.y);
         const blocker: Blocker = { x: p.x, y: p.y, r: BLOCKER_STYLES[style].radius, style, cellKey: key };
         this.blockers.push(blocker);
         cell.blockers.push(blocker);

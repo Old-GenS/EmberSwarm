@@ -10,7 +10,7 @@ import { hpMulAt } from '../src/content/waves';
 import { OBJECT_CELL, RELIQUARY, SHRINE } from '../src/content/objects';
 import {
   blockersAt,
-  districtStyleAt,
+  districtStyleAt, blockerPieceAt,
   objectCellKey,
   objectKindAt,
   objectPositionAt,
@@ -1182,6 +1182,10 @@ function districts(): string | null {
     }
   }
   if (styles.size < 3) return `only ${styles.size} district styles over 12×12, expected at least 3`;
+  // Each theme mixes pieces: over many positions in one district, its signature and every sibling appear.
+  const pieces = new Set<number>();
+  for (let k = 0; k < 400; k++) pieces.add(blockerPieceAt(seed, -1000 + (k % 20) * 100, -1000 + Math.floor(k / 20) * 100));
+  if (pieces.size !== 4) return `origin district used ${pieces.size} blocker pieces, expected all 4 cathedral pieces`;
   return null;
 }
 
