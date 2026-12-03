@@ -103,6 +103,8 @@ timing) sit near their edges and swing with the seed set.
   applies the effects by id).
 - `src/content/pacts.ts` — the five pre-run pacts: id, name, burden and power boon (pure data;
   each raises the run's pact rank).
+- `src/content/props.ts` — the ten Ashen Reach scenery props: id, texture file, world size, spawn
+  weight and flat/upright kind (pure data; the renderer places them deterministically by world cell).
 - `src/content/defs.ts` — heroes (Pyromancer, and the Shadowblade with its Shade Arc, Umbral Step
   and offer lean), enemies (including the Molten Warden and the five Ashen Reach
   behaviours), dash/imp-spit/charger/caster/bomber/crawler/clot constants, elite affix and
@@ -114,7 +116,8 @@ timing) sit near their edges and swing with the seed set.
 - `src/render/` — PixiJS 8: `bake.ts` bakes every texture once at load (downscaled units, white
   hit-flash silhouettes, shadows, orbs, gem, ring, enemy shot, hazard circle/cone, tileable ground);
   `renderer.ts` mirrors sim slots onto pooled sprites each frame (transforms and texture swaps only)
-  including orbit embers, novas, slash arcs, telegraphs, boss, bright relic chests, off-screen edge
+  including a deterministic scenery prop layer (`src/content/props.ts`) under all gameplay layers,
+  orbit embers, novas, slash arcs, telegraphs, boss, bright relic chests, off-screen edge
   arrows for chests (gold) and live elites (red), charger lines, enemy ground patches, elite affix
   glows/warding auras, and hero mounts (`MOUNTS`: the Shadowblade's blade-board with a wisp trail).
   Ember tiers by value (small ember, gold, glowing white-hot), enemy shots drawn above player fx
