@@ -282,6 +282,33 @@ export function shrineKindAt(seed: number, cx: number, cy: number): ShrineKind {
   return kinds[hash(seed, cx, cy, 6) % kinds.length];
 }
 
+/** Lookup-grid bucket size (world units). */
+const NEAR_CELL = 128;
+/** Push reach beyond a blocker's radius: the largest body (30) plus room for a push chain (80). */
+const PUSH_REACH = 110;
+/** Steer reach beyond a blocker's radius: body 30 + margin 30 + 200 look-ahead. */
+const STEER_REACH = 260;
+const NO_BLOCKERS: readonly Blocker[] = [];
+
+function nearKey(x: number, y: number): number {
+  return (Math.floor(x / NEAR_CELL) + 32768) * 65536 + (Math.floor(y / NEAR_CELL) + 32768);
+}
+
+function addToBuckets(map: Map<number, Blocker[]>, b: Blocker, reach: number): void {
+  const x0 = Math.floor((b.x - reach) / NEAR_CELL);
+  const x1 = Math.floor((b.x + reach) / NEAR_CELL);
+  const y0 = Math.floor((b.y - reach) / NEAR_CELL);
+  const y1 = Math.floor((b.y + reach) / NEAR_CELL);
+  for (let gx = x0; gx <= x1; gx++) {
+    for (let gy = y0; gy <= y1; gy++) {
+      const key = (gx + 32768) * 65536 + (gy + 32768);
+      const list = map.get(key);
+      if (list) list.push(b);
+      else map.set(key, [b]);
+    }
+  }
+}
+
 export class ObjectLayer {
   readonly seed: number;
   readonly blockers: Blocker[] = [];
@@ -295,6 +322,35 @@ export class ObjectLayer {
   }
 
   /** Every fixed step: buff lifetime, then (every 0.25 s) activation, then shrine charging. */
+  // Blocker lookup grid: each blocker is listed in every NEAR_CELL bucket its reach overlaps, so a
+  // body only tests the few blockers near it. Rebuilt lazily after (de)activation. List order follows
+  // `blockers`, so results match a scan of every blocker.
+  private nearDirty = true;
+  private nearPush = new Map<number, Blocker[]>();
+  private nearSteer = new Map<number, Blocker[]>();
+
+  private rebuildNear(): void {
+    this.nearDirty = false;
+    this.nearPush.clear();
+    this.nearSteer.clear();
+    for (const b of this.blockers) {
+      addToBuckets(this.nearPush, b, b.r + PUSH_REACH);
+      addToBuckets(this.nearSteer, b, b.r + STEER_REACH);
+    }
+  }
+
+  /** Blockers that can overlap a body (radius ≤ 30) at (x, y), including after a push. */
+  pushCandidates(x: number, y: number): readonly Blocker[] {
+    if (this.nearDirty) this.rebuildNear();
+    return this.nearPush.get(nearKey(x, y)) ?? NO_BLOCKERS;
+  }
+
+  /** Blockers a body at (x, y) may steer around (up to 200 ahead). */
+  steerCandidates(x: number, y: number): readonly Blocker[] {
+    if (this.nearDirty) this.rebuildNear();
+    return this.nearSteer.get(nearKey(x, y)) ?? NO_BLOCKERS;
+  }
+
   update(w: World, dt: number): void {
     this.updateBuff(w, dt);
     this.activationTimer -= dt;
@@ -334,6 +390,7 @@ export class ObjectLayer {
         this.blockers.push(blocker);
         cell.blockers.push(blocker);
       }
+      this.nearDirty = true;
     } else {
       const p = objectPositionAt(this.seed, cx, cy);
       const shrine: ShrineObj = { x: p.x, y: p.y, cx, cy, cellKey: key, charge: 0, used: false, kind: null };
@@ -348,6 +405,7 @@ export class ObjectLayer {
       const at = this.blockers.indexOf(blocker);
       if (at >= 0) this.blockers.splice(at, 1);
     }
+    if (cell.blockers.length > 0) this.nearDirty = true;
     cell.blockers.length = 0;
     if (cell.shrine) {
       const at = this.shrines.indexOf(cell.shrine);
@@ -442,7 +500,7 @@ export function steerEnemyAroundBlockers(
   out.y = dy;
   let bestAlong = Infinity;
   let bestCross = 0;
-  for (const b of w.objects.blockers) {
+  for (const b of w.objects.steerCandidates(x, y)) {
     const bx = b.x - x;
     const by = b.y - y;
     const along = bx * dx + by * dy;
@@ -467,8 +525,10 @@ export function steerEnemyAroundBlockers(
 /** Push an enemy out of every blocker. Returns true when it was inside one. */
 export function pushEnemyOutOfBlockers(w: World, i: number): boolean {
   let pushed = false;
+  const near = w.objects.pushCandidates(w.ex[i], w.ey[i]);
+  if (near.length === 0) return false;
   for (let pass = 0; pass < 2; pass++) {
-    for (const b of w.objects.blockers) {
+    for (const b of near) {
       const dx = w.ex[i] - b.x;
       const dy = w.ey[i] - b.y;
       const min = b.r + w.erad[i];
@@ -490,7 +550,7 @@ export function pushEnemyOutOfBlockers(w: World, i: number): boolean {
 
 /** The blocker whose circle contains a point, or null. Used for shot cover. */
 export function blockerAt(w: World, x: number, y: number): Blocker | null {
-  for (const b of w.objects.blockers) {
+  for (const b of w.objects.pushCandidates(x, y)) {
     const dx = x - b.x;
     const dy = y - b.y;
     if (dx * dx + dy * dy < b.r * b.r) return b;
@@ -500,7 +560,7 @@ export function blockerAt(w: World, x: number, y: number): Blocker | null {
 
 /** Spawn position for an ember: inside a blocker it is moved out to the edge + 6. */
 export function gemSpawnPosition(w: World, x: number, y: number): { x: number; y: number } {
-  for (const b of w.objects.blockers) {
+  for (const b of w.objects.pushCandidates(x, y)) {
     const dx = x - b.x;
     const dy = y - b.y;
     const d2 = dx * dx + dy * dy;

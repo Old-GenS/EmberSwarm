@@ -110,7 +110,7 @@ timing) sit near their edges and swing with the seed set.
 - `src/content/objects.ts` — map-object data: cell size/chance and kind weights, blocker styles
   (13 blocker pieces in four district themes, each with a signature landmark half the time: cathedral, graveyard, forge, ossuary; districts are centred on the start), formation counts/shapes/extent/gaps, and shrine charge/buff values.
 - `src/sim/objects.ts` — deterministic hashed placement (own integer hash, never the sim `Rng`),
-  3×3-cell activation/deactivation, 1–10-piece blocker formations (cluster, line with a gap, ring
+  3×3-cell activation/deactivation, a lazily rebuilt blocker lookup grid (bodies only test nearby blockers), 1–10-piece blocker formations (cluster, line with a gap, ring
   with entrances), blocker collisions and enemy steering, and shrine charging/buffs.
 - `src/content/defs.ts` — heroes (Pyromancer, and the Shadowblade with its Shade Arc, Umbral Step
   and offer lean), enemies (including the Molten Warden and the five Ashen Reach
