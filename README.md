@@ -24,10 +24,11 @@ telegraphed attacks escalate while your build snowballs, until the Molten Warden
   by pairing upgrades), with reroll, banish and skip on every level-up.
 - **Enemies:** imps, hounds, brutes, chargers, casters, bombers, crawlers and clots; four elites with
   random affixes; the Molten Warden at 10:00.
-- **Relics:** each elite drops a reliquary: choose one of two relics (each a boon with a cost) or a
+- **Relics:** each elite drops a chest: choose one of two relics (each a boon with a cost) or a
   level-up.
-- **Map objects:** district landmarks block movement and shots, breakable reliquaries spill embers,
-  healing or a magnet, and shrines charge a 30-second damage, attack-speed or movement buff.
+- **Map objects:** district landmarks block movement and shots in formations of 1–10 pieces
+  (clusters, walls with a gap, rings with entrances), and shrines charge a 30-second damage,
+  attack-speed or movement buff.
 - **Pacts:** five optional burdens on the start screen, each paired with a power boon.
 - Music and sound effects are synthesized with [Toneweft](https://github.com/Old-GenS/toneweft).
 

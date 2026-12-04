@@ -1,7 +1,6 @@
 // A simple kiting bot, used by the headless sim check and by ?bot=1 in the browser.
 import { requirementsMet } from './upgrades';
 import { MAX_CHESTS, MAX_ENEMY_PATCHES, MAX_ENEMY_SHOTS, MAX_GEMS, type Input, type World } from './world';
-import { isObjectEnemy } from './objects';
 
 /** Preferred level-up order: resonances first, then the build that enables them. */
 export const BOT_PRIORITY: string[] = [
@@ -217,22 +216,6 @@ export function skilledInput(w: World): Input {
     }
   }
 
-  // Reliquaries: a short detour worth taking when no regular enemy is close.
-  if (currentDanger < 0.02) {
-    for (const reliquary of w.objects.reliquaries) {
-      if (reliquary.slot < 0 || !w.ealive[reliquary.slot]) continue;
-      const dx = reliquary.x - w.px;
-      const dy = reliquary.y - w.py;
-      const d2 = dx * dx + dy * dy;
-      if (d2 > 250 * 250 || d2 < 1e-6) continue;
-      if (enemyNear(w, w.px, w.py, 150)) continue;
-      const d = Math.sqrt(d2);
-      const steer = repulseFromBlockers(w, dx / d, dy / d, w.px, w.py);
-      const len = Math.sqrt(steer.x * steer.x + steer.y * steer.y) || 1;
-      return { mx: steer.x / len, my: steer.y / len };
-    }
-  }
-
   let gemN = 0;
   if (greed) {
     for (let g = 0; g < MAX_GEMS; g++) {
@@ -392,7 +375,7 @@ function repulseFromBlockers(w: World, fx: number, fy: number, x: number, y: num
 function enemyNear(w: World, x: number, y: number, radius: number): boolean {
   let found = false;
   w.forEachNear(x, y, radius, (i) => {
-    if (!w.ealive[i] || isObjectEnemy(w.etype[i])) return;
+    if (!w.ealive[i]) return;
     const dx = w.ex[i] - x;
     const dy = w.ey[i] - y;
     if (dx * dx + dy * dy <= radius * radius) {

@@ -36,8 +36,6 @@ export interface EnemyDef {
   damage: number; // contact damage per hit
   xp: number; // value of the gem it drops
   mass: number; // separation push weight (heavier pushes lighter)
-  /** A map object, not a real enemy: weapons can break it, auto-aim never targets it. */
-  object?: boolean;
 }
 
 export const HEROES: Record<string, HeroDef> = {
@@ -99,7 +97,6 @@ export const ENEMIES: EnemyDef[] = [
   { id: 'ash-bomber', name: 'Ash Bomber', sprite: 'spore-wisp', tint: 0xff7a3a, height: 34, radius: 10, speed: 95, hp: 14, damage: 0, xp: 2, mass: 0.8 },
   { id: 'smoulder-crawler', name: 'Smoulder Crawler', sprite: 'bramble-stalker', tint: 0xff8a5a, height: 40, radius: 13, speed: 55, hp: 40, damage: 8, xp: 3, mass: 1.8 },
   { id: 'magma-clot', name: 'Magma Clot', sprite: 'ice-golem', tint: 0xff6a3a, height: 56, radius: 17, speed: 48, hp: 70, damage: 12, xp: 5, mass: 4 },
-  { id: 'reliquary', name: 'Reliquary', sprite: 'reliquary', height: 48, radius: 18, speed: 0, damage: 0, xp: 0, mass: 1000, hp: 40, object: true },
 ];
 
 /** Enemy type index of the Molten Warden (appended after the regular roster). */

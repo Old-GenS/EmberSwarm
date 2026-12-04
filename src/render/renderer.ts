@@ -2,7 +2,7 @@
 // (one sprite per sim slot). It never mutates the sim.
 import { Application, BitmapFont, BitmapText, Container, Sprite, Texture, TilingSprite } from 'pixi.js';
 import { AFFIXES, AFFIX_ORDER, CHARGER, ENEMIES, HEROES, REALM, type HeroDef } from '../content/defs';
-import { BLOCKER_STYLES, RELIQUARY, SHRINE } from '../content/objects';
+import { BLOCKER_STYLES, SHRINE } from '../content/objects';
 import { orbitPositions, meteorRadius } from '../sim/weapons';
 import {
   MAX_BULLETS,
@@ -136,13 +136,10 @@ export class Renderer {
   private flareTex!: Texture;
   private slashTex!: Texture;
   private blockerTexes: Texture[] = [];
-  private reliquaryTex!: Texture;
   private shrineTex!: Texture;
 
   private blockerSprites: Sprite[] = [];
   private blockerShadows: Sprite[] = [];
-  private reliquarySprites: Sprite[] = [];
-  private reliquaryShadows: Sprite[] = [];
   private shrineSprites: Sprite[] = [];
   private shrineShadows: Sprite[] = [];
   private shrineRings: Sprite[] = [];
@@ -165,7 +162,9 @@ export class Renderer {
   private shotSprites: Sprite[] = [];
   private hazardSprites: Sprite[] = [];
   private meteorMarkers: Sprite[] = [];
-  private meteorOrbs: Sprite[] = [];
+  private meteorSprites: Sprite[] = [];
+  private meteorTrails: Sprite[][] = [];
+  private meteorImpacts: { sprite: Sprite; x: number; y: number; r: number; life: number; max: number }[] = [];
   private patchSprites: Sprite[] = [];
   private enemyPatchSprites: Sprite[] = [];
   private chargerLines: Sprite[] = [];
@@ -215,7 +214,7 @@ export class Renderer {
 
     const heights: Record<string, number> = {};
     for (const h of Object.values(HEROES)) heights[h.sprite] = h.height * ART_OVERSAMPLE;
-    for (const e of ENEMIES) if (!e.object) heights[e.sprite] = e.height * ART_OVERSAMPLE;
+    for (const e of ENEMIES) heights[e.sprite] = e.height * ART_OVERSAMPLE;
     const [units, fxTex, flareTex, slashTex, groundTex] = await Promise.all([
       loadUnits(Object.keys(heights), heights),
       loadFx('fire-burst', 96),
@@ -226,12 +225,10 @@ export class Renderer {
     for (const [id, m] of Object.entries(MOUNTS)) this.boardTexes[id] = await loadTexture(m.tex);
     const objectTexes = await Promise.all([
       ...BLOCKER_STYLES.map((style) => loadTexture(style.file)),
-      loadTexture('assets/objects/reliquary.webp'),
       loadTexture('assets/objects/shrine.webp'),
     ]);
     this.blockerTexes = objectTexes.slice(0, BLOCKER_STYLES.length);
-    this.reliquaryTex = objectTexes[BLOCKER_STYLES.length];
-    this.shrineTex = objectTexes[BLOCKER_STYLES.length + 1];
+    this.shrineTex = objectTexes[BLOCKER_STYLES.length];
     this.units = units;
     this.fxTex = fxTex;
     this.flareTex = flareTex;
@@ -283,8 +280,9 @@ export class Renderer {
       this.unitLayer.addChild(s);
       this.enemySprites.push(s);
     }
-    // Map objects: fixed pools created once, like the enemy sprites.
-    for (let i = 0; i < 32; i++) {
+    // Map objects: fixed pools created once, like the enemy sprites. A 3×3 active-cell window
+    // holds up to 90 blocker pieces, so the blocker pool is 96.
+    for (let i = 0; i < 96; i++) {
       const shd = new Sprite(this.shadowTex);
       shd.anchor.set(0.5);
       shd.visible = false;
@@ -294,17 +292,6 @@ export class Renderer {
       s.visible = false;
       this.unitLayer.addChild(s);
       this.blockerSprites.push(s);
-    }
-    for (let i = 0; i < 12; i++) {
-      const shd = new Sprite(this.shadowTex);
-      shd.anchor.set(0.5);
-      shd.visible = false;
-      this.shadowLayer.addChild(shd);
-      this.reliquaryShadows.push(shd);
-      const s = new Sprite(Texture.EMPTY);
-      s.visible = false;
-      this.unitLayer.addChild(s);
-      this.reliquarySprites.push(s);
     }
     for (let i = 0; i < 12; i++) {
       const shd = new Sprite(this.shadowTex);
@@ -413,7 +400,7 @@ export class Renderer {
       this.chestArrows.push(arrow);
     }
     for (let i = 0; i < ELITE_ARROWS; i++) {
-      // Live elites get an ember-red edge arrow so the player can hunt them for their reliquary.
+      // Live elites get an ember-red edge arrow so the player can hunt them for their chest.
       const arrow = new Sprite(this.arrowTex);
       arrow.anchor.set(0.5);
       arrow.tint = 0xff5a2a;
@@ -452,13 +439,32 @@ export class Renderer {
       m.visible = false;
       this.hazardLayer.addChild(m);
       this.meteorMarkers.push(m);
-      const o = new Sprite(this.boltTex);
-      o.anchor.set(0.5);
-      o.blendMode = 'add';
-      o.tint = 0xffd27a;
-      o.visible = false;
-      this.fxLayer.addChild(o);
-      this.meteorOrbs.push(o);
+      const meteor = new Sprite(this.spiritTex);
+      meteor.anchor.set(0.5);
+      meteor.blendMode = 'add';
+      meteor.tint = 0xffd27a;
+      meteor.visible = false;
+      this.fxLayer.addChild(meteor);
+      this.meteorSprites.push(meteor);
+      const trails: Sprite[] = [];
+      for (let k = 0; k < 3; k++) {
+        const trail = new Sprite(this.spiritTex);
+        trail.anchor.set(0.5);
+        trail.blendMode = 'add';
+        trail.tint = 0xffd27a;
+        trail.visible = false;
+        this.fxLayer.addChild(trail);
+        trails.push(trail);
+      }
+      this.meteorTrails.push(trails);
+    }
+    for (let i = 0; i < 12; i++) {
+      const s = new Sprite(this.fxTex);
+      s.anchor.set(0.5);
+      s.blendMode = 'add';
+      s.visible = false;
+      this.fxLayer.addChild(s);
+      this.meteorImpacts.push({ sprite: s, x: 0, y: 0, r: 0, life: 0, max: 0.35 });
     }
     for (let i = 0; i < MAX_PATCHES; i++) {
       const p = new Sprite(this.markerTex);
@@ -687,23 +693,37 @@ export class Renderer {
       s.alpha = 0.5 * Math.min(1, w.epatchLife[i] / 0.5);
     }
 
-    // Brimstone Bell: a gold ground marker plus the falling orb.
+    // Brimstone Bell: a gold ground marker, a distinct falling meteor with a trail, and an impact
+    // burst that is never faded by the effects budget.
     const meteorR = meteorRadius(w);
     for (let i = 0; i < MAX_METEORS; i++) {
       const marker = this.meteorMarkers[i];
-      const orb = this.meteorOrbs[i];
+      const meteor = this.meteorSprites[i];
+      const trails = this.meteorTrails[i];
       if (!w.malive[i]) {
         marker.visible = false;
-        orb.visible = false;
+        meteor.visible = false;
+        for (const trail of trails) trail.visible = false;
         continue;
       }
+      const remain = Math.max(0, w.mtimer[i]);
       marker.visible = true;
       marker.position.set(w.mx[i], w.my[i]);
       marker.scale.set(meteorR / 62);
-      const remain = Math.max(0, w.mtimer[i]);
-      orb.visible = true;
-      orb.position.set(w.mx[i], w.my[i] - (220 * remain) / 0.5);
-      orb.scale.set(1.4);
+      marker.alpha = remain < 0.12 ? 0.5 + 0.35 * (1 - remain / 0.12) : 0.5;
+      const meteorY = w.my[i] - (260 * remain) / 0.5;
+      meteor.visible = true;
+      meteor.position.set(w.mx[i], meteorY);
+      meteor.scale.set(2.2);
+      const offsets = [18, 36, 54];
+      const alphas = [0.5, 0.3, 0.15];
+      const scales = [1.6, 1.2, 0.9];
+      for (let k = 0; k < trails.length; k++) {
+        trails[k].visible = true;
+        trails[k].position.set(w.mx[i], meteorY - offsets[k]);
+        trails[k].alpha = alphas[k];
+        trails[k].scale.set(scales[k]);
+      }
     }
 
     // Enemies
@@ -721,12 +741,6 @@ export class Renderer {
       }
       const type = w.etype[i];
       const def = ENEMIES[type];
-      if (def.object) {
-        // Reliquaries are drawn by their own object pool, not the unit-sprite path.
-        s.visible = false;
-        shd.visible = false;
-        continue;
-      }
       const art = this.enemyArt[type];
       const elite = w.eelite[i] === 1;
       const winding = w.ewind[i] > 0;
@@ -765,7 +779,7 @@ export class Renderer {
       }
     }
 
-    // Map objects: blockers, reliquaries and shrine altars, each sorted by its base y.
+    // Map objects: blocker formations and shrine altars, each sorted by its base y.
     for (let i = 0; i < this.blockerSprites.length; i++) {
       const s = this.blockerSprites[i];
       const shd = this.blockerShadows[i];
@@ -786,25 +800,6 @@ export class Renderer {
       shd.visible = true;
       shd.position.set(b.x, b.y);
       shd.scale.set((b.r * 2.4) / 64);
-    }
-    for (let i = 0; i < this.reliquarySprites.length; i++) {
-      const s = this.reliquarySprites[i];
-      const shd = this.reliquaryShadows[i];
-      const r = w.objects.reliquaries[i];
-      if (!r) {
-        s.visible = false;
-        shd.visible = false;
-        continue;
-      }
-      s.visible = true;
-      s.texture = this.reliquaryTex;
-      s.anchor.set(0.5, 0.9);
-      s.scale.set(RELIQUARY.drawHeight / this.reliquaryTex.height);
-      s.position.set(r.x, r.y);
-      s.zIndex = r.y;
-      shd.visible = true;
-      shd.position.set(r.x, r.y);
-      shd.scale.set((RELIQUARY.radius * 2.4) / 64);
     }
     const buffActive = w.shrineBuff !== null;
     const charging = { frac: 0, x: 0, y: 0 };
@@ -1181,7 +1176,15 @@ export class Renderer {
     const ex = w.events.explosions;
     for (let e = 0; e < ex.length; e += 3) this.spawnFx(ex[e], ex[e + 1], (ex[e + 2] * 2) / 96);
     const mt = w.events.meteors;
-    for (let e = 0; e < mt.length; e += 3) this.spawnFx(mt[e], mt[e + 1], (mt[e + 2] * 2) / 96);
+    for (let e = 0; e < mt.length; e += 3) {
+      const impact = this.meteorImpacts[this.meteorImpactNext];
+      this.meteorImpactNext = (this.meteorImpactNext + 1) % this.meteorImpacts.length;
+      impact.sprite.visible = true;
+      impact.x = mt[e];
+      impact.y = mt[e + 1];
+      impact.r = mt[e + 2];
+      impact.life = impact.max = 0.35;
+    }
     const hz = w.events.hazardHits;
     for (let e = 0; e < hz.length; e += 3) this.spawnFx(hz[e], hz[e + 1], (hz[e + 2] * 2) / 96);
     for (const f of this.fx) {
@@ -1194,6 +1197,20 @@ export class Renderer {
       const p = 1 - f.life / f.max;
       f.sprite.alpha = (1 - p) * fxAlpha;
       f.sprite.scale.set(f.grow * (0.35 + p * 0.5) * fxScale);
+    }
+
+    for (const impact of this.meteorImpacts) {
+      if (impact.life <= 0) continue;
+      impact.life -= dt;
+      if (impact.life <= 0) {
+        impact.sprite.visible = false;
+        continue;
+      }
+      const p = 1 - impact.life / impact.max;
+      const scale = ((impact.r * 2) / 96) * (0.6 + 0.5 * p);
+      impact.sprite.position.set(impact.x, impact.y);
+      impact.sprite.scale.set(scale);
+      impact.sprite.alpha = 1 - p;
     }
 
     this.updateDamageNumbers(w, dt);
@@ -1247,6 +1264,7 @@ export class Renderer {
   }
 
   private fxNext = 0;
+  private meteorImpactNext = 0;
   private spawnFx(x: number, y: number, size: number): void {
     const f = this.fx[this.fxNext];
     this.fxNext = (this.fxNext + 1) % MAX_FX;

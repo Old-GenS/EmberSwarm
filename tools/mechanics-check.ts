@@ -7,9 +7,9 @@ import { MAX_ENEMIES, MAX_GEMS, World, type Hazard, type Input } from '../src/si
 import { TUNING } from '../src/content/tuning';
 import { AFFIXES, AFFIX_ORDER, DASH, ELITE_HP_MUL, ENEMIES, HEROES } from '../src/content/defs';
 import { hpMulAt } from '../src/content/waves';
-import { OBJECT_CELL, RELIQUARY, SHRINE } from '../src/content/objects';
+import { FORMATION_EXTENT, OBJECT_CELL, SHRINE } from '../src/content/objects';
 import {
-  blockersAt,
+  formationAt,
   districtStyleAt, blockerPieceAt,
   objectCellKey,
   objectKindAt,
@@ -248,13 +248,12 @@ function director(): string | null {
     if (window) before.set(w.ealive);
     w.step(botInput(w));
     for (const text of w.events.banners) {
-      // Elite deaths and map objects add their own banners; this check only covers director events.
-      if (text === 'A reliquary falls') continue;
-      if (text.startsWith('Reliquary — ') || text.startsWith('Shrine of ')) continue;
+      // Shrines add their own banners; this check only covers director events.
+      if (text.startsWith('Shrine of ')) continue;
       seen.push({ text, time: w.time });
     }
     if (window && w.time > 570.1 && w.time < 599.9) {
-      for (let i = 0; i < MAX_ENEMIES; i++) if (!before[i] && w.ealive[i] && !ENEMIES[w.etype[i]].object) lullSpawns++;
+      for (let i = 0; i < MAX_ENEMIES; i++) if (!before[i] && w.ealive[i]) lullSpawns++;
     }
     w.clearEvents();
   }
@@ -1161,7 +1160,7 @@ function objectsPlace(): string | null {
       const pos = objectPositionAt(seed, cx, cy);
       const posAgain = objectPositionAt(seed, cx, cy);
       if (pos.x !== posAgain.x || pos.y !== posAgain.y) return `cell ${cx},${cy} position is not stable`;
-      if (kind === 'blocker' && JSON.stringify(blockersAt(seed, cx, cy)) !== JSON.stringify(blockersAt(seed, cx, cy))) {
+      if (kind === 'blocker' && JSON.stringify(formationAt(seed, cx, cy)) !== JSON.stringify(formationAt(seed, cx, cy))) {
         return `cell ${cx},${cy} blocker layout changed between reads`;
       }
       if (kind) occupied++;
@@ -1257,41 +1256,41 @@ function blockerShot(): string | null {
   return 'shot survived flying through a blocker';
 }
 
-function reliquaryBreak(): string | null {
-  const w = make(7);
-  w.weaponsEnabled = false;
-  w.hp = 10;
-  const cell = findObjectCell(7, 'reliquary');
-  if (!cell) return 'no reliquary cell found';
-  activateCell(w, cell);
-  const key = objectCellKey(cell.cx, cell.cy);
-  const reliquary = w.objects.reliquaries.find((r) => r.cellKey === key);
-  if (!reliquary || reliquary.slot < 0) return 'reliquary did not activate';
-  const slot = reliquary.slot;
-  // With no real enemy in range, auto-aim falls back to the reliquary so weapons can break it.
-  if (w.enemyCount - w.objectEnemyCount === 0 && w.nearestEnemy(2000) !== slot) return 'auto-aim did not fall back to the lone reliquary';
-  // A closer object enemy must never win the auto-aim pick.
-  const far = w.spawnEnemy(0, 100, w.px + 500, w.py);
-  if (w.nearestEnemy(2000) === slot) return 'nearestEnemy returned the reliquary';
-  if (w.nearestEnemy(2000) !== far) return 'nearestEnemy did not return the regular enemy';
-  const preGem = w.spawnGem(reliquary.x + 300, reliquary.y, 1);
-  const beforeHp = w.hp;
-  const killsBefore = w.kills;
-  w.damageEnemy(slot, 1e9, 0, 0, 'bolt');
-  if (w.kills !== killsBefore) return 'breaking a reliquary added a kill';
-  if (w.events.kills.length !== 0) return 'breaking a reliquary emitted a kill event';
-  if (w.ealive[slot]) return 'reliquary slot was not freed';
-  if (w.events.objectsBroken !== 1) return `objectsBroken ${w.events.objectsBroken}, expected 1`;
-  let cache = 0;
-  for (let g = 0; g < MAX_GEMS; g++) {
-    if (!w.galive[g]) continue;
-    if (Math.hypot(w.gx[g] - reliquary.x, w.gy[g] - reliquary.y) <= 50) cache++;
+function formations(): string | null {
+  const seed = 7;
+  const counts = new Set<number>();
+  const shapes = new Set<string>();
+  let blockers = 0;
+  for (let ring = 0; ring < 40 && blockers < 400; ring++) {
+    for (let cy = -ring; cy <= ring && blockers < 400; cy++) {
+      for (let cx = -ring; cx <= ring && blockers < 400; cx++) {
+        if (Math.max(Math.abs(cx), Math.abs(cy)) !== ring) continue;
+        if (objectKindAt(seed, cx, cy) !== 'blocker') continue;
+        blockers++;
+        const f = formationAt(seed, cx, cy);
+        counts.add(f.pieces.length);
+        shapes.add(f.shape);
+        for (let a = 0; a < f.pieces.length; a++) {
+          const pa = f.pieces[a];
+          if (Math.hypot(pa.x - f.anchorX, pa.y - f.anchorY) > FORMATION_EXTENT) {
+            return `cell ${cx},${cy} piece ${a} is outside FORMATION_EXTENT`;
+          }
+          if (Math.hypot(pa.x, pa.y) < 200) return `cell ${cx},${cy} piece ${a} is within 200 of the origin`;
+          for (let b = a + 1; b < f.pieces.length; b++) {
+            const pb = f.pieces[b];
+            const d = Math.hypot(pa.x - pb.x, pa.y - pb.y);
+            if (d < pa.r + pb.r + 20 - 1e-6) {
+              return `cell ${cx},${cy} pieces ${a}/${b} are ${d.toFixed(2)} apart, need ≥ ${(pa.r + pb.r + 20).toFixed(2)}`;
+            }
+          }
+        }
+      }
+    }
   }
-  const gotCache = cache >= RELIQUARY.cacheGems;
-  const gotHeal = w.hp > beforeHp;
-  const gotMagnet = preGem >= 0 && w.gpulled[preGem] === 1;
-  const rewards = [gotCache, gotHeal, gotMagnet].filter(Boolean).length;
-  if (rewards !== 1) return `expected exactly one reward, got cache=${gotCache} heal=${gotHeal} magnet=${gotMagnet}`;
+  if (blockers < 400) return `only ${blockers} blocker cells found`;
+  for (let n = 1; n <= 10; n++) if (!counts.has(n)) return `no formation with ${n} piece(s) among 400 blocker cells`;
+  if (!shapes.has('line')) return 'no line formation among 400 blocker cells';
+  if (!shapes.has('ring')) return 'no ring formation among 400 blocker cells';
   return null;
 }
 
@@ -1384,7 +1383,7 @@ const SCENARIOS: [string, () => string | null][] = [  ['chain', chain],
   ['blocker-player', blockerPlayer],
   ['blocker-enemy', blockerEnemy],
   ['blocker-shot', blockerShot],
-  ['reliquary-break', reliquaryBreak],
+  ['formations', formations],
   ['shrine-buff', shrineBuff],
 ];
 

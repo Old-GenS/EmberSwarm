@@ -6,10 +6,25 @@ export const OBJECT_CELL = 640;
 export const OBJECT_CHANCE = 0.75;
 
 /** Kind weights inside an occupied cell, in roll order. */
-export const OBJECT_WEIGHTS = { blocker: 0.45, reliquary: 0.35, shrine: 0.2 };
+export const OBJECT_WEIGHTS = { blocker: 0.6, shrine: 0.4 };
 
-/** A blocker cell holds one blocker, or two spaced this far apart in a hashed direction. */
-export const BLOCKER_GROUP = { twoChance: 0.5, spacingMin: 110, spacingMax: 150 };
+/** Probability that a blocker cell holds a formation of 1..10 pieces (salt 6). */
+export const FORMATION_COUNTS = [0.22, 0.22, 0.18, 0.12, 0.08, 0.06, 0.04, 0.03, 0.03, 0.02];
+
+/** Formation shape weights (salt 11); the rest are clusters. A line needs ≥ 4 pieces, a ring ≥ 6. */
+export const FORMATION_SHAPES = { line: 0.3, ring: 0.25 };
+
+/** No piece centre sits farther than this from the formation anchor. */
+export const FORMATION_EXTENT = 260;
+
+/** Edge-to-edge spacing between cluster pieces. */
+export const FORMATION_GAP = { min: 40, max: 90 };
+
+/** Edge-to-edge opening in a line's widened interior junction. */
+export const WALL_GAP = 90;
+
+/** Two opposite ring slots are left empty as entrances. */
+export const RING_GAP_SLOTS = 2;
 
 /** District size (world units). Districts are centred on the start, so the run begins mid-district. */
 export const DISTRICT_SIZE = 2400;
@@ -42,17 +57,6 @@ export const DISTRICT_THEMES = [
   { id: 'ossuary', pieces: [3, 11, 12] },
 ] as const;
 export const DISTRICT_SIGNATURE = 0.5;
-
-/** A breakable reliquary: a stationary object enemy that spills a reward when a weapon breaks it. */
-export const RELIQUARY = {
-  hp: 40,
-  radius: 18,
-  drawHeight: 48,
-  rewards: { cache: 0.45, heal: 0.3, magnet: 0.25 },
-  cacheGems: 5,
-  cachePerLevel: 4,
-  healFrac: 0.25,
-};
 
 /** A shrine charges while the player stands in it, then grants one timed stat buff. */
 export const SHRINE = {

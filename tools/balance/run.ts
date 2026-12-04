@@ -100,7 +100,7 @@ export function runOne(cfg: RunConfig): RunStats {
     b.killsM += w.kills - lastKills;
     b.spawnedM += w.spawned - lastSpawned;
     b.damageM += w.damageTaken - lastDamage;
-    const alive = w.enemyCount - w.objectEnemyCount;
+    const alive = w.enemyCount;
     b.aliveSum += alive;
     b.aliveSteps++;
     if (alive > b.alivePeak) b.alivePeak = alive;

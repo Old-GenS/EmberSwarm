@@ -45,7 +45,6 @@ export class SfxRouter {
     if (ev.fuses > 0) this.audio.sfx('fuse');
     if (ev.hazardHits.length > 0) this.audio.sfx('slam');
     if (ev.chests > 0) this.audio.sfx('chest');
-    if (ev.objectsBroken > 0) this.audio.sfx('chest');
     if (ev.shrinesCharged > 0) this.audio.sfx('toll');
     // Charging: a climbing bell each half second while a shrine fills; resets when it drains.
     let charge = 0;

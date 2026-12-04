@@ -56,10 +56,10 @@ specific mechanics wholesale.
   point to live elites and dropped chests.
 - The Shadowblade **rides a floating blade-board** (the painted units have no walk cycle).
 - A **Build screen** on pause shows the run's choices.
-- **No decorative map props (2026-12-03):** scattered scenery that doesn't block felt cluttered and
-  added nothing; it also hid the small embers. Map objects must do something (block, break, buff).
-- Map objects are sparse (about one in view) and each does something: blockers (district
-  landmarks), reliquaries, shrines.
+- **Map objects (2026-12-03):** no decorative props; no reliquaries; formations of 1–10 blockers;
+  shrines. Scattered scenery that doesn't block felt cluttered and hid the small embers, so map
+  objects are sparse (about one in view) and each must do something (block, buff). Blockers come in
+  varied formations (cluster, wall with a gap, ring with entrances), not single pieces.
 
 ### Status (2026-11-30)
 
@@ -108,10 +108,10 @@ timing) sit near their edges and swing with the seed set.
 - `src/content/pacts.ts` — the five pre-run pacts: id, name, burden and power boon (pure data;
   each raises the run's pact rank).
 - `src/content/objects.ts` — map-object data: cell size/chance and kind weights, blocker styles
-  (13 blocker pieces in four district themes, each with a signature landmark half the time: cathedral, graveyard, forge, ossuary; districts are centred on the start), reliquary reward values and shrine charge/buff values.
+  (13 blocker pieces in four district themes, each with a signature landmark half the time: cathedral, graveyard, forge, ossuary; districts are centred on the start), formation counts/shapes/extent/gaps, and shrine charge/buff values.
 - `src/sim/objects.ts` — deterministic hashed placement (own integer hash, never the sim `Rng`),
-  3×3-cell activation/deactivation, blocker collisions and enemy steering, reliquary rewards and
-  shrine charging/buffs.
+  3×3-cell activation/deactivation, 1–10-piece blocker formations (cluster, line with a gap, ring
+  with entrances), blocker collisions and enemy steering, and shrine charging/buffs.
 - `src/content/defs.ts` — heroes (Pyromancer, and the Shadowblade with its Shade Arc, Umbral Step
   and offer lean), enemies (including the Molten Warden and the five Ashen Reach
   behaviours), dash/imp-spit/charger/caster/bomber/crawler/clot constants, elite affix and
@@ -126,7 +126,7 @@ timing) sit near their edges and swing with the seed set.
   including orbit embers, novas, slash arcs, telegraphs, boss, bright relic chests, off-screen edge
   arrows for chests (gold) and live elites (red), charger lines, enemy ground patches, elite affix
   glows/warding auras, hero mounts (`MOUNTS`: the Shadowblade's blade-board with a wisp trail),
-  and map-object sprites (blockers, reliquaries, shrine altars and their charge rings, a dot arc that fills while charging, a swelling spirit flame and a capture burst).
+  and map-object sprites (blocker formations, shrine altars and their charge rings, a dot arc that fills while charging, a swelling spirit flame and a capture burst). Brimstone Bell meteors use a dedicated falling gold meteor with a trail and an impact burst that the effects budget never fades.
   Ember tiers by value (small ember, gold, glowing white-hot), enemy shots drawn above player fx
   with a dark rim, an effects budget that fades/shrinks player fx above 40 visible, and pooled
   `BitmapText` damage numbers (Off / Big targets / All, set on the Build screen or `?dmg=`).
@@ -166,7 +166,7 @@ Commands:
   reroll, banish, skip, chest rerolls and chest choice, plus Glass Ember, Hollow Crown, Wick of
   Haste, Martyr's Bell and Thorned Crown, the five pacts' burdens and boons, shade-arc,
   umbral-step, hero offer weights, Pyromancer parity, gem merging, object placement, districts,
-  blocker/player/enemy/shot collisions, reliquary breaking and shrine buffs; prints 59 lines.
+  blocker/player/enemy/shot collisions, formations and shrine buffs; prints 59 lines.
 - `npm test` = `npm run sim && npm run check:mechanics`.
 - `npm run balance`: headless balance harness. Flags `--seeds N` (default 20), `--seed-start N`
   (default 1; seeds are `N .. N+seeds-1`), `--jobs N` (default `min(4, cpus)`), `--hero ID`

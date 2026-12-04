@@ -1,26 +1,42 @@
-// Map objects: deterministic placement, activation around the player, blockers, reliquaries and
+// Map objects: deterministic placement, activation around the player, blocker formations and
 // shrines. Placement never touches the sim Rng (it hashes seed + cell + salt), so bot runs stay
 // byte-identical whether or not an object comes into view.
 import {
-  BLOCKER_GROUP,
   BLOCKER_STYLES,
   DISTRICT_SIGNATURE,
   DISTRICT_THEMES,
   DISTRICT_SIZE,
+  FORMATION_COUNTS,
+  FORMATION_EXTENT,
+  FORMATION_GAP,
+  FORMATION_SHAPES,
   OBJECT_CELL,
   OBJECT_CHANCE,
   OBJECT_WEIGHTS,
-  RELIQUARY,
+  RING_GAP_SLOTS,
   SHRINE,
+  WALL_GAP,
 } from '../content/objects';
-import { ENEMIES } from '../content/defs';
-import { hpMulAt } from '../content/waves';
 import type { World } from './world';
 
-export const RELIQUARY_TYPE = 9;
-
-export type ObjectKind = 'blocker' | 'reliquary' | 'shrine';
+export type ObjectKind = 'blocker' | 'shrine';
 export type ShrineKind = 'fury' | 'haste' | 'swift';
+export type FormationShape = 'cluster' | 'line' | 'ring';
+
+export interface FormationPiece {
+  x: number;
+  y: number;
+  r: number;
+  /** Index into BLOCKER_STYLES. */
+  style: number;
+}
+
+export interface Formation {
+  shape: FormationShape;
+  anchorX: number;
+  anchorY: number;
+  pieces: FormationPiece[];
+}
 
 export interface Blocker {
   x: number;
@@ -42,14 +58,6 @@ export interface ShrineObj {
   kind: ShrineKind | null;
 }
 
-export interface ReliquaryObj {
-  x: number;
-  y: number;
-  cellKey: string;
-  /** Enemy-pool slot of the object enemy, or -1 while it could not be spawned. */
-  slot: number;
-}
-
 interface ActiveCell {
   cx: number;
   cy: number;
@@ -57,7 +65,6 @@ interface ActiveCell {
   kind: ObjectKind;
   blockers: Blocker[];
   shrine: ShrineObj | null;
-  reliquary: ReliquaryObj | null;
 }
 
 /** Integer hash: Math.imul mixing of seed, two cell/district coordinates and a salt. */
@@ -80,10 +87,7 @@ export function objectCellKey(cx: number, cy: number): string {
 export function objectKindAt(seed: number, cx: number, cy: number): ObjectKind | null {
   if (cx === 0 && cy === 0) return null;
   if (unit(seed, cx, cy, 1) >= OBJECT_CHANCE) return null;
-  const roll = unit(seed, cx, cy, 2);
-  if (roll < OBJECT_WEIGHTS.blocker) return 'blocker';
-  if (roll < OBJECT_WEIGHTS.blocker + OBJECT_WEIGHTS.reliquary) return 'reliquary';
-  return 'shrine';
+  return unit(seed, cx, cy, 2) < OBJECT_WEIGHTS.blocker ? 'blocker' : 'shrine';
 }
 
 /** Centre-ish position of the one object in a cell (20%–80% across it on each axis). */
@@ -116,16 +120,161 @@ export function blockerPieceAt(seed: number, x: number, y: number): number {
   return pieces[1 + k];
 }
 
-/** One or two blockers for an occupied blocker cell. */
-export function blockersAt(seed: number, cx: number, cy: number): { x: number; y: number }[] {
-  const at = objectPositionAt(seed, cx, cy);
-  const out = [{ x: at.x, y: at.y }];
-  if (unit(seed, cx, cy, 6) < BLOCKER_GROUP.twoChance) {
-    const angle = unit(seed, cx, cy, 7) * Math.PI * 2;
-    const distance = BLOCKER_GROUP.spacingMin + unit(seed, cx, cy, 8) * (BLOCKER_GROUP.spacingMax - BLOCKER_GROUP.spacingMin);
-    out.push({ x: at.x + Math.cos(angle) * distance, y: at.y + Math.sin(angle) * distance });
+/** Piece count for a blocker cell, from the salt-6 distribution. */
+export function formationCountAt(seed: number, cx: number, cy: number): number {
+  let roll = unit(seed, cx, cy, 6);
+  for (let n = 0; n < FORMATION_COUNTS.length; n++) {
+    roll -= FORMATION_COUNTS[n];
+    if (roll < 0) return n + 1;
+  }
+  return FORMATION_COUNTS.length;
+}
+
+/** Shape for a blocker cell; lines need ≥ 4 pieces and rings ≥ 6, otherwise a cluster. */
+export function formationShapeAt(seed: number, cx: number, cy: number, count: number): FormationShape {
+  const roll = unit(seed, cx, cy, 11);
+  if (roll < FORMATION_SHAPES.line && count >= 4) return 'line';
+  if (roll < FORMATION_SHAPES.line + FORMATION_SHAPES.ring && count >= 6) return 'ring';
+  return 'cluster';
+}
+
+/** One piece, with the art and radius its position selects. */
+function formationPiece(seed: number, x: number, y: number): FormationPiece {
+  const style = blockerPieceAt(seed, x, y);
+  return { x, y, r: BLOCKER_STYLES[style].radius, style };
+}
+
+function withinExtent(piece: FormationPiece, ax: number, ay: number): boolean {
+  return Math.hypot(piece.x - ax, piece.y - ay) <= FORMATION_EXTENT;
+}
+
+function clusterFormation(seed: number, cx: number, cy: number, count: number, ax: number, ay: number): FormationPiece[] {
+  const pieces: FormationPiece[] = [formationPiece(seed, ax, ay)];
+  for (let n = 1; n < count; n++) {
+    let placed: FormationPiece | null = null;
+    for (let k = 0; k < 8 && !placed; k++) {
+      const base = pieces[hash(seed, cx, cy, 19 + k) % pieces.length];
+      const angle = unit(seed, cx, cy, 30 + k) * Math.PI * 2;
+      const gap = FORMATION_GAP.min + unit(seed, cx, cy, 40 + k) * (FORMATION_GAP.max - FORMATION_GAP.min);
+      // The candidate's radius depends on its art, which depends on its position; settle the
+      // fixed point so the final edge-to-edge gap is exact.
+      const cos = Math.cos(angle);
+      const sin = Math.sin(angle);
+      let dist = base.r + gap + 30;
+      let p = formationPiece(seed, base.x + cos * dist, base.y + sin * dist);
+      for (let it = 0; it < 8; it++) {
+        const next = base.r + p.r + gap;
+        const q = formationPiece(seed, base.x + cos * next, base.y + sin * next);
+        if (q.r === p.r) {
+          p = q;
+          break;
+        }
+        p = q;
+        dist = next;
+      }
+      if (!withinExtent(p, ax, ay)) continue;
+      let ok = true;
+      for (const other of pieces) {
+        if (Math.hypot(p.x - other.x, p.y - other.y) < p.r + other.r + FORMATION_GAP.min) {
+          ok = false;
+          break;
+        }
+      }
+      if (ok) placed = p;
+    }
+    if (placed) pieces.push(placed);
+  }
+  return pieces;
+}
+
+function lineFormation(seed: number, cx: number, cy: number, count: number, ax: number, ay: number): FormationPiece[] {
+  const angle = unit(seed, cx, cy, 20) * Math.PI * 2;
+  const dx = Math.cos(angle);
+  const dy = Math.sin(angle);
+  const junction = count >= 5 ? 1 + (hash(seed, cx, cy, 21) % (count - 2)) : -1;
+  const pieces: FormationPiece[] = new Array(count);
+  const odd = count % 2 === 1;
+  const mid = odd ? (count - 1) / 2 : count / 2 - 1;
+
+  /** Place the next piece outward from `prev`, settling art radius against position. */
+  const place = (prev: FormationPiece, i: number, sign: 1 | -1): FormationPiece => {
+    const extra = i === junction ? WALL_GAP : 0;
+    let dist = prev.r + 40 + extra;
+    let p = formationPiece(seed, prev.x + sign * dx * dist, prev.y + sign * dy * dist);
+    for (let it = 0; it < 24; it++) {
+      const need = prev.r + p.r + 20 + extra;
+      if (dist >= need - 1e-9) break;
+      dist = need;
+      p = formationPiece(seed, prev.x + sign * dx * dist, prev.y + sign * dy * dist);
+    }
+    // A style boundary can cycle the radius; add the largest possible jump and settle once more.
+    const need = prev.r + p.r + 20 + extra;
+    if (dist < need - 1e-9) {
+      dist = need + 24;
+      p = formationPiece(seed, prev.x + sign * dx * dist, prev.y + sign * dy * dist);
+    }
+    return p;
+  };
+
+  if (odd) {
+    pieces[mid] = formationPiece(seed, ax, ay);
+    for (let i = mid + 1; i < count; i++) pieces[i] = place(pieces[i - 1], i, 1);
+    for (let i = mid - 1; i >= 0; i--) pieces[i] = place(pieces[i + 1], i + 1, -1);
+  } else {
+    const rIndex = mid + 1;
+    const extra = rIndex === junction ? WALL_GAP : 0;
+    let span = 60;
+    let left = formationPiece(seed, ax, ay);
+    let right = left;
+    for (let it = 0; it < 24; it++) {
+      left = formationPiece(seed, ax - dx * (span / 2), ay - dy * (span / 2));
+      right = formationPiece(seed, ax + dx * (span / 2), ay + dy * (span / 2));
+      const need = left.r + right.r + 20 + extra;
+      if (span >= need - 1e-9) break;
+      span = need;
+    }
+    if (span < left.r + right.r + 20 + extra - 1e-9) {
+      span = left.r + right.r + 20 + extra + 24;
+      left = formationPiece(seed, ax - dx * (span / 2), ay - dy * (span / 2));
+      right = formationPiece(seed, ax + dx * (span / 2), ay + dy * (span / 2));
+    }
+    pieces[mid] = left;
+    pieces[rIndex] = right;
+    for (let i = rIndex + 1; i < count; i++) pieces[i] = place(pieces[i - 1], i, 1);
+    for (let i = mid - 1; i >= 0; i--) pieces[i] = place(pieces[i + 1], i + 1, -1);
+  }
+  return pieces.filter((p) => withinExtent(p, ax, ay));
+}
+
+function ringFormation(seed: number, cx: number, cy: number, count: number, ax: number, ay: number): FormationPiece[] {
+  const slots = count + RING_GAP_SLOTS;
+  const radius = Math.min(240, Math.max(140, count * 30));
+  const start = unit(seed, cx, cy, 22) * Math.PI * 2;
+  const entrance = hash(seed, cx, cy, 23) % slots;
+  const otherEntrance = (entrance + Math.floor(slots / 2)) % slots;
+  const out: FormationPiece[] = [];
+  for (let slot = 0; slot < slots; slot++) {
+    if (slot === entrance || slot === otherEntrance) continue;
+    const a = start + (slot / slots) * Math.PI * 2;
+    const p = formationPiece(seed, ax + Math.cos(a) * radius, ay + Math.sin(a) * radius);
+    if (withinExtent(p, ax, ay)) out.push(p);
   }
   return out;
+}
+
+/** The blocker formation in an occupied cell: 1–10 pieces in a cluster, line-with-a-gap or ring. */
+export function formationAt(seed: number, cx: number, cy: number): Formation {
+  const count = formationCountAt(seed, cx, cy);
+  const shape = formationShapeAt(seed, cx, cy, count);
+  const cellCentre = { x: (cx + 0.5) * OBJECT_CELL, y: (cy + 0.5) * OBJECT_CELL };
+  const anchor = count <= 4 ? objectPositionAt(seed, cx, cy) : cellCentre;
+  let pieces: FormationPiece[];
+  if (shape === 'line') pieces = lineFormation(seed, cx, cy, count, anchor.x, anchor.y);
+  else if (shape === 'ring') pieces = ringFormation(seed, cx, cy, count, anchor.x, anchor.y);
+  else pieces = clusterFormation(seed, cx, cy, count, anchor.x, anchor.y);
+  // The start stays clear: no piece may sit within 200 units of the world origin.
+  pieces = pieces.filter((p) => Math.hypot(p.x, p.y) >= 200);
+  return { shape, anchorX: anchor.x, anchorY: anchor.y, pieces };
 }
 
 export function shrineKindAt(seed: number, cx: number, cy: number): ShrineKind {
@@ -137,7 +286,6 @@ export class ObjectLayer {
   readonly seed: number;
   readonly blockers: Blocker[] = [];
   readonly shrines: ShrineObj[] = [];
-  readonly reliquaries: ReliquaryObj[] = [];
   private active = new Map<string, ActiveCell>();
   private spent = new Set<string>();
   private activationTimer = 0;
@@ -179,21 +327,12 @@ export class ObjectLayer {
   }
 
   private activate(w: World, cx: number, cy: number, key: string, kind: ObjectKind): void {
-    const cell: ActiveCell = { cx, cy, key, kind, blockers: [], shrine: null, reliquary: null };
+    const cell: ActiveCell = { cx, cy, key, kind, blockers: [], shrine: null };
     if (kind === 'blocker') {
-      for (const p of blockersAt(this.seed, cx, cy)) {
-        const style = blockerPieceAt(this.seed, p.x, p.y);
-        const blocker: Blocker = { x: p.x, y: p.y, r: BLOCKER_STYLES[style].radius, style, cellKey: key };
+      for (const p of formationAt(this.seed, cx, cy).pieces) {
+        const blocker: Blocker = { x: p.x, y: p.y, r: p.r, style: p.style, cellKey: key };
         this.blockers.push(blocker);
         cell.blockers.push(blocker);
-      }
-    } else if (kind === 'reliquary') {
-      const p = objectPositionAt(this.seed, cx, cy);
-      const slot = w.spawnEnemy(RELIQUARY_TYPE, hpMulAt(w.time), p.x, p.y);
-      if (slot >= 0) {
-        const reliquary: ReliquaryObj = { x: p.x, y: p.y, cellKey: key, slot };
-        this.reliquaries.push(reliquary);
-        cell.reliquary = reliquary;
       }
     } else {
       const p = objectPositionAt(this.seed, cx, cy);
@@ -215,27 +354,7 @@ export class ObjectLayer {
       if (at >= 0) this.shrines.splice(at, 1);
       cell.shrine = null;
     }
-    if (cell.reliquary) {
-      if (cell.reliquary.slot >= 0 && w.ealive[cell.reliquary.slot]) w.removeEnemySlot(cell.reliquary.slot);
-      const at = this.reliquaries.indexOf(cell.reliquary);
-      if (at >= 0) this.reliquaries.splice(at, 1);
-      cell.reliquary = null;
-    }
     this.active.delete(key);
-  }
-
-  /** Record a broken reliquary and return its cell, so the world can pay the reward. */
-  breakReliquary(slot: number): { cx: number; cy: number } | null {
-    for (const cell of this.active.values()) {
-      if (!cell.reliquary || cell.reliquary.slot !== slot) continue;
-      const at = this.reliquaries.indexOf(cell.reliquary);
-      if (at >= 0) this.reliquaries.splice(at, 1);
-      const out = { cx: cell.cx, cy: cell.cy };
-      cell.reliquary = null;
-      this.spent.add(cell.key);
-      return out;
-    }
-    return null;
   }
 
   private updateBuff(w: World, dt: number): void {
@@ -391,34 +510,4 @@ export function gemSpawnPosition(w: World, x: number, y: number): { x: number; y
     return { x: b.x + (dx / d) * (b.r + 6), y: b.y + (dy / d) * (b.r + 6) };
   }
   return { x, y };
-}
-
-/** Pay one reliquary reward, rolled from the cell (salt 5). */
-export function rewardReliquary(w: World, cx: number, cy: number, x: number, y: number): void {
-  const roll = unit(w.objects.seed, cx, cy, 5);
-  if (roll < RELIQUARY.rewards.cache) {
-    // cachePerLevel × level total across cacheGems embers, never below 1 each.
-    const n = RELIQUARY.cacheGems;
-    const total = Math.max(n, RELIQUARY.cachePerLevel * w.level);
-    const base = Math.floor(total / n);
-    const remainder = total - base * n;
-    for (let k = 0; k < n; k++) {
-      const angle = unit(w.objects.seed, cx, cy, 10 + k * 2) * Math.PI * 2;
-      const distance = unit(w.objects.seed, cx, cy, 11 + k * 2) * 40;
-      w.spawnGem(x + Math.cos(angle) * distance, y + Math.sin(angle) * distance, base + (k < remainder ? 1 : 0));
-    }
-    w.events.banners.push('Reliquary — embers spill out');
-  } else if (roll < RELIQUARY.rewards.cache + RELIQUARY.rewards.heal) {
-    w.heal(RELIQUARY.healFrac * w.stats.maxHp);
-    w.events.banners.push('Reliquary — warmth returns');
-  } else {
-    for (let g = 0; g < w.galive.length; g++) if (w.galive[g]) w.gpulled[g] = 1;
-    w.events.banners.push('Reliquary — the embers come to you');
-  }
-  w.events.objectsBroken++;
-}
-
-/** A reliquary is not an aim target: weapons skip it, players break it on purpose. */
-export function isObjectEnemy(type: number): boolean {
-  return ENEMIES[type].object === true;
 }

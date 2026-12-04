@@ -19,10 +19,8 @@ import {
   ObjectLayer,
   blockerAt,
   gemSpawnPosition,
-  isObjectEnemy,
   pushEnemyOutOfBlockers,
   resolvePlayerBlockers,
-  rewardReliquary,
   steerEnemyAroundBlockers,
   type ShrineKind,
 } from './objects';
@@ -122,7 +120,6 @@ export interface SimEvents {
   charges: number; // chargers that started a telegraph this frame
   fuses: number; // bombers that lit their fuse this frame
   rerolls: number; // level-up rerolls spent this frame
-  objectsBroken: number; // reliquaries broken this frame
   shrinesCharged: number; // shrines fully charged this frame
 }
 
@@ -145,10 +142,8 @@ export class World {
   /** Debug: no bolt/orbit/nova firing or damage when false. */
   weaponsEnabled = true;
 
-  /** Map objects currently in view (placement, blockers, shrines, reliquaries). */
+  /** Map objects currently in view (placement, blockers, shrines). */
   readonly objects: ObjectLayer;
-  /** Enemies alive that are map objects (excluded from the balance swarm average). */
-  objectEnemyCount = 0;
   /** Active shrine buff kind, or null; the HUD shows its remaining time. */
   shrineBuff: ShrineKind | null = null;
   shrineTimer = 0;
@@ -383,7 +378,6 @@ export class World {
     charges: 0,
     fuses: 0,
     rerolls: 0,
-    objectsBroken: 0,
     shrinesCharged: 0,
   };
 
@@ -504,7 +498,6 @@ export class World {
     e.charges = 0;
     e.fuses = 0;
     e.rerolls = 0;
-    e.objectsBroken = 0;
     e.shrinesCharged = 0;
   }
 
@@ -658,7 +651,6 @@ export class World {
     this.emass[i] = ENEMIES[type].mass;
     this.espit[i] = type === 0 ? this.rng.range(IMP_SPIT.minGap, IMP_SPIT.maxGap) : 0;
     this.ealive[i] = 1;
-    if (ENEMIES[type].object) this.objectEnemyCount++;
     this.alivePos[i] = this.aliveList.length;
     this.aliveList.push(i);
     this.enemyCount++;
@@ -673,13 +665,6 @@ export class World {
     const elite = this.eelite[i] === 1;
     const boss = i === this.bossSlot;
     const def = ENEMIES[type];
-    if (def.object) {
-      // A reliquary is scenery: no kill, gem, onEnemyKilled, slash heal or death nova.
-      const cell = this.objects.breakReliquary(i);
-      this.removeEnemySlot(i);
-      if (cell) rewardReliquary(this, cell.cx, cell.cy, x, y);
-      return;
-    }
     this.ealive[i] = 0;
     const pos = this.alivePos[i];
     const last = this.aliveList.pop()!;
@@ -718,26 +703,10 @@ export class World {
     }
     if (elite) {
       if (!this.enogem[i]) this.spawnGem(x, y, def.xp * 10);
-      this.events.banners.push('A reliquary falls');
       this.spawnChest(x, y);
     } else if (!this.enogem[i]) {
       this.spawnGem(x, y, def.xp);
     }
-  }
-
-  /** Free an enemy slot without kill effects (object despawn or a broken reliquary). */
-  removeEnemySlot(i: number): void {
-    if (!this.ealive[i]) return;
-    this.ealive[i] = 0;
-    const pos = this.alivePos[i];
-    const last = this.aliveList.pop()!;
-    if (pos < this.aliveList.length) {
-      this.aliveList[pos] = last;
-      this.alivePos[last] = pos;
-    }
-    this.enemyCount--;
-    if (ENEMIES[this.etype[i]].object) this.objectEnemyCount = Math.max(0, this.objectEnemyCount - 1);
-    this.eFree.push(i);
   }
 
   // ---------------------------------------------------------------- imp spit
@@ -1354,30 +1323,20 @@ export class World {
     }
   }
 
-  /** Nearest living foe in range; a reliquary only when no real enemy is in range. */
+  /** Nearest living foe in range. */
   nearestEnemy(maxDist: number): number {
     let best = -1;
     let bestD = maxDist * maxDist;
-    let obj = -1;
-    let objD = maxDist * maxDist;
     for (let k = 0; k < this.aliveList.length; k++) {
       const i = this.aliveList[k];
       const dx = this.ex[i] - this.px;
       const dy = this.ey[i] - this.py;
       const d = dx * dx + dy * dy;
-      if (isObjectEnemy(this.etype[i])) {
-        if (d < objD) {
-          objD = d;
-          obj = i;
-        }
-        continue;
-      }
       if (d < bestD) {
         bestD = d;
         best = i;
       }
     }
-    if (best < 0) best = obj;
     return best;
   }
 
