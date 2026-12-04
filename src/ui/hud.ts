@@ -35,7 +35,7 @@ function saveDamageMode(mode: DamageMode): void {
 
 const HERO_SUMMARIES: Record<string, string> = {
   pyromancer: 'Bolts of ember from afar.',
-  shadowblade: 'Close-range arcs; a dash that cuts.',
+  shadowblade: 'Close-range arcs; a double dash that cuts.',
 };
 
 /** Read the hero picked on the start screen; unknown/missing storage means Pyromancer. */
@@ -91,7 +91,7 @@ const BUILD_GROUPS: { kind: UpgradeDef['kind']; label: string }[] = [
 
 /** Named hero passives, written for the build screen. */
 const HERO_PASSIVES: Record<string, string> = {
-  'umbral-step': 'Umbral Step — dash cooldown ×0.6; dashing through foes cuts them',
+  'umbral-step': 'Umbral Step — two dash charges (press Space twice); dash cooldown ×0.6; dashing through foes cuts them',
 };
 
 /** Keys pressed this soon after a level-up or chest opens are ignored (they were meant for movement). */
@@ -585,6 +585,7 @@ export class Hud {
       ['Cooldowns', `×${w.stats.cooldownMul.toFixed(2)}`],
       ['Area', `×${w.stats.areaMul.toFixed(2)}`],
       ['Move speed', `${Math.round(w.hero.speed * w.stats.speedMul)}`],
+      ['Dash charges', `${w.dashChargesMax}`],
       ['Max health', `${Math.round(w.stats.maxHp)}`],
     ];
     if (w.stats.armour > 0) stats.push(['Armour', `${w.stats.armour}`]);
