@@ -67,7 +67,7 @@ export class AudioEngine {
     this.sfxBus.connect(this.master);
 
     this.reverb = ctx.createConvolver();
-    this.reverb.buffer = this.makeImpulse(2.8, 2.2);
+    this.reverb.buffer = this.makeImpulse(1.6, 2.2); // was 2.8 s; shorter tail, lighter convolution
     this.reverbGain = ctx.createGain();
     this.reverbGain.gain.value = 0.5;
     this.reverbGain.connect(this.reverb).connect(this.master);
@@ -78,7 +78,8 @@ export class AudioEngine {
     this.twTrim.gain.value = TONEWEFT_TRIM;
     this.twTrim.connect(this.musicBus);
     // Toneweft has its own reverb, so it goes straight to the music bus and skips ours.
-    this.tw = new Engine(ctx, { destination: this.twTrim, masterChain: false });
+    // Lighter live playback: a 1.6 s reverb tail instead of the style's 2.8 s, and no level meters.
+    this.tw = new Engine(ctx, { destination: this.twTrim, masterChain: false, reverbMaxSeconds: 1.6, meters: false });
     const sounds = parseSfx(sfxText);
     if (sounds.ok) {
       this.fx = new Sfx(ctx, { destination: this.sfxBus, reverb: this.sfxVerb });
@@ -87,7 +88,7 @@ export class AudioEngine {
       console.error('toneweft: could not parse sfx/emberswarm.sfx', sounds.errors);
     }
     if (ctx.state === 'suspended') await ctx.resume();
-    if (this.playing && this.currentTheme) this.startToneweft(this.currentTheme, this.boss);
+    if (this.playing && this.currentTheme && this.musicLevel > 0) this.startToneweft(this.currentTheme, this.boss);
   }
 
   private makeImpulse(duration: number, decay: number): AudioBuffer {
@@ -105,9 +106,18 @@ export class AudioEngine {
 
   /** Music level 0..1 (squared so on/off reuses the slider curve). */
   setMusicLevel(v: number) {
+    const wasOn = this.musicLevel > 0;
     this.musicLevel = v * v;
     if (!this.ctx) return;
     this.musicBus.gain.setTargetAtTime(0.22 * this.musicLevel, this.ctx.currentTime, 0.08);
+    // Music off stops synthesis (muting alone kept every voice rendering); on resumes the theme.
+    const isOn = this.musicLevel > 0;
+    if (wasOn && !isOn) {
+      this.tw?.pause();
+      this.twTheme = null;
+    } else if (!wasOn && isOn && this.playing && this.currentTheme) {
+      this.startToneweft(this.currentTheme, this.boss);
+    }
   }
   /** Sound-effect level 0..1, same curve. */
   setSfxLevel(v: number) {
@@ -136,7 +146,7 @@ export class AudioEngine {
     this.currentTheme = theme;
     this.boss = boss;
     this.playing = true;
-    if (!this.ctx) return;
+    if (!this.ctx || this.musicLevel <= 0) return;
     this.startToneweft(theme, boss);
   }
 

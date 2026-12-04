@@ -24,6 +24,6 @@
   },
   "dependencies": {
     "pixi.js": "8.23.0",
-    "toneweft": "github:Old-GenS/toneweft#06a405d8c6d535ea872e3282c471bf65c2c568e0"
+    "toneweft": "github:Old-GenS/toneweft#87324ee297be7bf6c1ffac88e749ae4937896b7d"
   }
 }
