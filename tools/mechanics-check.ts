@@ -529,6 +529,50 @@ function dashCooldown(): string | null {
   return extra === 1 ? null : `${extra} further dashes by 2.6 s, expected 1`;
 }
 
+function dashCharges(): string | null {
+  const sb = new World(1, 'shadowblade');
+  sb.directorEnabled = false;
+  sb.invulnerable = true;
+  sb.weaponsEnabled = false;
+  sb.step({ mx: 1, my: 0, dash: true });
+  sb.step({ mx: 1, my: 0, dash: true });
+  if (sb.events.dashes !== 2) return `Shadowblade raised ${sb.events.dashes} dash events on two consecutive steps, expected 2`;
+  if (sb.dashCharges !== 0) return `Shadowblade has ${sb.dashCharges} charges after two dashes, expected 0`;
+  sb.clearEvents();
+  sb.step({ mx: 1, my: 0, dash: true });
+  if (Number(sb.events.dashes) !== 0) return 'Shadowblade dashed a third time with no charges';
+
+  const expected = DASH.cooldown * sb.dashCooldownMul;
+  const tolerance = 2 / 60;
+  let steps = 0;
+  while (sb.dashCharges < 1 && steps < 240) {
+    sb.step(STILL);
+    steps++;
+  }
+  if (Number(sb.dashCharges) !== 1) return 'Shadowblade never got its first charge back';
+  if (Math.abs(steps / 60 - expected) > tolerance) {
+    return `first charge took ${(steps / 60).toFixed(3)} s, expected about ${expected.toFixed(2)} s`;
+  }
+  while (sb.dashCharges < 2 && steps < 480) {
+    sb.step(STILL);
+    steps++;
+  }
+  if (Number(sb.dashCharges) !== 2) return 'Shadowblade never got its second charge back';
+  if (Math.abs(steps / 60 - expected * 2) > tolerance) {
+    return `second charge took ${(steps / 60).toFixed(3)} s, expected about ${(expected * 2).toFixed(2)} s`;
+  }
+
+  const pyro = new World(1, 'pyromancer');
+  pyro.directorEnabled = false;
+  pyro.invulnerable = true;
+  pyro.weaponsEnabled = false;
+  pyro.step({ mx: 1, my: 0, dash: true });
+  pyro.step({ mx: 1, my: 0, dash: true });
+  if (pyro.dashChargesMax !== 1) return `Pyromancer holds ${pyro.dashChargesMax} charges, expected 1`;
+  if (pyro.events.dashes !== 1) return `Pyromancer dashed ${pyro.events.dashes} times in a row, expected 1`;
+  return null;
+}
+
 function charger(): string | null {
   const w = make(1, true);
   w.weaponsEnabled = false;
@@ -1348,6 +1392,7 @@ const SCENARIOS: [string, () => string | null][] = [  ['chain', chain],
   ['dash-move', dashMove],
   ['dash-invuln', dashInvuln],
   ['dash-cooldown', dashCooldown],
+  ['dash-charges', dashCharges],
   ['charger', charger],
   ['caster', caster],
   ['bomber', bomber],

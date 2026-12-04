@@ -142,8 +142,10 @@ export class Hud {
   private banner = $('#banner');
   private dashBtn = $('#dash-btn') as HTMLButtonElement;
   private dashPip = $('#dash-pip');
+  private dashDots = $('#dash-dots');
   private lastDashProgress = -1;
-  private lastDashReady: boolean | null = null;
+  private lastDashCharges = -1;
+  private lastDashChargesMax = -1;
   private boss = $('#boss');
   private bossFill = $('#boss-fill');
   private bossName = $('#boss-name');
@@ -699,17 +701,40 @@ export class Hud {
     $('#pause-btn').hidden = w.state !== 'playing';
     this.dashBtn.hidden = paused || w.state !== 'playing';
 
-    // Dash cooldown: touch ring and desktop pip. Only touch the DOM when the value changes.
+    // Dash refill ring and one pip per charge. Only touch the DOM when a value changes.
     const dashProgress = Math.max(0, Math.min(1, w.dashCooldown / (DASH.cooldown * w.dashCooldownMul)));
     const rounded = Math.round(dashProgress * 100) / 100;
     if (rounded !== this.lastDashProgress) {
       this.lastDashProgress = rounded;
       this.dashBtn.style.setProperty('--dash-progress', `${rounded}`);
     }
-    const dashReady = w.dashCooldown <= 0;
-    if (dashReady !== this.lastDashReady) {
-      this.lastDashReady = dashReady;
-      this.dashPip.classList.toggle('ready', dashReady);
+    if (w.dashChargesMax !== this.lastDashChargesMax) {
+      this.lastDashChargesMax = w.dashChargesMax;
+      this.dashPip.replaceChildren(
+        ...Array.from({ length: w.dashChargesMax }, () => {
+          const pip = document.createElement('span');
+          pip.className = 'dash-charge';
+          return pip;
+        }),
+      );
+      this.dashDots.replaceChildren(
+        ...Array.from({ length: w.dashChargesMax }, () => {
+          const dot = document.createElement('span');
+          dot.className = 'dash-dot';
+          return dot;
+        }),
+      );
+      this.dashDots.hidden = w.dashChargesMax <= 1;
+      this.lastDashCharges = -1;
+    }
+    if (w.dashCharges !== this.lastDashCharges) {
+      this.lastDashCharges = w.dashCharges;
+      for (let i = 0; i < this.dashPip.children.length; i++) {
+        this.dashPip.children[i].classList.toggle('ready', i < w.dashCharges);
+      }
+      for (let i = 0; i < this.dashDots.children.length; i++) {
+        this.dashDots.children[i].classList.toggle('ready', i < w.dashCharges);
+      }
     }
 
     if (w.state === 'levelup') {

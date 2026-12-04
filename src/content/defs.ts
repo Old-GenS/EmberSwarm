@@ -19,6 +19,8 @@ export interface HeroDef {
   startRanks: Record<string, number>;
   /** Named hero passive the sim implements by id, or null. */
   passive: string | null;
+  /** Dash charges the hero can hold; one refills at a time on the dash cooldown. */
+  dashCharges: number;
   /** Multiplier on each upgrade's offer weight; unlisted ids weigh 1. */
   offerWeights: Record<string, number>;
 }
@@ -52,6 +54,7 @@ export const HEROES: Record<string, HeroDef> = {
     armour: 0,
     startRanks: { 'ember-bolt': 1 },
     passive: null,
+    dashCharges: 1,
     offerWeights: {},
   },
   shadowblade: {
@@ -67,6 +70,7 @@ export const HEROES: Record<string, HeroDef> = {
     armour: TUNING.shadowblade.armour,
     startRanks: { 'shade-arc': 1 },
     passive: 'umbral-step',
+    dashCharges: 2,
     offerWeights: {
       'forked-flame': 0.4,
       splinter: 0.4,

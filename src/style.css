@@ -57,12 +57,13 @@ html, body {
 .hp-wrap { width: min(34vw, 220px); display: flex; flex-direction: column; gap: 4px; }
 #hp-bar { width: 100%; height: 12px; border: 1px solid rgba(255, 120, 120, 0.45); background: rgba(0, 0, 0, 0.6); border-radius: 2px; overflow: hidden; }
 #hp-fill { height: 100%; background: linear-gradient(90deg, #6b0f17, var(--blood), #e2484f); transform-origin: left; }
-#dash-pip {
-  width: 34px; height: 4px; border-radius: 2px;
+#dash-pip { display: flex; align-items: center; gap: 4px; }
+.dash-charge {
+  width: 15px; height: 4px; border-radius: 2px;
   background: rgba(255, 150, 90, 0.18); border: 1px solid rgba(255, 150, 90, 0.25);
   transition: background 0.15s ease, box-shadow 0.15s ease;
 }
-#dash-pip.ready {
+.dash-charge.ready {
   background: linear-gradient(90deg, var(--ember-deep), var(--ember), #ffd08a);
   box-shadow: 0 0 8px rgba(255, 140, 70, 0.65);
 }
@@ -192,6 +193,17 @@ html, body {
   background: radial-gradient(circle at 65% 35%, #fff4dc 0 10%, #ffd27a 30%, #ff8a4c 60%, #b3202a 100%);
   box-shadow: 0 0 12px rgba(255, 130, 60, 0.75);
 }
+/* One dot per charge, lit while that charge is in hand. Hidden for one-charge heroes. */
+#dash-dots {
+  position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%);
+  display: flex; gap: 3px; pointer-events: none;
+}
+#dash-dots[hidden] { display: none; }
+.dash-dot {
+  width: 4px; height: 4px; box-sizing: border-box; border-radius: 50%;
+  background: rgba(255, 150, 90, 0.2); border: 1px solid rgba(255, 150, 90, 0.4);
+}
+.dash-dot.ready { background: #ffb066; border-color: #ffd08a; box-shadow: 0 0 4px rgba(255, 140, 70, 0.8); }
 @media (pointer: coarse) { #dash-pip { display: none; } }
 
 /* ------------------------------------------------------------------ banner */

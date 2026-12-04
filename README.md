@@ -19,7 +19,7 @@ telegraphed attacks escalate while your build snowballs, until the Molten Warden
 ## What's in a run
 
 - **Heroes:** the Pyromancer (Ember Bolt from afar) and the Shadowblade (close-range Shade Arc,
-  rides a blade-board, a dash that cuts).
+  rides a blade-board, two dash charges that cut).
 - **Upgrades:** six weapons (one Shadowblade-only), six modifiers, nine stat boons and five resonances (combos unlocked
   by pairing upgrades), with reroll, banish and skip on every level-up.
 - **Enemies:** imps, hounds, brutes, chargers, casters, bombers, crawlers and clots; four elites with
@@ -37,7 +37,7 @@ telegraphed attacks escalate while your build snowballs, until the Molten Warden
 ```
 npm install
 npm run dev              # local dev server
-npm test                 # headless sim check + 59 mechanics checks
+npm test                 # headless sim check + 60 mechanics checks
 npm run balance          # balance harness: bots over seeded runs, 11 targets, HTML report
 npm run check:perf       # browser perf check
 npm run check:audio      # browser audio check

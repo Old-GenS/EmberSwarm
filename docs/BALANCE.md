@@ -69,7 +69,8 @@ move only these, only inside their ranges.
 
 Balance-relevant design constants (not knobs; changing them is a design decision): elite health
 5× a regular enemy of its type (`ELITE_HP_MUL`), elites move at least 95 units/s
-(`ELITE_MIN_SPEED`), the dash (110 units in 0.15 s, 0.25 s invulnerable, 2.5 s cooldown), the
+(`ELITE_MIN_SPEED`), the dash (110 units in 0.15 s, 0.25 s invulnerable, 2.5 s cooldown; the
+Shadowblade holds two charges and refills one at a time), the
 700 regular-enemy cap, pact burdens and boons (`src/content/pacts.ts`), relic boons and costs
 (`src/content/relics.ts`), and every upgrade's rank table (`src/sim/upgrades.ts`).
 
@@ -141,6 +142,7 @@ against the previous `main` printed `identical: yes`.
 | 2026-12-03 | (working tree) | Map objects: hashed blockers/reliquaries/shrines (0.75 occupancy, 45/35/20 kind weights), reliquary ember/heal/magnet rewards, shrine 30 s fury/haste/swift buffs, blocker collision and cover; `aliveAvg` excludes object enemies. No `tuning.ts` knobs changed | Seeds 1–20: Pyro 5 of 11 (T2/T3 95%, T6 1.6×, T9 41.0, T10 63.0, T11 27.8 s; T7 24.8, T8 80%); SB 5 of 11 (T2/T3 100%, T8 40%, T9 35.0, T10 62.0, T11 14.5 s; T6 1.3×, T7 92.1). Object rewards make builds snowball much harder and are the next balance finding |
 | 2026-12-03 | (working tree) | Blocker formations: 1–10 pieces per occupied cell (cluster, line with a gap, ring with entrances), kind weights 60/40 blocker/shrine, all reliquaries and their ember/heal/magnet rewards removed; Brimstone Bell meteor/impact readability is render-only. No `tuning.ts` knobs changed | Seeds 1–20: Pyro 9 of 11 (T3 70%, T9 level 25.0 fail; T5 105.4 s, T6 1.4×, T8 60%, T11 74.9 s); SB 6 of 11 (T2/T3 100%, T8 45%, T9 level 27.0, T11 43.0 s fail; T5 59.6 s, T6 1.4×, T7 447.2). Removing reliquary rewards pulled both heroes back toward the targets |
 | 2026-12-04 | (working tree) | Tuning pass: exposed `TUNING.shrine` and `shadowblade.speed`/`armour` (values unchanged, both 3-seed compares `identical: yes`), then `xpBase` 3→5, `xpLinear` 1.55→2.2, `xpPow` 1.2→1.25, `enemyDamageMul` 0.7→0.8, Shadowblade speed 170→150 and armour 1→0; shrine values and all other knobs unchanged | Held-out 101–120: Pyro **10 of 11** (T3 65% fail; T5 134.7 s, T6 1.4×, T8 55%, T9 22.0, T11 94.1 s); SB **9 of 11** (T8 20%, T9 23.0 fail; T2 55%, T3 50%, T5 91.8 s, T6 1.4×, T7 574.8, T11 65.3 s). Five further rounds tried steeper XP, `ownedWeight` 2/4 and more damage: all lost more passing targets than they fixed (details in `.handoff/report.md`) |
+| 2026-12-04 | (working tree) | Shadowblade double dash: two dash charges, one refills at a time on the normal cooldown (1.5 s for him); every dash keeps the same distance, invulnerability, trail and Umbral Step cut. Pyromancer keeps one charge and its 3-seed compare prints `identical: yes`. No tuning | Held-out 101–120 Shadowblade: **7 of 11** (T6 1.5×, T8 25%, T9 23.0 fail; T1 72.9 s, T2 70%, T3 60%, T4 265.1 s, T5 102.0 s, T7 595.4, T10 38.5, T11 66.1 s) |
 
 ## Open findings
 

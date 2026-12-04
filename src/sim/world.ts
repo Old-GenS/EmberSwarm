@@ -161,8 +161,12 @@ export class World {
   aimY = 0;
   hp: number;
   iframes = 0;
-  /** Seconds until a dash can be started again (public: the HUD draws it). */
+  /** Seconds until the next dash charge refills (public: the HUD draws it). */
   dashCooldown = 0;
+  /** Dash charges in hand; a dash needs at least one. */
+  dashCharges = 1;
+  /** Dash charges this hero can hold; one refills at a time on the cooldown. */
+  dashChargesMax = 1;
   /** Seconds of dash movement left. */
   dashTime = 0;
   /** Seconds of dash invulnerability left. */
@@ -394,6 +398,8 @@ export class World {
     this.relicRng = new Rng(seed ^ 0x5eed);
     this.objects = new ObjectLayer(seed);
     this.hero = HEROES[heroId] ?? HEROES.pyromancer;
+    this.dashChargesMax = this.hero.dashCharges;
+    this.dashCharges = this.dashChargesMax;
     this.ranks = { ...this.hero.startRanks };
     // Umbral Step folds into the same multiplier relic dash costs use, so the
     // HUD cooldown ring (DASH.cooldown × dashCooldownMul) stays truthful.
@@ -504,7 +510,16 @@ export class World {
   // ---------------------------------------------------------------- player
 
   private movePlayer(input: Input, dt: number): void {
-    if (this.dashCooldown > 0) this.dashCooldown -= dt;
+    if (this.dashCooldown > 0) {
+      this.dashCooldown -= dt;
+      // Refill one charge at a time; carry the overshoot into the next charge.
+      if (this.dashCooldown <= 0 && this.dashCharges < this.dashChargesMax) {
+        this.dashCharges++;
+        if (this.dashCharges < this.dashChargesMax) {
+          this.dashCooldown += DASH.cooldown * this.dashCooldownMul;
+        }
+      }
+    }
     if (this.dashInvuln > 0) this.dashInvuln -= dt;
 
     let mx = input.mx;
@@ -515,7 +530,7 @@ export class World {
       my /= len;
     }
 
-    if (input.dash && this.dashCooldown <= 0 && this.state === 'playing') {
+    if (input.dash && this.dashCharges >= 1 && this.state === 'playing') {
       if (mx !== 0 || my !== 0) {
         const d = Math.sqrt(mx * mx + my * my) || 1;
         this.dashDirX = mx / d;
@@ -526,7 +541,10 @@ export class World {
       }
       this.dashTime = DASH.duration;
       this.dashInvuln = DASH.invuln;
-      this.dashCooldown = DASH.cooldown * this.dashCooldownMul;
+      this.dashCharges--;
+      // Start the refill only if it is idle; spending a second charge must not
+      // restart the running timer.
+      if (this.dashCooldown <= 0) this.dashCooldown = DASH.cooldown * this.dashCooldownMul;
       this.dashTrailAcc = 0;
       this.dashHit.clear();
       this.events.dashes++;

@@ -55,6 +55,8 @@ specific mechanics wholesale.
   (minimum speed 95), the big-target multiplier applies to the boss only, and red/gold edge arrows
   point to live elites and dropped chests.
 - The Shadowblade **rides a floating blade-board** (the painted units have no walk cycle).
+- The Shadowblade **has two dash charges**: he can dash twice in a row, and one charge refills at a
+  time on his normal dash cooldown.
 - A **Build screen** on pause shows the run's choices.
 - **Map objects (2026-12-03):** no decorative props; no reliquaries; formations of 1–10 blockers;
   shrines. Scattered scenery that doesn't block felt cluttered and hid the small embers, so map
@@ -84,7 +86,7 @@ timing) sit near their edges and swing with the seed set.
 ## Project layout
 
 - `src/sim/` — the simulation: `world.ts` (pooled typed-array entities, spatial grid, player,
-  dash state and invulnerability, enemies, five enemy behaviours — charger telegraph/dash, caster
+  dash charges/state and invulnerability, enemies, five enemy behaviours — charger telegraph/dash, caster
   fan, bomber fuse, crawler ground patches, clot split — bullets, enemy shots, hazards, chests,
   burn, meteors, burning patches, elite affixes (haste, molten trail, warding aura, death nova),
   XP gems (nearby unpulled embers merge every 0.5 s, preserving value), level-ups (reroll/banish/skip charges and the banished list), chest relic choices
@@ -136,7 +138,7 @@ timing) sit near their edges and swing with the seed set.
   (R/B/X, Escape cancels banish mode; held keys and keys pressed in the first 0.3 s are ignored), chest relic-choice overlay (click or 1–3), relic pills under
   the HP bar and the full Build screen on pause (hero, upgrades grouped with rank pips and
   current-rank text, relics, pacts, stats), banners, boss bar, dash
-  cooldown ring/pip, pause
+  cooldown ring/pips, pause
   (Esc/P/Tab/I or the touch pause button), sound/music toggles, death and victory screens with a
   compact build summary, and the
   start screen with hero cards and pact toggles (skipped by `?debug`, `?bot`, `?god` or `?seed`).
@@ -166,7 +168,7 @@ Commands:
   reroll, banish, skip, chest rerolls and chest choice, plus Glass Ember, Hollow Crown, Wick of
   Haste, Martyr's Bell and Thorned Crown, the five pacts' burdens and boons, shade-arc,
   umbral-step, hero offer weights, Pyromancer parity, gem merging, object placement, districts,
-  blocker/player/enemy/shot collisions, formations and shrine buffs; prints 59 lines.
+  blocker/player/enemy/shot collisions, formations and shrine buffs; prints 60 lines.
 - `npm test` = `npm run sim && npm run check:mechanics`.
 - `npm run balance`: headless balance harness. Flags `--seeds N` (default 20), `--seed-start N`
   (default 1; seeds are `N .. N+seeds-1`), `--jobs N` (default `min(4, cpus)`), `--hero ID`

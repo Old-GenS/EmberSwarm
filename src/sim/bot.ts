@@ -285,7 +285,7 @@ export function skilledInput(w: World): Input {
 
 /** Dash when a hazard is about to land on us or the best move is still highly dangerous. */
 function wantsDash(w: World, bestScore: number): boolean {
-  if (w.dashCooldown > 0) return false;
+  if (w.dashCharges < 1) return false;
   if (bestScore >= DASH_DANGER_SCORE) return true;
   for (const h of w.hazards) {
     if (!h.alive || h.damage <= 0) continue;
