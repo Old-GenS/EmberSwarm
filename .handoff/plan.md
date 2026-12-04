@@ -1,90 +1,63 @@
-# Emberswarm: blocker formations, remove reliquaries, readable Brimstone Bell
+# Emberswarm: tuning pass after map objects (both heroes)
 
 ## Goal
 
-Playtest changes to the map objects and the Brimstone Bell. Read `AGENTS.md` first.
-1. Remove reliquaries completely; occupied object cells become blocker formations or shrines.
-2. Blocker cells hold formations of 1–10 pieces in varied shapes (cluster, wall with a gap, ring
-   with entrances) instead of 1–2 pieces.
-3. Brimstone Bell meteors are readable in a crowded fight: a distinct falling meteor and an impact
-   burst that the effects budget never fades.
+On seeds 1–20 the Pyromancer passes 9 of 11 (fails T3 skilled win 70%, T9 level 25 at 6:00) and the
+Shadowblade 6 of 11 (fails T2 reach 100%, T3 win 100%, T8 45%, T9 level 27, T11 fastest boss kill
+43 s). Read `AGENTS.md` and `docs/BALANCE.md` first. First expose four more knobs without changing
+any value (byte-identical runs), then tune on held-out seeds so both heroes pass as many targets as
+possible, keeping every target that passes today passing.
 
 ## Files to touch
 
-- `src/content/objects.ts`, `src/content/defs.ts`
-- `src/sim/objects.ts`, `src/sim/world.ts`, `src/sim/weapons.ts`, `src/sim/bot.ts`
-- `src/render/renderer.ts`
-- `tools/mechanics-check.ts`, `tools/balance/run.ts`
-- `public/assets/objects/reliquary.webp` → `git mv` to `art/candidates/reliquary.webp`
-- `AGENTS.md`, `README.md`, `docs/BALANCE.md`
+- `src/content/tuning.ts` — new knobs (Step 2) and tuned values.
+- `src/content/objects.ts`, `src/sim/objects.ts` — shrine buffs read from `TUNING.shrine`; shrine
+  banners built from the values.
+- `src/content/defs.ts` — Shadowblade `speed` and `armour` read from `TUNING.shadowblade`.
+- `docs/BALANCE.md` — Knobs table, Current result (both heroes), History row, Open findings.
 
 ## Steps
 
-1. `npm ci`. Read `AGENTS.md`, `src/content/objects.ts`, `src/sim/objects.ts`, the object parts of
-   `src/sim/world.ts`, `src/sim/bot.ts`, `src/render/renderer.ts`, `tools/mechanics-check.ts`.
-2. **Remove reliquaries.** Delete `RELIQUARY`, the `reliquary` enemy (index 9 in `ENEMIES`, the last
-   entry) and `EnemyDef.object`, reliquary placement/activation/reward code, the world's object-enemy
-   death branch, `objectEnemyCount`, `isObjectEnemy` and every use (auto-aim in `world.ts` and
-   `weapons.ts` goes back to plain nearest enemy), the bot's reliquary detour, the renderer's
-   reliquary pool, reliquary banners, the `reliquary-break` mechanics check and the director check's
-   reliquary/object exclusions that no longer apply, and `objectEnemyCount` in `tools/balance/run.ts`.
-   Keep `events.objectsBroken` only if still used; otherwise remove it and its `sfx-router` line.
-3. **Weights:** `OBJECT_WEIGHTS = { blocker: 0.6, shrine: 0.4 }`. `OBJECT_CHANCE` stays 0.75.
-4. **Formations** (replace `BLOCKER_GROUP` and `blockersAt`; all randomness from the existing cell
-   hash, never the sim `Rng`):
-   - Add to `src/content/objects.ts`:
-     `FORMATION_COUNTS = [0.22, 0.22, 0.18, 0.12, 0.08, 0.06, 0.04, 0.03, 0.03, 0.02]` (probability of
-     1..10 pieces, salt 6), `FORMATION_SHAPES = { line: 0.3, ring: 0.25 }` (salt 11; the rest is
-     cluster; `line` needs ≥ 4 pieces and `ring` ≥ 6, otherwise cluster),
-     `FORMATION_EXTENT = 260` (no piece centre farther than this from the anchor),
-     `FORMATION_GAP = { min: 40, max: 90 }` (edge-to-edge spacing in clusters),
-     `WALL_GAP = 90` (edge-to-edge opening in a line), `RING_GAP_SLOTS = 2`.
-   - Anchor: the existing hashed cell position when the formation has ≤ 4 pieces; the cell centre
-     when it has ≥ 5.
-   - Piece art: each piece picks its own art with `blockerPieceAt(seed, x, y)` at its position, and
-     its radius from `BLOCKER_STYLES`.
-   - `cluster`: the first piece at the anchor; each next piece tries up to 8 hashed angles around a
-     hashed existing piece at distance `rA + rB + gap` (gap hashed in `FORMATION_GAP`); accept the
-     first spot that is at least `rA + rB + FORMATION_GAP.min` from every placed piece and within
-     `FORMATION_EXTENT`; skip the piece if none fits.
-   - `line`: pieces along a hashed direction through the anchor, centred on it, neighbours spaced
-     `rA + rB + 20` centre-to-centre; when the count is ≥ 5, one hashed interior junction is widened
-     by `WALL_GAP`. Pieces beyond `FORMATION_EXTENT` are dropped.
-   - `ring`: `count + RING_GAP_SLOTS` evenly spaced slots on a circle of radius
-     `min(240, max(140, count × 30))` around the anchor; skip two opposite slots (the entrances);
-     place the pieces in the rest.
-   - No piece within 200 of the world origin (the start stays clear); cell (0, 0) stays empty.
-   - Blocker sprite pool: 96. Activation (±1 cells active, ±2 torn down) is unchanged.
-5. **Brimstone Bell readability** (renderer only; sim timing and damage unchanged):
-   - Falling meteor: a dedicated sprite per meteor slot using the white `spiritTex` tinted
-     `0xffd27a`, scale 2.2, falling from 260 world units above the marker to the marker over the
-     meteor's remaining time, plus three trail sprites above it (offsets 18/36/54, alpha 0.5/0.3/0.15,
-     scale 1.6/1.2/0.9). Replace the current orb.
-   - Impact: a dedicated pool of 12 impact sprites (fire-burst fx texture, additive), scaled to the
-     blast radius, 0.35 s life, alpha 1 → 0, growing 0.6 → 1.1 of radius, **not** subject to the
-     effects budget (`fxAlpha`/`fxScale`). Stop sending meteor impacts through `spawnFx`.
-   - Marker: in the last 0.12 s before impact its alpha rises to 0.85.
-6. `tools/mechanics-check.ts`: add `formations` (seed 7, scan cells until 400 blocker cells: every
-   count 1..10 occurs, both `line` and `ring` occur; no two pieces of one formation closer than
-   `rA + rB + 20`; every piece within `FORMATION_EXTENT` of its anchor; no piece within 200 of the
-   origin). Remove `reliquary-break`. Report the new printed line count.
-7. Docs: update `AGENTS.md` (Project layout object entries, the map-object playtest decision:
-   "no reliquaries; formations of 1–10 blockers; shrines"), `README.md` feature bullet,
-   `docs/BALANCE.md` History row and Current result tables from Acceptance 5.
-8. `npm run build`, then `node tools/perf-check.mjs --only desktop-bot --seconds 25 --shots .handoff/shots`.
+1. `npm ci`. Make the reference before any change:
+   `npm run balance -- --seeds 3 --jobs 3 --out /tmp/ref-p.json` and
+   `npm run balance -- --hero shadowblade --seeds 3 --jobs 3 --out /tmp/ref-s.json`.
+2. **Expose knobs, values unchanged** (each with an `allowed range` comment like the others):
+   - `TUNING.shrine = { fury: 1.3, haste: 0.75, swift: 1.25, buffTime: 30 }` with ranges fury
+     1.15–1.3, haste 0.75–0.88, swift 1.1–1.25, buffTime 15–30. `SHRINE.buffs`/`SHRINE.buffTime`
+     come from it. The three shrine banners are built from the values (e.g. fury 1.3 →
+     `+30% damage`, haste 0.75 → `+33% attack speed` = `round((1/haste − 1) × 100)`, swift 1.25 →
+     `+25% speed`, and `for N s` from `buffTime`).
+   - `TUNING.shadowblade.speed = 170` (range 150–170) and `TUNING.shadowblade.armour = 1`
+     (range 0–1, integer) used by the Shadowblade hero entry in `defs.ts`.
+   - Then `npm run balance -- --seeds 3 --jobs 3 --compare /tmp/ref-p.json --out /tmp/c-p.json`
+     and the Shadowblade equivalent against `/tmp/ref-s.json` must both print `identical: yes`.
+3. **Tune.** Only these knobs may change, each within its allowed range: `xpBase`, `xpLinear`,
+   `xpPow`, `ownedWeight`, `rateMul`, `hpMulScale`, `enemyDamageMul`, `bossHp`, the nine
+   `bigTargetMul` values, every `TUNING.shadowblade` knob, and every `TUNING.shrine` knob.
+   Everything else is frozen (object frequency, formations, weights and every design value in
+   `src/content/objects.ts` and `defs.ts` stay as they are).
+   Each round run **both** heroes on held-out seeds:
+   `npm run balance -- --seed-start 101 --seeds 16 --jobs 3 --out /tmp/p-N.json` and
+   `npm run balance -- --hero shadowblade --seed-start 101 --seeds 16 --jobs 3 --out /tmp/s-N.json`.
+   Priority: keep every target that passes today passing for both heroes; then the Shadowblade's
+   T3/T2 (he is too safe), T9 for both, T11 and T8 for the Shadowblade, T3 for the Pyromancer.
+   Start with the Shadowblade-only knobs for his survival, and the XP curve for T9 (it moves both
+   heroes, so check both each round). Log every round (changed knobs → both heroes' T1–T11) in the
+   report. **At most 6 rounds.**
+4. Final: the same two commands with `--seeds 20`, `--out balance-report/tune6-pyro.json` and
+   `--out balance-report/tune6-sb.json`. Update `docs/BALANCE.md` with the final knob values and both
+   tables.
 
 ## Acceptance
 
 1. `npm ci` exits 0.
 2. `npm run build` exits 0.
-3. `npm test` exits 0; every mechanics line is `ok`; `grep -rn -i reliquar src tools` prints nothing.
-4. `npm run check:perf` exits 0 (stress cpu p50 ≤ 10 ms); report the table.
-5. `npm run balance -- --seeds 20 --jobs 3 --out balance-report/form-pyro.json` and
-   `npm run balance -- --hero shadowblade --seeds 20 --jobs 3 --out balance-report/form-sb.json`
-   exit 0; report both T1–T11 tables (findings, not something to fix).
-6. `.handoff/shots/desktop-bot.png` exists.
-7. `git status --short` lists only files from Files to touch, the two `balance-report/form-*` files
-   and `.handoff/`.
+3. `npm test` exits 0 (every mechanics line `ok`).
+4. Step 2's two compares printed `identical: yes` (quote them in the report).
+5. Both final 20-seed held-out commands exit 0; report both tables and the final knob table with
+   every changed knob inside its range.
+6. `git status --short` lists only files from Files to touch, the two `balance-report/tune6-*`
+   files and `.handoff/`.
 
 ## Parallel work
 
@@ -93,15 +66,17 @@ None — do it sequentially.
 ## Constraints
 
 - Do not commit, push, or switch branches.
-- Do not change `src/content/tuning.ts` or balance targets. No tuning in this chunk.
-- Before each balance or perf run, append one line to `.handoff/progress.log`.
-- The only checks to run are the Acceptance commands and Step 8. If something outside Acceptance
-  fails, note it in the report and finish.
+- Only the knobs in Step 3 may change, only within range. Never meet a target by removing, hiding,
+  shrinking or making rare the feature it measures. A failing target is an acceptable outcome; a
+  bent game is not.
+- Never run balance on seeds 1–20. Before each balance run, append one line to
+  `.handoff/progress.log`.
+- The only checks to run are the Acceptance commands and the tuning rounds.
 
 ## Out of scope
 
-- New art or sounds, shrine changes, district themes, minimap.
+- Code changes beyond Step 2, new knobs beyond Step 2, targets, bots, the harness.
 
 ## If blocked
 
-Stop and report what failed, with the command output.
+Keep the best values by the priority above, report per-round values, and stop.

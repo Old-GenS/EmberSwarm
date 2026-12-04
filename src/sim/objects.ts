@@ -449,15 +449,16 @@ export class ObjectLayer {
   private startBuff(w: World, kind: ShrineKind): void {
     w.shrineBuff = kind;
     w.shrineTimer = SHRINE.buffTime;
+    const forTime = `for ${SHRINE.buffTime} s`;
     if (kind === 'fury') {
       w.stats.damageMul *= SHRINE.buffs.fury;
-      w.events.banners.push('Shrine of Fury — +30% damage for 30 s');
+      w.events.banners.push(`Shrine of Fury — +${Math.round((SHRINE.buffs.fury - 1) * 100)}% damage ${forTime}`);
     } else if (kind === 'haste') {
       w.stats.cooldownMul *= SHRINE.buffs.haste;
-      w.events.banners.push('Shrine of Haste — +33% attack speed for 30 s');
+      w.events.banners.push(`Shrine of Haste — +${Math.round((1 / SHRINE.buffs.haste - 1) * 100)}% attack speed ${forTime}`);
     } else {
       w.stats.speedMul *= SHRINE.buffs.swift;
-      w.events.banners.push('Shrine of Swiftness — +25% speed for 30 s');
+      w.events.banners.push(`Shrine of Swiftness — +${Math.round((SHRINE.buffs.swift - 1) * 100)}% speed ${forTime}`);
     }
   }
 }

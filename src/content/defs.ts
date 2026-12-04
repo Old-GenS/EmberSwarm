@@ -62,9 +62,9 @@ export const HEROES: Record<string, HeroDef> = {
     sprite: 'shadowblade',
     height: 58,
     radius: 12,
-    speed: 170,
+    speed: TUNING.shadowblade.speed,
     maxHp: TUNING.shadowblade.maxHp,
-    armour: 1,
+    armour: TUNING.shadowblade.armour,
     startRanks: { 'shade-arc': 1 },
     passive: 'umbral-step',
     offerWeights: {

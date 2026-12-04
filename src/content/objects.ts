@@ -1,4 +1,5 @@
 // Map-object design values. Pure data, no DOM.
+import { TUNING } from './tuning';
 
 /** World units per placement cell. */
 export const OBJECT_CELL = 640;
@@ -63,7 +64,7 @@ export const SHRINE = {
   radius: 70,
   charge: 3,
   drain: 1,
-  buffTime: 30,
+  buffTime: TUNING.shrine.buffTime,
   drawHeight: 70,
-  buffs: { fury: 1.3, haste: 0.75, swift: 1.25 },
+  buffs: { fury: TUNING.shrine.fury, haste: TUNING.shrine.haste, swift: TUNING.shrine.swift },
 };

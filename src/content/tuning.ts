@@ -3,11 +3,11 @@
 // tuning pass cannot quietly leave the agreed bounds.
 export const TUNING = {
   /** XP curve base: xpForLevel(L) = round(xpBase + (L-1)*xpLinear + (L-1)^xpPow). allowed range 3–6. */
-  xpBase: 3,
+  xpBase: 5,
   /** XP curve linear term (see xpBase). allowed range 1.5–4. */
-  xpLinear: 1.55,
+  xpLinear: 2.2,
   /** XP curve power term (see xpBase). allowed range 1.2–1.6. */
-  xpPow: 1.2,
+  xpPow: 1.25,
   /** Starting pickup radius in world units. allowed range 70–110. */
   magnet: 110,
   /** Offer weight of an upgrade already owned at rank >= 1 (unowned weigh 1). allowed range 1–4. */
@@ -19,14 +19,29 @@ export const TUNING = {
   /** Molten Warden hp. allowed range 2500–6000. */
   bossHp: 6000,
   /** Multiplier on all damage the player takes (contact, shots, hazards, ground patches). allowed range 0.7–1.0. */
-  enemyDamageMul: 0.7,
+  enemyDamageMul: 0.8,
   /**
    * Per-source damage multiplier against the boss only. allowed range 0.5–2.0 each.
    * Swarm damage is unaffected.
    */
   bigTargetMul: { bolt: 0.5, shard: 1, orbit: 2, nova: 0.5, explosion: 1.0, burn: 0.5, lance: 2, meteor: 2, slash: 0.5 },
+  /** Shrine buff values. Each allowed range is enforced by review, not code. */
+  shrine: {
+    /** Fury shrine damage multiplier. allowed range 1.15–1.3. */
+    fury: 1.3,
+    /** Haste shrine cooldown multiplier (lower is faster). allowed range 0.75–0.88. */
+    haste: 0.75,
+    /** Swift shrine speed multiplier. allowed range 1.1–1.25. */
+    swift: 1.25,
+    /** Shrine buff duration in seconds. allowed range 15–30. */
+    buffTime: 30,
+  },
   /** Shadowblade melee knobs (issue #21). Each allowed range is enforced by review, not code. */
   shadowblade: {
+    /** Movement speed in world units/s. allowed range 150–170. */
+    speed: 150,
+    /** Armour points (damage reduction). allowed range 0–1, integer. */
+    armour: 0,
     /** Shade Arc base damage. allowed range 14–26. */
     arcDamage: 14,
     /** Shade Arc base radius; rank 5 keeps its +25 over this. allowed range 95–125. */

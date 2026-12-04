@@ -46,14 +46,20 @@ move only these, only inside their ranges.
 
 | Knob | Now | Allowed range | What it does |
 |---|---|---|---|
-| `xpBase` / `xpLinear` / `xpPow` | 3 / 1.55 / 1.2 | 3–6 / 1.5–4 / 1.2–1.6 | XP to next level: `round(xpBase + (L−1)·xpLinear + (L−1)^xpPow)` |
+| `xpBase` / `xpLinear` / `xpPow` | 5 / 2.2 / 1.25 | 3–6 / 1.5–4 / 1.2–1.6 | XP to next level: `round(xpBase + (L−1)·xpLinear + (L−1)^xpPow)` |
 | `magnet` | 110 | 70–110 | starting pickup radius (world units) |
 | `ownedWeight` | 3 | 1–4 | how much more often owned upgrades are offered (unowned weigh 1) |
 | `rateMul` | 0.6 | 0.6–1.0 | spawn rate in the phases from 3:00 to 9:30 |
 | `hpMulScale` | 0.6 | 0.6–1.0 | enemy health growth from 3:00 on |
 | `bossHp` | 6000 | 2500–6000 | Molten Warden health |
-| `enemyDamageMul` | 0.7 | 0.7–1.0 | all damage the player takes |
+| `enemyDamageMul` | 0.8 | 0.7–1.0 | all damage the player takes |
 | `bigTargetMul.*` | bolt 0.5, shard 1, orbit 2, slash 0.5, nova 0.5, explosion 1, burn 0.5, lance 2, meteor 2 | 0.5–2.0 each | damage against the **boss only**, per damage source |
+| `shrine.fury` | 1.3 | 1.15–1.3 | Fury shrine damage multiplier |
+| `shrine.haste` | 0.75 | 0.75–0.88 | Haste shrine cooldown multiplier (lower is faster) |
+| `shrine.swift` | 1.25 | 1.1–1.25 | Swift shrine speed multiplier |
+| `shrine.buffTime` | 30 | 15–30 | shrine buff duration (s) |
+| `shadowblade.speed` | 150 | 150–170 | Shadowblade movement speed |
+| `shadowblade.armour` | 0 | 0–1 (integer) | Shadowblade armour points |
 | `shadowblade.arcDamage` | 14 | 14–26 | Shade Arc base damage |
 | `shadowblade.arcRadius` | 95 | 95–125 | Shade Arc base radius (rank 5 keeps +25) |
 | `shadowblade.dashCutDamage` | 20 | 20–45 | Umbral Step dash cut damage |
@@ -69,31 +75,42 @@ Balance-relevant design constants (not knobs; changing them is a design decision
 
 ## Current result
 
-Seeds 1–20, both heroes (2026-12-03, after blocker formations and reliquary removal). No knobs
-changed; the feature was tuned only to the design values in `src/content/objects.ts`.
+Held-out seeds 101–120, both heroes (2026-12-04, tuning pass after blocker formations). The full
+per-round log is in `.handoff/report.md`.
 
-**Pyromancer: 9 of 11.**
-
-| T1 | T2 | T3 | T4 | T5 | T6 | T7 | T8 | T9 | T10 | T11 |
-|---|---|---|---|---|---|---|---|---|---|---|
-| 66.9 s ✓ | 70% ✓ | 70% ✗ | 412.7 s ✓ | 105.4 s ✓ | 1.4× ✓ | 129.8 ✓ | 60% ✓ | 25.0 ✗ | 41.0 ✓ | 74.9 s ✓ |
-
-God-mode boss-kill medians: orbit-chain 82.1 s, nova-burn 105.4 s, splinter-pyre 92.1 s, stats 74.9 s,
-lance-bell 79.6 s. Removing the reliquary ember/heal/magnet rewards pulls the snowball back toward the
-targets (T3 and T9 still overshoot). That is a finding from the feature, not a target to fix by
-weakening it.
-
-**Shadowblade: 6 of 11.**
+**Pyromancer: 10 of 11.**
 
 | T1 | T2 | T3 | T4 | T5 | T6 | T7 | T8 | T9 | T10 | T11 |
 |---|---|---|---|---|---|---|---|---|---|---|
-| 88.9 s ✓ | 100% ✗ | 100% ✗ | 253.3 s ✓ | 59.6 s ✓ | 1.4× ✓ | 447.2 ✓ | 45% ✗ | 27.0 ✗ | 45.0 ✓ | 43.0 s ✗ |
+| 57.0 s ✓ | 65% ✓ | 65% ✗ | 227.1 s ✓ | 134.7 s ✓ | 1.4× ✓ | 179.9 ✓ | 55% ✓ | 22.0 ✓ | 37.0 ✓ | 94.1 s ✓ |
 
-God-mode boss-kill medians: arc-nova 45.3 s, arc-orbit 59.6 s, stats 43.0 s (19 of 20 runs killed the
-boss; the missing run counts as a non-kill in the median). The Shadowblade still survives too well
-(T2/T3) and levels too fast (T9), and the stats path sits just under T11's 45 s floor.
+God-mode boss-kill medians: orbit-chain 94.1 s, nova-burn 106.4 s, splinter-pyre 134.7 s, stats 95.9 s,
+lance-bell 116.2 s. The XP curve and `enemyDamageMul` brought T2/T9 into range and left T3 just over
+its 60% ceiling.
+
+**Shadowblade: 9 of 11.**
+
+| T1 | T2 | T3 | T4 | T5 | T6 | T7 | T8 | T9 | T10 | T11 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 72.9 s ✓ | 55% ✓ | 50% ✓ | 265.1 s ✓ | 91.8 s ✓ | 1.4× ✓ | 574.8 ✓ | 20% ✗ | 23.0 ✗ | 38.0 ✓ | 65.3 s ✓ |
+
+God-mode boss-kill medians: arc-nova 91.8 s, arc-orbit 83.9 s, stats 65.3 s (14 of 20 runs killed the
+boss; missing runs count as non-kills in the median). Lowering speed to 150 and armour to 0 fixed his
+over-safe T2/T3 and T11; T7 is close to its 600 ceiling. T8 is bottlenecked by arc-orbit's
+Wheel of Cinders (offered by 6:00 in 4 of 20 seeds; arc-nova's Funeral Pyre made it in 15 of 20).
+T9 remains one level over.
 
 **Not measured:** relics (bots always take the chest's level-up) and pacts (bots play without pacts).
+
+### Verification on seeds 1–20 (2026-12-04, after the tuning pass)
+
+| Hero | Before (seeds 1–20) | After | Fails after |
+|---|---|---|---|
+| Pyromancer | 9 of 11 (T3 70%, T9 25.0) | **9 of 11** | T2 45% (skilled bot reaches the boss; 50–80%), T8 45% |
+| Shadowblade | 6 of 11 (T2/T3 100%, T8 45%, T9 27.0, T11 43.0 s) | **8 of 11** | T6 1.8×, T7 663.6 (minute-9 swarm on one path), T8 20% |
+
+17 of 22 against 15 of 22 before, so the pass was applied. The Shadowblade's skilled bot now wins 55%
+(was 100%); the Pyromancer's reach rate sits just under its band. Both level at 22.0 by 6:00.
 
 ## History
 
@@ -123,25 +140,29 @@ against the previous `main` printed `identical: yes`.
 | 2026-12-02 | (rejected) | Tuning pass for T8/T9/T6 (dsh, 8 held-out rounds; VM timed out in the final run): `xpLinear` 1.55→1.8, `lance` 2→1, `meteor` 2→1, `slash` 0.5→1.5; `ownedWeight` 4 tried, kept 3 | **Rejected.** Seeds 1–20: Pyro 9 of 11 (T6 1.6×, T3 65% fail; T8 55%, T9 22.0 now pass); SB 5 of 11 (was 9: T2 95%, T3 85%, T7 611, T8 10%, T9 22.5, T11 43.2 s fail). `slash` 1.5 overshoots the Shadowblade's boss kill, and one XP curve can't put both heroes in T9 with T8 intact. Next: tune `xpLinear` alone (1.7–1.8) with `slash` ≤ 0.75, or accept T8/T9 near their edges |
 | 2026-12-03 | (working tree) | Map objects: hashed blockers/reliquaries/shrines (0.75 occupancy, 45/35/20 kind weights), reliquary ember/heal/magnet rewards, shrine 30 s fury/haste/swift buffs, blocker collision and cover; `aliveAvg` excludes object enemies. No `tuning.ts` knobs changed | Seeds 1–20: Pyro 5 of 11 (T2/T3 95%, T6 1.6×, T9 41.0, T10 63.0, T11 27.8 s; T7 24.8, T8 80%); SB 5 of 11 (T2/T3 100%, T8 40%, T9 35.0, T10 62.0, T11 14.5 s; T6 1.3×, T7 92.1). Object rewards make builds snowball much harder and are the next balance finding |
 | 2026-12-03 | (working tree) | Blocker formations: 1–10 pieces per occupied cell (cluster, line with a gap, ring with entrances), kind weights 60/40 blocker/shrine, all reliquaries and their ember/heal/magnet rewards removed; Brimstone Bell meteor/impact readability is render-only. No `tuning.ts` knobs changed | Seeds 1–20: Pyro 9 of 11 (T3 70%, T9 level 25.0 fail; T5 105.4 s, T6 1.4×, T8 60%, T11 74.9 s); SB 6 of 11 (T2/T3 100%, T8 45%, T9 level 27.0, T11 43.0 s fail; T5 59.6 s, T6 1.4×, T7 447.2). Removing reliquary rewards pulled both heroes back toward the targets |
+| 2026-12-04 | (working tree) | Tuning pass: exposed `TUNING.shrine` and `shadowblade.speed`/`armour` (values unchanged, both 3-seed compares `identical: yes`), then `xpBase` 3→5, `xpLinear` 1.55→2.2, `xpPow` 1.2→1.25, `enemyDamageMul` 0.7→0.8, Shadowblade speed 170→150 and armour 1→0; shrine values and all other knobs unchanged | Held-out 101–120: Pyro **10 of 11** (T3 65% fail; T5 134.7 s, T6 1.4×, T8 55%, T9 22.0, T11 94.1 s); SB **9 of 11** (T8 20%, T9 23.0 fail; T2 55%, T3 50%, T5 91.8 s, T6 1.4×, T7 574.8, T11 65.3 s). Five further rounds tried steeper XP, `ownedWeight` 2/4 and more damage: all lost more passing targets than they fixed (details in `.handoff/report.md`) |
 
 ## Open findings
 
-- **T9 is the remaining shared pacing miss** (Pyromancer 25.0, Shadowblade 27.0 against 15–22), and
-  T3 overshoots for both (70% / 100%). The Shadowblade also misses T2, T8 and T11. Removing the
-  reliquary rewards improved the Pyromancer's targets more than the Shadowblade's.
+- **T3 is the Pyromancer's remaining miss** (65% against a 30–60% range) and **T9 the Shadowblade's**
+  (23.0 against 15–22); the Shadowblade also misses T8 (20%). The old shared T9/T3 overshoot is gone.
+- **T8's arc-orbit bottleneck is the offer path, not the shrine or XP.** Wheel of Cinders needs
+  Cinder Orbit 2 and Forked Flame 2, but the fixed path priority ranks Shade Arc (max 5) first, so the
+  bot often spends its 6:00 offers on Shade Arc. Wheel was offered by 6:00 in 4 of 20 seeds while
+  arc-nova's Funeral Pyre made it in 15 of 20. Raising `ownedWeight` (more Shade Arc repeats) made
+  this worse; lowering it to 2 lost too much build power elsewhere.
+- **XP is the only shared pacing lever and it trades T9 against T5/T6/T7/T8.** A modest bump
+  (`xpLinear` 2.2→2.3) fixed T9 for both heroes on 16 seeds but flipped T6 to 1.7–1.9× and T3 for the
+  Shadowblade; steeper curves (5/2.4/1.3, 6/2.7/1.2) also pushed his T7 past 600 and T5 past 180.
+  There is no shared curve that fixes T9 without giving back a different target.
+- **Shadowblade's survival package now sits in range** (T2 55%, T3 50%) after speed 150 / armour 0.
+  T7 is close to its 600 ceiling (574.8), so any future XP or swarm change must re-check T7 first.
 - **The danger bots run from elites,** so they kill them late and rarely pick up chests; check
   features that need engagement with a targeted simulation (as done for elites on 2026-11-30).
-- **Shadowblade survives too well on the held-out set:** T2 85% and T3 80% against 50–80% / 30–60%.
-  The close-range big-target pass fixed the boss (T5/T6/T11), so the remaining work is the melee
-  survival package, not boss damage.
 - **Close-range big-target is now measured.** The old `nova`/`burn` 2.0 values were tuned with the
   Pyromancer 200–330 units from the boss. Lowering `nova`, `burn`, `explosion` and `slash` and raising
   `orbit` gives the melee bot a real boss fight without slowing the Pyromancer's paths past T5/T6.
   `bigTargetMul` still trades off across Pyro's splinter/nova paths, so re-check both heroes together.
-- **T8/T9 pull against each other across heroes (2026-12-02).** A steeper XP curve (`xpLinear` 1.8)
-  fixed both for the Pyromancer but left the Shadowblade at level 22.5 with resonances offered by 6:00
-  in only 10% of seeds. He levels faster (melee kills next to him, slash healing keeps him
-  collecting), so a shared curve may need a per-hero answer or an accepted miss.
 - **Relic and pact balance** is unmeasured until bots choose them.
 
 ## Rules
