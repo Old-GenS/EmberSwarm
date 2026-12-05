@@ -53,6 +53,6 @@ export const TUNING = {
     /** Most health a slash kill can restore per second. allowed range 2–8. */
     healCapPerSec: 2,
     /** Shadowblade starting max health. allowed range 100–130. */
-    maxHp: 100,
+    maxHp: 115,
   },
 } as const;
