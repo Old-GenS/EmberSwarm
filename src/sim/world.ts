@@ -8,7 +8,8 @@
 import { AFFIXES, BOMBER, CASTER, CHARGER, CLOT, CRAWLER, DASH, ELITE_MIN_SPEED, ENEMIES, HEROES, IMP_SPIT, type HeroDef } from '../content/defs';
 import { RELICS } from '../content/relics';
 import { PACTS } from '../content/pacts';
-import { EVENTS, hpMulAt } from '../content/waves';
+import { EVENTS, hpMulAt, tunePhases, type Phase } from '../content/waves';
+import { realmById, type RealmDef } from '../content/realms';
 import { TUNING } from '../content/tuning';
 import { applyUpgrade, rollChoices, type UpgradeDef } from './upgrades';
 import { updateDirector } from './director';
@@ -126,6 +127,10 @@ export interface SimEvents {
 export class World {
   readonly rng: Rng;
   readonly hero: HeroDef;
+  /** The realm this run takes place in. */
+  readonly realm: RealmDef;
+  /** The realm's phase table with the tuning multipliers already applied. */
+  readonly phases: Phase[];
   time = 0;
   state: RunState = 'playing';
   kills = 0;
@@ -385,7 +390,9 @@ export class World {
     shrinesCharged: 0,
   };
 
-  constructor(seed = 1, heroId = 'pyromancer', pacts: string[] = []) {
+  constructor(seed = 1, heroId = 'pyromancer', pacts: string[] = [], realmId = 'ashen-reach') {
+    this.realm = realmById(realmId);
+    this.phases = tunePhases(this.realm.phases);
     const chosen = new Set(pacts);
     this.pacts = PACTS.filter((p) => chosen.has(p.id)).map((p) => p.id);
     this.pactRank = this.pacts.length;
@@ -396,7 +403,7 @@ export class World {
     this.damageTakenMul = chosen.has('pact-teeth') ? 1.3 : 1;
     this.rng = new Rng(seed);
     this.relicRng = new Rng(seed ^ 0x5eed);
-    this.objects = new ObjectLayer(seed);
+    this.objects = new ObjectLayer(seed, this.realm.districtThemes);
     this.hero = HEROES[heroId] ?? HEROES.pyromancer;
     this.dashChargesMax = this.hero.dashCharges;
     this.dashCharges = this.dashChargesMax;
@@ -705,7 +712,7 @@ export class World {
       if (h >= 0) this.hazards[h].nova = true;
     }
     if (type === CLOT_TYPE) {
-      const hpMul = hpMulAt(this.time);
+      const hpMul = hpMulAt(this.time, this.phases);
       for (let k = 0; k < CLOT.imps; k++) {
         const a = (k / CLOT.imps) * Math.PI * 2;
         this.spawnEnemy(0, hpMul, x + Math.cos(a) * CLOT.offset, y + Math.sin(a) * CLOT.offset);

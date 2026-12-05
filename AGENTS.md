@@ -109,6 +109,11 @@ timing) sit near their edges and swing with the seed set.
   applies the effects by id).
 - `src/content/pacts.ts` — the five pre-run pacts: id, name, burden and power boon (pure data;
   each raises the run's pact rank).
+- `src/content/realms.ts` — realm definitions: id/name/subtitle, ground texture and colours, music
+  theme, base phase table, the enemy type columns its phase mix refers to, boss type/banner, district
+  themes and an optional `unlockedBy` prerequisite. `REALMS`, `realmById` (unknown ids fall back to
+  `ashen-reach`) and `isRealmUnlocked`. Every run is one realm; the start screen picks it, `?realm=ID`
+  forces one and ignores locks, and a win records the realm in `localStorage` so gated realms open.
 - `src/content/objects.ts` — map-object data: cell size/chance and kind weights, blocker styles
   (13 blocker pieces in four district themes, each with a signature landmark half the time: cathedral, graveyard, forge, ossuary; districts are centred on the start), formation counts/shapes/extent/gaps, and shrine charge/buff values.
 - `src/sim/objects.ts` — deterministic hashed placement (own integer hash, never the sim `Rng`),
@@ -117,7 +122,7 @@ timing) sit near their edges and swing with the seed set.
 - `src/content/defs.ts` — heroes (Pyromancer, and the Shadowblade with its Shade Arc, Umbral Step
   and offer lean), enemies (including the Molten Warden and the five Ashen Reach
   behaviours), dash/imp-spit/charger/caster/bomber/crawler/clot constants, elite affix and
-  elite-health constants, realm colours (pure data).
+  elite-health constants (pure data).
 - `src/content/tuning.ts` — the first-pass balance knobs (XP curve, magnet, offer weighting, phase
   rate/hp multipliers, boss hp, player-facing enemy damage multiplier, big-target damage
   multipliers, and the Shadowblade's melee group: arc damage/radius, dash cut, slash-kill healing
@@ -153,7 +158,7 @@ timing) sit near their edges and swing with the seed set.
 - URL flags: `?debug=1` exposes `window.__game` (`world`, `stress(n)`, `bot()`, `grant(id, ranks)`,
   `boss()`, `cpuMs`); `?audiodebug` (or `?debug=1`) also exposes `window.__audio` (`state`, `theme`,
   `bossLayer`, `counts`); `?seed=N`, `?bot=1` (autopilot + `pickBy('focused')`), `?god=1` (no contact damage),
-  `?hero=ID` (default `pyromancer`),
+  `?hero=ID` (default `pyromancer`), `?realm=ID` (selects a realm and ignores locks),
   `?speed=N` (integer 1–16, default 1; `[`/`]` halve/double with `?debug=1`).
 
 Commands:
@@ -168,11 +173,12 @@ Commands:
   reroll, banish, skip, chest rerolls and chest choice, plus Glass Ember, Hollow Crown, Wick of
   Haste, Martyr's Bell and Thorned Crown, the five pacts' burdens and boons, shade-arc,
   umbral-step, hero offer weights, Pyromancer parity, gem merging, object placement, districts,
-  blocker/player/enemy/shot collisions, formations and shrine buffs; prints 60 lines.
+  blocker/player/enemy/shot collisions, formations, shrine buffs and realm defaults/unlocks;
+  prints 61 lines.
 - `npm test` = `npm run sim && npm run check:mechanics`.
 - `npm run balance`: headless balance harness. Flags `--seeds N` (default 20), `--seed-start N`
   (default 1; seeds are `N .. N+seeds-1`), `--jobs N` (default `min(4, cpus)`), `--hero ID`
-  (default `pyromancer`), `--out FILE`
+  (default `pyromancer`), `--realm ID` (default `ashen-reach`), `--out FILE`
   (default `balance-report/latest.json`; HTML beside it),
   `--compare FILE` (previous JSON: per-target deltas + `identical`), `--strict` (exit 1 on any
   failing target). Matrix: danger (`still`/`kiter`/`skilled`, `focused` picks, god off) and build

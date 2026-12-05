@@ -2,19 +2,23 @@ import './style.css';
 import { audio } from './audio/audio';
 import { SfxRouter } from './audio/sfx-router';
 import { HEROES } from './content/defs';
+import { realmById } from './content/realms';
 import { InputController } from './input/input';
 import { Renderer } from './render/renderer';
 import { botInput, chestPick, pickBy } from './sim/bot';
 import { applyUpgrade } from './sim/upgrades';
 import { spawnBoss } from './sim/boss';
 import { STEP, World } from './sim/world';
-import { Hud, readSavedDamageMode, readSavedHero, readSavedPacts, type DamageMode } from './ui/hud';
+import { Hud, readSavedDamageMode, readSavedHero, readSavedPacts, readSavedRealm, recordRealmCleared, type DamageMode } from './ui/hud';
 
 const params = new URLSearchParams(location.search);
 const DEBUG = params.has('debug');
 const SKIP_START = DEBUG || params.has('bot') || params.has('god') || params.has('seed');
 const urlHero = params.get('hero');
 let hero = urlHero && HEROES[urlHero] ? urlHero : readSavedHero();
+const urlRealm = params.get('realm');
+let realm = realmById(urlRealm ?? readSavedRealm());
+const realmLocksIgnored = urlRealm !== null;
 const urlDamage = params.get('dmg');
 const damageMode: DamageMode = urlDamage === 'off' || urlDamage === 'big' || urlDamage === 'all' ? urlDamage : readSavedDamageMode();
 const parsedSpeed = Number(params.get('speed'));
@@ -23,7 +27,7 @@ let speed = Number.isInteger(parsedSpeed) && parsedSpeed >= 1 && parsedSpeed <= 
 async function boot(): Promise<void> {
   const root = document.getElementById('game')!;
   const renderer = new Renderer();
-  await renderer.init(root, HEROES[hero]);
+  await renderer.init(root, HEROES[hero], realm);
   renderer.setDamageMode(damageMode);
   document.getElementById('loading')?.remove();
 
@@ -32,6 +36,7 @@ async function boot(): Promise<void> {
   let pacts = SKIP_START ? [] : readSavedPacts();
   let started = SKIP_START;
   let running = SKIP_START;
+  let wonRecorded = false;
   let world = newWorld(seed);
   let paused = false;
   let acc = 0;
@@ -43,7 +48,7 @@ async function boot(): Promise<void> {
   }
 
   function newWorld(s: number): World {
-    const w = new World(s, hero, pacts);
+    const w = new World(s, hero, pacts, realm.id);
     w.invulnerable = params.has('god');
     return w;
   }
@@ -59,6 +64,7 @@ async function boot(): Promise<void> {
     () => world.takeChestLevel(),
     () => {
       seed = nextSeed(seed);
+      wonRecorded = false;
       world = newWorld(seed);
       input.reset();
       acc = 0;
@@ -76,8 +82,14 @@ async function boot(): Promise<void> {
         hero = chosen;
         renderer.setHero(HEROES[hero]);
       }
+      const chosenRealm = hud.selectedRealmId();
+      if (chosenRealm !== realm.id) {
+        realm = realmById(chosenRealm);
+        void renderer.setRealm(realm);
+      }
       if (started) seed = nextSeed(seed);
       started = true;
+      wonRecorded = false;
       world = newWorld(seed);
       input.reset();
       acc = 0;
@@ -90,6 +102,8 @@ async function boot(): Promise<void> {
       hud.showStartScreen();
     },
     hero,
+    realm.id,
+    realmLocksIgnored,
     (mode) => renderer.setDamageMode(mode),
     damageMode,
   );
@@ -138,6 +152,10 @@ async function boot(): Promise<void> {
         steps++;
       }
       if (steps === cap) acc = 0; // fell behind: drop time rather than spiral
+    }
+    if (world.state === 'won' && !wonRecorded) {
+      wonRecorded = true;
+      recordRealmCleared(world.realm.id);
     }
     router.update(world);
     renderer.render(world, paused || !running ? 0 : dt);

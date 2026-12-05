@@ -21,10 +21,10 @@ export class SfxRouter {
     const first = this.prevWorld === null;
     if (world !== this.prevWorld) {
       // A new World object means a restart; the first update also cues the run theme.
-      if (!first) this.audio.playMusic('ashen', false);
+      if (!first) this.audio.playMusic(world.realm.music, false);
       this.prevState = null;
     }
-    if (first) this.audio.playMusic('ashen', false);
+    if (first) this.audio.playMusic(world.realm.music, false);
 
     const ev = world.events;
     if (ev.shots > 0) this.audio.sfx('bolt');
@@ -57,7 +57,7 @@ export class SfxRouter {
     let bossBanner = false;
     let otherBanner = false;
     for (const banner of ev.banners) {
-      if (banner === 'The Molten Warden rises') bossBanner = true;
+      if (banner === world.realm.bossBanner) bossBanner = true;
       else otherBanner = true;
     }
     if (bossBanner) {

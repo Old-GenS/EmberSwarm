@@ -5,6 +5,7 @@ import {
   BLOCKER_STYLES,
   DISTRICT_SIGNATURE,
   DISTRICT_THEMES,
+  type DistrictTheme,
   DISTRICT_SIZE,
   FORMATION_COUNTS,
   FORMATION_EXTENT,
@@ -105,15 +106,15 @@ export function districtOf(x: number, y: number): { dx: number; dy: number } {
   return { dx: Math.floor((x + h) / DISTRICT_SIZE), dy: Math.floor((y + h) / DISTRICT_SIZE) };
 }
 
-export function districtStyleAt(seed: number, x: number, y: number): number {
+export function districtStyleAt(seed: number, x: number, y: number, themes: readonly DistrictTheme[] = DISTRICT_THEMES): number {
   const { dx, dy } = districtOf(x, y);
   if (dx === 0 && dy === 0) return 0; // the origin district is always the cathedral (pillars)
-  return hash(seed, dx, dy, 9) % DISTRICT_THEMES.length;
+  return hash(seed, dx, dy, 9) % themes.length;
 }
 
 /** The blocker art (index into BLOCKER_STYLES) at a position: its district theme's signature or a sibling. */
-export function blockerPieceAt(seed: number, x: number, y: number): number {
-  const pieces: readonly number[] = DISTRICT_THEMES[districtStyleAt(seed, x, y)].pieces;
+export function blockerPieceAt(seed: number, x: number, y: number, themes: readonly DistrictTheme[] = DISTRICT_THEMES): number {
+  const pieces: readonly number[] = themes[districtStyleAt(seed, x, y, themes)].pieces;
   const u = unit(seed, Math.round(x), Math.round(y), 10);
   if (u < DISTRICT_SIGNATURE || pieces.length === 1) return pieces[0];
   const k = Math.min(pieces.length - 2, Math.floor(((u - DISTRICT_SIGNATURE) / (1 - DISTRICT_SIGNATURE)) * (pieces.length - 1)));
@@ -139,8 +140,8 @@ export function formationShapeAt(seed: number, cx: number, cy: number, count: nu
 }
 
 /** One piece, with the art and radius its position selects. */
-function formationPiece(seed: number, x: number, y: number): FormationPiece {
-  const style = blockerPieceAt(seed, x, y);
+function formationPiece(seed: number, x: number, y: number, themes: readonly DistrictTheme[]): FormationPiece {
+  const style = blockerPieceAt(seed, x, y, themes);
   return { x, y, r: BLOCKER_STYLES[style].radius, style };
 }
 
@@ -148,8 +149,8 @@ function withinExtent(piece: FormationPiece, ax: number, ay: number): boolean {
   return Math.hypot(piece.x - ax, piece.y - ay) <= FORMATION_EXTENT;
 }
 
-function clusterFormation(seed: number, cx: number, cy: number, count: number, ax: number, ay: number): FormationPiece[] {
-  const pieces: FormationPiece[] = [formationPiece(seed, ax, ay)];
+function clusterFormation(seed: number, cx: number, cy: number, count: number, ax: number, ay: number, themes: readonly DistrictTheme[]): FormationPiece[] {
+  const pieces: FormationPiece[] = [formationPiece(seed, ax, ay, themes)];
   for (let n = 1; n < count; n++) {
     let placed: FormationPiece | null = null;
     for (let k = 0; k < 8 && !placed; k++) {
@@ -161,10 +162,10 @@ function clusterFormation(seed: number, cx: number, cy: number, count: number, a
       const cos = Math.cos(angle);
       const sin = Math.sin(angle);
       let dist = base.r + gap + 30;
-      let p = formationPiece(seed, base.x + cos * dist, base.y + sin * dist);
+      let p = formationPiece(seed, base.x + cos * dist, base.y + sin * dist, themes);
       for (let it = 0; it < 8; it++) {
         const next = base.r + p.r + gap;
-        const q = formationPiece(seed, base.x + cos * next, base.y + sin * next);
+        const q = formationPiece(seed, base.x + cos * next, base.y + sin * next, themes);
         if (q.r === p.r) {
           p = q;
           break;
@@ -187,7 +188,7 @@ function clusterFormation(seed: number, cx: number, cy: number, count: number, a
   return pieces;
 }
 
-function lineFormation(seed: number, cx: number, cy: number, count: number, ax: number, ay: number): FormationPiece[] {
+function lineFormation(seed: number, cx: number, cy: number, count: number, ax: number, ay: number, themes: readonly DistrictTheme[]): FormationPiece[] {
   const angle = unit(seed, cx, cy, 20) * Math.PI * 2;
   const dx = Math.cos(angle);
   const dy = Math.sin(angle);
@@ -200,43 +201,43 @@ function lineFormation(seed: number, cx: number, cy: number, count: number, ax: 
   const place = (prev: FormationPiece, i: number, sign: 1 | -1): FormationPiece => {
     const extra = i === junction ? WALL_GAP : 0;
     let dist = prev.r + 40 + extra;
-    let p = formationPiece(seed, prev.x + sign * dx * dist, prev.y + sign * dy * dist);
+    let p = formationPiece(seed, prev.x + sign * dx * dist, prev.y + sign * dy * dist, themes);
     for (let it = 0; it < 24; it++) {
       const need = prev.r + p.r + 20 + extra;
       if (dist >= need - 1e-9) break;
       dist = need;
-      p = formationPiece(seed, prev.x + sign * dx * dist, prev.y + sign * dy * dist);
+      p = formationPiece(seed, prev.x + sign * dx * dist, prev.y + sign * dy * dist, themes);
     }
     // A style boundary can cycle the radius; add the largest possible jump and settle once more.
     const need = prev.r + p.r + 20 + extra;
     if (dist < need - 1e-9) {
       dist = need + 24;
-      p = formationPiece(seed, prev.x + sign * dx * dist, prev.y + sign * dy * dist);
+      p = formationPiece(seed, prev.x + sign * dx * dist, prev.y + sign * dy * dist, themes);
     }
     return p;
   };
 
   if (odd) {
-    pieces[mid] = formationPiece(seed, ax, ay);
+    pieces[mid] = formationPiece(seed, ax, ay, themes);
     for (let i = mid + 1; i < count; i++) pieces[i] = place(pieces[i - 1], i, 1);
     for (let i = mid - 1; i >= 0; i--) pieces[i] = place(pieces[i + 1], i + 1, -1);
   } else {
     const rIndex = mid + 1;
     const extra = rIndex === junction ? WALL_GAP : 0;
     let span = 60;
-    let left = formationPiece(seed, ax, ay);
+    let left = formationPiece(seed, ax, ay, themes);
     let right = left;
     for (let it = 0; it < 24; it++) {
-      left = formationPiece(seed, ax - dx * (span / 2), ay - dy * (span / 2));
-      right = formationPiece(seed, ax + dx * (span / 2), ay + dy * (span / 2));
+      left = formationPiece(seed, ax - dx * (span / 2), ay - dy * (span / 2), themes);
+      right = formationPiece(seed, ax + dx * (span / 2), ay + dy * (span / 2), themes);
       const need = left.r + right.r + 20 + extra;
       if (span >= need - 1e-9) break;
       span = need;
     }
     if (span < left.r + right.r + 20 + extra - 1e-9) {
       span = left.r + right.r + 20 + extra + 24;
-      left = formationPiece(seed, ax - dx * (span / 2), ay - dy * (span / 2));
-      right = formationPiece(seed, ax + dx * (span / 2), ay + dy * (span / 2));
+      left = formationPiece(seed, ax - dx * (span / 2), ay - dy * (span / 2), themes);
+      right = formationPiece(seed, ax + dx * (span / 2), ay + dy * (span / 2), themes);
     }
     pieces[mid] = left;
     pieces[rIndex] = right;
@@ -246,7 +247,7 @@ function lineFormation(seed: number, cx: number, cy: number, count: number, ax: 
   return pieces.filter((p) => withinExtent(p, ax, ay));
 }
 
-function ringFormation(seed: number, cx: number, cy: number, count: number, ax: number, ay: number): FormationPiece[] {
+function ringFormation(seed: number, cx: number, cy: number, count: number, ax: number, ay: number, themes: readonly DistrictTheme[]): FormationPiece[] {
   const slots = count + RING_GAP_SLOTS;
   const radius = Math.min(240, Math.max(140, count * 30));
   const start = unit(seed, cx, cy, 22) * Math.PI * 2;
@@ -256,22 +257,22 @@ function ringFormation(seed: number, cx: number, cy: number, count: number, ax: 
   for (let slot = 0; slot < slots; slot++) {
     if (slot === entrance || slot === otherEntrance) continue;
     const a = start + (slot / slots) * Math.PI * 2;
-    const p = formationPiece(seed, ax + Math.cos(a) * radius, ay + Math.sin(a) * radius);
+    const p = formationPiece(seed, ax + Math.cos(a) * radius, ay + Math.sin(a) * radius, themes);
     if (withinExtent(p, ax, ay)) out.push(p);
   }
   return out;
 }
 
 /** The blocker formation in an occupied cell: 1–10 pieces in a cluster, line-with-a-gap or ring. */
-export function formationAt(seed: number, cx: number, cy: number): Formation {
+export function formationAt(seed: number, cx: number, cy: number, themes: readonly DistrictTheme[] = DISTRICT_THEMES): Formation {
   const count = formationCountAt(seed, cx, cy);
   const shape = formationShapeAt(seed, cx, cy, count);
   const cellCentre = { x: (cx + 0.5) * OBJECT_CELL, y: (cy + 0.5) * OBJECT_CELL };
   const anchor = count <= 4 ? objectPositionAt(seed, cx, cy) : cellCentre;
   let pieces: FormationPiece[];
-  if (shape === 'line') pieces = lineFormation(seed, cx, cy, count, anchor.x, anchor.y);
-  else if (shape === 'ring') pieces = ringFormation(seed, cx, cy, count, anchor.x, anchor.y);
-  else pieces = clusterFormation(seed, cx, cy, count, anchor.x, anchor.y);
+  if (shape === 'line') pieces = lineFormation(seed, cx, cy, count, anchor.x, anchor.y, themes);
+  else if (shape === 'ring') pieces = ringFormation(seed, cx, cy, count, anchor.x, anchor.y, themes);
+  else pieces = clusterFormation(seed, cx, cy, count, anchor.x, anchor.y, themes);
   // The start stays clear: no piece may sit within 200 units of the world origin.
   pieces = pieces.filter((p) => Math.hypot(p.x, p.y) >= 200);
   return { shape, anchorX: anchor.x, anchorY: anchor.y, pieces };
@@ -311,14 +312,16 @@ function addToBuckets(map: Map<number, Blocker[]>, b: Blocker, reach: number): v
 
 export class ObjectLayer {
   readonly seed: number;
+  readonly themes: readonly DistrictTheme[];
   readonly blockers: Blocker[] = [];
   readonly shrines: ShrineObj[] = [];
   private active = new Map<string, ActiveCell>();
   private spent = new Set<string>();
   private activationTimer = 0;
 
-  constructor(seed: number) {
+  constructor(seed: number, themes: readonly DistrictTheme[] = DISTRICT_THEMES) {
     this.seed = seed >>> 0;
+    this.themes = themes;
   }
 
   /** Every fixed step: buff lifetime, then (every 0.25 s) activation, then shrine charging. */
@@ -385,7 +388,7 @@ export class ObjectLayer {
   private activate(w: World, cx: number, cy: number, key: string, kind: ObjectKind): void {
     const cell: ActiveCell = { cx, cy, key, kind, blockers: [], shrine: null };
     if (kind === 'blocker') {
-      for (const p of formationAt(this.seed, cx, cy).pieces) {
+      for (const p of formationAt(this.seed, cx, cy, this.themes).pieces) {
         const blocker: Blocker = { x: p.x, y: p.y, r: p.r, style: p.style, cellKey: key };
         this.blockers.push(blocker);
         cell.blockers.push(blocker);

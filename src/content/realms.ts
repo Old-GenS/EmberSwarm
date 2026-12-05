@@ -1,0 +1,69 @@
+// Realm definitions: everything Ashen-Reach-specific lives behind a realm entry.
+// Pure data and pure lookups; the sim reads one entry per run.
+
+import { BOSS_TYPE } from './defs';
+import { DISTRICT_THEMES, type DistrictTheme } from './objects';
+import { BASE_PHASES, type Phase } from './waves';
+
+/** Music themes a realm can request (menu is not a realm theme). */
+export type RealmMusicId = 'ashen';
+
+export interface RealmColors {
+  /** Page/background colour behind the ground tiles. */
+  ground: string;
+  /** Lit colour used by the ground and atmospheric shading. */
+  groundLit: string;
+  /** Accent used by realm choice, edges and highlights. */
+  accent: string;
+}
+
+export interface RealmDef {
+  id: string;
+  name: string;
+  subtitle: string;
+  /** Ground texture path. */
+  ground: string;
+  colors: RealmColors;
+  /** Toneweft theme id played during a run. */
+  music: RealmMusicId;
+  /** Base phase table; the sim applies the tuning multipliers the same way as the old PHASES. */
+  phases: Phase[];
+  /** Enemy type indexes the phase `mix` columns refer to, in column order. */
+  enemies: number[];
+  bossType: number;
+  bossBanner: string;
+  districtThemes: readonly DistrictTheme[];
+  /** Realm id that must be cleared first, or null when always open. */
+  unlockedBy: string | null;
+}
+
+export const REALMS: RealmDef[] = [
+  {
+    id: 'ashen-reach',
+    name: 'The Ashen Reach',
+    subtitle: 'Where the first fire fell',
+    ground: 'assets/realms/ashen-ground.webp',
+    colors: {
+      ground: '#170b0e',
+      groundLit: '#54221f',
+      accent: '#ff8a4c',
+    },
+    music: 'ashen',
+    phases: BASE_PHASES,
+    enemies: [0, 1, 2, 4, 5, 6, 7, 8],
+    bossType: BOSS_TYPE,
+    bossBanner: 'The Molten Warden rises',
+    districtThemes: DISTRICT_THEMES,
+    unlockedBy: null,
+  },
+];
+
+/** Look up a realm by id; unknown ids fall back to the Ashen Reach. */
+export function realmById(id: string | null | undefined): RealmDef {
+  return REALMS.find((realm) => realm.id === id) ?? REALMS[0];
+}
+
+/** A realm is open when it has no prerequisite or that prerequisite is in the cleared list. */
+export function isRealmUnlocked(realm: RealmDef, cleared: readonly string[]): boolean {
+  return realm.unlockedBy === null || cleared.includes(realm.unlockedBy);
+}

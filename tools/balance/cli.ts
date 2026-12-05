@@ -24,10 +24,10 @@ function label(cfg: RunConfig): string {
   return `${cfg.god ? 'build' : 'danger'} ${cfg.bot}/${cfg.pick}`;
 }
 
-function buildConfigs(hero: string): RunConfig[] {
+function buildConfigs(hero: string, realm: string): RunConfig[] {
   const out: RunConfig[] = [];
-  for (const bot of DANGER_BOTS) out.push({ bot, pick: 'focused', god: false, hero });
-  for (const build of buildsFor(hero)) out.push({ bot: 'skilled', pick: build.pick, god: true, hero });
+  for (const bot of DANGER_BOTS) out.push({ bot, pick: 'focused', god: false, hero, realm });
+  for (const build of buildsFor(hero)) out.push({ bot: 'skilled', pick: build.pick, god: true, hero, realm });
   return out;
 }
 
@@ -89,10 +89,11 @@ async function main(): Promise<void> {
   const jobs = Math.max(1, Math.floor(Number(value('jobs', String(Math.min(4, cpus().length)))) || 1));
   const out = value('out', 'balance-report/latest.json');
   const hero = value('hero', 'pyromancer');
+  const realm = value('realm', 'ashen-reach');
   const comparePath = args.includes('--compare') ? value('compare', '') : '';
   const strict = args.includes('--strict');
 
-  const configs = buildConfigs(hero);
+  const configs = buildConfigs(hero, realm);
   const tasks: Task[] = [];
   for (let c = 0; c < configs.length; c++) {
     for (let seed = seedStart; seed < seedStart + seeds; seed++) {
@@ -122,7 +123,7 @@ async function main(): Promise<void> {
     console.log(`${t.id.padEnd(7)} ${(t.pass ? 'PASS' : 'FAIL').padEnd(6)}  ${t.display.padEnd(9)} ${t.range.padEnd(20)} ${t.description}`);
   }
 
-  const data: ReportData & { seedStart: number } = { version: 1, seeds, seedStart, configs, runs, targets };
+  const data = { version: 1 as const, realm, seeds, seedStart, configs, runs, targets };
   const files = writeReportFiles(out, data);
   console.log('');
   console.log(`wrote ${files.jsonPath}`);

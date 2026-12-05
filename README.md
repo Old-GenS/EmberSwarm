@@ -1,7 +1,7 @@
 # Emberswarm (placeholder name)
 
 A dark gothic bullet heaven set in the world of [Emberfall](https://github.com/Old-GenS/Emberfall).
-Pick a hero, swear optional pacts, and survive ten minutes of the Ashen Reach: swarms, elites and
+Pick a realm and a hero, swear optional pacts, and survive ten minutes of the Ashen Reach: swarms, elites and
 telegraphed attacks escalate while your build snowballs, until the Molten Warden rises.
 
 **Play:** https://old-gens.github.io/Emberswarm/ (desktop and phone)
@@ -18,6 +18,8 @@ telegraphed attacks escalate while your build snowballs, until the Molten Warden
 
 ## What's in a run
 
+- **Realms:** choose a realm on the start screen; realms can be gated behind clearing another
+  (the Ashen Reach is open now).
 - **Heroes:** the Pyromancer (Ember Bolt from afar) and the Shadowblade (close-range Shade Arc,
   rides a blade-board, two dash charges that cut).
 - **Upgrades:** six weapons (one Shadowblade-only), six modifiers, nine stat boons and five resonances (combos unlocked
@@ -37,7 +39,7 @@ telegraphed attacks escalate while your build snowballs, until the Molten Warden
 ```
 npm install
 npm run dev              # local dev server
-npm test                 # headless sim check + 60 mechanics checks
+npm test                 # headless sim check + 61 mechanics checks
 npm run balance          # balance harness: bots over seeded runs, 11 targets, HTML report
 npm run check:perf       # browser perf check
 npm run check:audio      # browser audio check

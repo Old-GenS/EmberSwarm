@@ -1,7 +1,8 @@
 // PixiJS renderer. Reads World state each frame and mirrors it onto pooled sprites
 // (one sprite per sim slot). It never mutates the sim.
 import { Application, BitmapFont, BitmapText, Container, Sprite, Texture, TilingSprite } from 'pixi.js';
-import { AFFIXES, AFFIX_ORDER, CHARGER, ENEMIES, HEROES, REALM, type HeroDef } from '../content/defs';
+import { AFFIXES, AFFIX_ORDER, CHARGER, ENEMIES, HEROES, type HeroDef } from '../content/defs';
+import type { RealmDef } from '../content/realms';
 import { BLOCKER_STYLES, SHRINE } from '../content/objects';
 import { orbitPositions, meteorRadius } from '../sim/weapons';
 import {
@@ -200,10 +201,10 @@ export class Renderer {
   zoom = 1;
   private clock = 0;
 
-  async init(parent: HTMLElement, hero: HeroDef): Promise<void> {
+  async init(parent: HTMLElement, hero: HeroDef, realm: RealmDef): Promise<void> {
     await this.app.init({
       resizeTo: window,
-      background: REALM.ground,
+      background: realm.colors.ground,
       resolution: Math.min(window.devicePixelRatio || 1, 2), // cap: phones at DPR 3 cost 2.25x the fill
       autoDensity: true,
       antialias: false,
@@ -220,7 +221,7 @@ export class Renderer {
       loadFx('fire-burst', 96),
       loadFx('holy-flare', 96),
       loadFx('slash', 128),
-      loadTexture('assets/realms/ashen-ground.webp'),
+      loadTexture(realm.ground),
     ]);
     for (const [id, m] of Object.entries(MOUNTS)) this.boardTexes[id] = await loadTexture(m.tex);
     const objectTexes = await Promise.all([
@@ -556,6 +557,13 @@ export class Renderer {
       this.ghostLayer.addChild(s);
       this.ghosts.push({ sprite: s, life: 0, max: DASH_GHOST_LIFE });
     }
+  }
+
+  /** Swap the visible realm: background colour and ground texture. */
+  async setRealm(realm: RealmDef): Promise<void> {
+    this.app.renderer.background.color = realm.colors.ground;
+    const groundTex = await loadTexture(realm.ground);
+    this.ground.texture = groundTex;
   }
 
   /** Install the one bitmap font the damage numbers use; never create Text per frame. */

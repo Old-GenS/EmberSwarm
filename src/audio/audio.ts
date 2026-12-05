@@ -3,10 +3,11 @@
    structure and gains, so its measured loudness carries over. */
 
 import { Engine, Sfx, parseSfx, parseSong, type Song } from 'toneweft';
+import type { RealmMusicId } from '../content/realms';
 import { THEME_SONGS, THEME_LOOPS, THEME_GAIN_DB } from './music';
 import sfxText from '../../sfx/emberswarm.sfx?raw';
 
-export type ThemeId = 'menu' | 'ashen';
+export type ThemeId = 'menu' | RealmMusicId;
 
 // Music bus trim: puts the music (-38.5 LUFS, see tools/music-check.mjs) about 2 LU under the combat SFX.
 const TONEWEFT_TRIM = 1.64;

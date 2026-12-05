@@ -9,6 +9,8 @@ export interface RunConfig {
   pick: PickId;
   god: boolean;
   hero: string;
+  /** Realm id the run takes place in. */
+  realm?: string;
   maxMinutes?: number;
 }
 
@@ -50,7 +52,7 @@ interface Bucket {
 }
 
 export function runOne(cfg: RunConfig): RunStats {
-  const w = new World(cfg.seed, cfg.hero);
+  const w = new World(cfg.seed, cfg.hero, [], cfg.realm ?? 'ashen-reach');
   w.invulnerable = cfg.god;
   const maxMinutes = cfg.maxMinutes ?? 15;
   const maxSteps = Math.round((maxMinutes * 60) / STEP);

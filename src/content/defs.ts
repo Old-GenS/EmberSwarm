@@ -219,11 +219,3 @@ export const IMP_SPIT = {
   damage: 8,
   life: 4,
 };
-
-export const REALM = {
-  id: 'ashen-reach',
-  name: 'The Ashen Reach',
-  ground: '#170b0e',
-  groundLit: '#54221f',
-  accent: '#ff8a4c',
-};

@@ -345,6 +345,30 @@ html, body {
   margin: 0; font: italic clamp(1.15rem, 3vw, 1.6rem) 'Cormorant Garamond', serif;
   letter-spacing: 0.08em; color: var(--muted);
 }
+#realm-cards {
+  display: flex; gap: 12px; justify-content: center; width: min(680px, 100%);
+}
+.realm-card {
+  flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 9px 14px;
+  text-align: center; font: inherit; color: var(--ink); cursor: pointer;
+  background: rgba(20, 10, 12, 0.72); border: 1px solid var(--realm-accent, rgba(255, 180, 100, 0.3)); border-radius: 3px;
+  transition: border-color 0.15s, background 0.15s, box-shadow 0.15s, transform 0.1s;
+}
+.realm-card:hover, .realm-card:focus-visible {
+  border-color: var(--realm-accent, var(--ember)); background: rgba(48, 18, 16, 0.82); outline: none;
+  transform: translateY(-2px);
+}
+.realm-card[aria-pressed='true'] {
+  border-color: var(--realm-accent, #ffd27a);
+  background: linear-gradient(180deg, rgba(90, 26, 26, 0.9), rgba(34, 10, 14, 0.92));
+  box-shadow: 0 0 16px color-mix(in srgb, var(--realm-accent, #ffd27a) 45%, transparent), inset 0 0 18px rgba(255, 160, 70, 0.14);
+}
+.realm-card.locked { cursor: not-allowed; opacity: 0.5; }
+.realm-card.locked:hover { border-color: var(--realm-accent, rgba(255, 180, 100, 0.3)); transform: none; background: rgba(20, 10, 12, 0.72); }
+.realm-name { font: 600 1.15rem 'Cinzel', serif; color: #ffd9b8; }
+.realm-card[aria-pressed='true'] .realm-name { color: #ffe6b0; }
+.realm-subtitle { font: italic 1rem 'Cormorant Garamond', serif; color: var(--muted); }
+.realm-lock { font: 600 0.68rem 'Inter', sans-serif; letter-spacing: 0.1em; text-transform: uppercase; color: #c97a74; }
 #hero-cards {
   display: flex; gap: 12px; justify-content: center; width: min(680px, 100%);
 }
@@ -421,6 +445,10 @@ html, body {
 }
 @media (max-width: 540px) {
   #start { padding: 16px; }
+  #realm-cards { gap: 8px; }
+  .realm-card { padding: 8px 10px; }
+  .realm-name { font-size: 1rem; }
+  .realm-subtitle { font-size: 0.9rem; }
   #hero-cards { gap: 8px; }
   .hero-card { flex-direction: column; align-items: center; gap: 7px; padding: 8px 6px; text-align: center; }
   .hero-card img { width: 72px; height: 72px; }

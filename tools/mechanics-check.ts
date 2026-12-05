@@ -2,10 +2,11 @@
 // `ok   <name>` or `FAIL <name>: <detail>` line per scenario and exits 1 on failure.
 import { applyUpgrade, requirementsMet, rollChoices, UPGRADES } from '../src/sim/upgrades';
 import { spawnBoss } from '../src/sim/boss';
-import { botInput, botPick, chestPick } from '../src/sim/bot';
+import { BOTS, botInput, botPick, chestPick } from '../src/sim/bot';
 import { MAX_ENEMIES, MAX_GEMS, World, type Hazard, type Input } from '../src/sim/world';
 import { TUNING } from '../src/content/tuning';
 import { AFFIXES, AFFIX_ORDER, DASH, ELITE_HP_MUL, ENEMIES, HEROES } from '../src/content/defs';
+import { REALMS, isRealmUnlocked, realmById, type RealmDef } from '../src/content/realms';
 import { hpMulAt } from '../src/content/waves';
 import { FORMATION_EXTENT, OBJECT_CELL, SHRINE } from '../src/content/objects';
 import {
@@ -1370,6 +1371,31 @@ function shrineBuff(): string | null {
   return null;
 }
 
+function realms(): string | null {
+  if (realmById('nope').id !== 'ashen-reach') return `unknown realm id fell back to ${realmById('nope').id}`;
+
+  const implicit = new World(1);
+  const explicit = new World(1, 'pyromancer', [], 'ashen-reach');
+  for (let s = 0; s < 600; s++) {
+    for (const w of [implicit, explicit]) {
+      if (w.state === 'levelup') w.choose(botPick(w));
+      else if (w.state === 'chest') chestPick(w);
+      w.clearEvents();
+    }
+    implicit.step(BOTS.skilled(implicit));
+    explicit.step(BOTS.skilled(explicit));
+  }
+  if (implicit.kills !== explicit.kills || implicit.level !== explicit.level || implicit.px !== explicit.px || implicit.py !== explicit.py) {
+    return `default realm run differs from explicit ashen-reach (kills ${implicit.kills}/${explicit.kills}, level ${implicit.level}/${explicit.level})`;
+  }
+
+  const gated: RealmDef = { ...REALMS[0], id: 'gated-test', unlockedBy: 'ashen-reach' };
+  if (isRealmUnlocked(gated, [])) return 'a gated realm is open with nothing cleared';
+  if (!isRealmUnlocked(gated, ['ashen-reach'])) return 'a gated realm stayed locked after its prerequisite was cleared';
+  if (!isRealmUnlocked(REALMS[0], [])) return 'the always-open first realm is locked';
+  return null;
+}
+
 const SCENARIOS: [string, () => string | null][] = [  ['chain', chain],
   ['orbit', orbit],
   ['nova', nova],
@@ -1430,6 +1456,7 @@ const SCENARIOS: [string, () => string | null][] = [  ['chain', chain],
   ['blocker-shot', blockerShot],
   ['formations', formations],
   ['shrine-buff', shrineBuff],
+  ['realms', realms],
 ];
 
 let failed = false;

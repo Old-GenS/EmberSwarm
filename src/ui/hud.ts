@@ -1,6 +1,7 @@
 // DOM overlay: HUD, level-up choices, banners, boss bar, pause, death and victory.
 // DOM is fine here: it changes a few times per second, not per entity.
-import { BOSS_TYPE, DASH, ENEMIES, HEROES } from '../content/defs';
+import { DASH, ENEMIES, HEROES } from '../content/defs';
+import { REALMS, isRealmUnlocked, realmById } from '../content/realms';
 import { relicById } from '../content/relics';
 import { PACTS, pactById } from '../content/pacts';
 import { audio } from '../audio/audio';
@@ -13,6 +14,8 @@ const $ = <T extends HTMLElement>(sel: string) => document.querySelector(sel) as
 const PACT_STORAGE = 'emberswarm.pacts';
 const HERO_STORAGE = 'emberswarm.hero';
 const DMG_STORAGE = 'emberswarm.dmg';
+const REALM_STORAGE = 'emberswarm.realm';
+const CLEARED_STORAGE = 'emberswarm.cleared';
 
 export type DamageMode = 'off' | 'big' | 'all';
 const DAMAGE_MODES: DamageMode[] = ['off', 'big', 'all'];
@@ -50,6 +53,44 @@ export function readSavedHero(): string {
 function saveHero(id: string): void {
   try {
     localStorage.setItem(HERO_STORAGE, id);
+  } catch { /* ignore unavailable storage */ }
+}
+
+/** Read cleared realm ids; malformed/unavailable storage is empty. */
+export function readClearedRealms(): string[] {
+  try {
+    const raw = localStorage.getItem(CLEARED_STORAGE);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((id): id is string => typeof id === 'string');
+  } catch {
+    return [];
+  }
+}
+
+/** Record a realm win once so locked realms open. */
+export function recordRealmCleared(id: string): void {
+  try {
+    const cleared = readClearedRealms();
+    if (cleared.includes(id)) return;
+    cleared.push(id);
+    localStorage.setItem(CLEARED_STORAGE, JSON.stringify(cleared));
+  } catch { /* ignore unavailable storage */ }
+}
+
+/** Read the realm picked on the start screen; unknown/missing storage means the Ashen Reach. */
+export function readSavedRealm(): string {
+  try {
+    const raw = localStorage.getItem(REALM_STORAGE);
+    if (raw && REALMS.some((realm) => realm.id === raw)) return raw;
+  } catch { /* ignore unavailable storage */ }
+  return REALMS[0].id;
+}
+
+function saveRealm(id: string): void {
+  try {
+    localStorage.setItem(REALM_STORAGE, id);
   } catch { /* ignore unavailable storage */ }
 }
 
@@ -130,6 +171,10 @@ export class Hud {
   private victoryBuild = $('#victory-build');
   private pause = $('#pause');
   private start = $('#start');
+  private startSubtitle = $('#start-subtitle');
+  private realmCards = $('#realm-cards');
+  private realmButtons = new Map<string, HTMLButtonElement>();
+  private selectedRealm = REALMS[0].id;
   private heroCards = $('#hero-cards');
   private heroButtons = new Map<string, HTMLButtonElement>();
   private selectedHero = 'pyromancer';
@@ -175,6 +220,8 @@ export class Hud {
     private onRise: () => void,
     private onPacts: () => void,
     initialHero = 'pyromancer',
+    initialRealm = REALMS[0].id,
+    private realmLocksIgnored = false,
     private onDamageMode: (mode: DamageMode) => void = () => {},
     initialDamage: DamageMode = readSavedDamageMode(),
   ) {
@@ -192,6 +239,7 @@ export class Hud {
     this.updateAudioLabels();
     this.updateDamageLabel();
     if (HEROES[initialHero]) this.selectedHero = initialHero;
+    this.buildRealmCards(initialRealm);
     this.buildHeroCards();
     this.syncHeroSelection();
     this.buildPactCards();
@@ -323,6 +371,68 @@ export class Hud {
     });
   }
 
+  /** Rebuild the start screen's realm row from the content data. */
+  private buildRealmCards(initialRealm: string): void {
+    const cleared = readClearedRealms();
+    const lockedIds = new Set(
+      REALMS.filter((realm) => !this.realmLocksIgnored && !isRealmUnlocked(realm, cleared)).map((realm) => realm.id),
+    );
+    const selected = REALMS.find((realm) => realm.id === initialRealm && !lockedIds.has(realm.id)) ?? REALMS.find((realm) => !lockedIds.has(realm.id)) ?? REALMS[0];
+    this.selectedRealm = selected.id;
+    const cards: HTMLButtonElement[] = [];
+    for (const realm of REALMS) {
+      const locked = lockedIds.has(realm.id);
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'realm-card';
+      b.style.setProperty('--realm-accent', realm.colors.accent);
+      b.disabled = locked;
+      if (locked) b.classList.add('locked');
+      const name = document.createElement('span');
+      name.className = 'realm-name';
+      name.textContent = realm.name;
+      const subtitle = document.createElement('span');
+      subtitle.className = 'realm-subtitle';
+      subtitle.textContent = realm.subtitle;
+      b.append(name, subtitle);
+      if (locked) {
+        const lock = document.createElement('span');
+        lock.className = 'realm-lock';
+        lock.textContent = `Defeat ${realmById(realm.unlockedBy).name} to enter`;
+        b.append(lock);
+      }
+      b.addEventListener('click', () => {
+        if (locked) return;
+        audio.sfx('click');
+        this.selectRealm(realm.id);
+      });
+      this.realmButtons.set(realm.id, b);
+      cards.push(b);
+    }
+    this.realmCards.replaceChildren(...cards);
+    this.syncRealmSelection();
+  }
+
+  private selectRealm(id: string): void {
+    if (!REALMS.some((realm) => realm.id === id)) return;
+    this.selectedRealm = id;
+    saveRealm(id);
+    this.syncRealmSelection();
+  }
+
+  private syncRealmSelection(): void {
+    for (const [id, button] of this.realmButtons) {
+      button.setAttribute('aria-pressed', String(id === this.selectedRealm));
+    }
+    const realm = realmById(this.selectedRealm);
+    if (this.startSubtitle) this.startSubtitle.textContent = realm.name;
+  }
+
+  /** The realm the player has selected on the start screen. */
+  selectedRealmId(): string {
+    return this.selectedRealm;
+  }
+
   /** Rebuild the start screen's five pact toggles from the content data. */
   private buildPactCards(): void {
     const cards: HTMLButtonElement[] = [];
@@ -420,6 +530,7 @@ export class Hud {
 
   /** Cover the realm with the start screen without stepping the sim. */
   showStartScreen(): void {
+    this.syncRealmSelection();
     this.syncPactSelection();
     this.start.hidden = false;
   }
@@ -681,7 +792,7 @@ export class Hud {
     const bossAlive = w.bossSlot >= 0 && w.ealive[w.bossSlot] === 1;
     this.boss.hidden = !bossAlive;
     if (bossAlive) {
-      this.bossName.textContent = ENEMIES[BOSS_TYPE].name;
+      this.bossName.textContent = ENEMIES[w.realm.bossType].name;
       this.bossFill.style.transform = `scaleX(${Math.max(0, Math.min(1, w.ehp[w.bossSlot] / w.emaxHp[w.bossSlot]))})`;
     }
 

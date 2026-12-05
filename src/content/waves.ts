@@ -14,8 +14,8 @@ export interface Phase {
   mix: [number, number, number, number, number, number, number, number];
 }
 
-/** Base phase table; the exported PHASES applies the tuning multipliers once. */
-const BASE_PHASES: Phase[] = [
+/** Base phase table; a realm stores this and the sim applies the tuning multipliers once. */
+export const BASE_PHASES: Phase[] = [
   { from: 0, to: 60, rate: [0.8, 2.0], hpMul: [1.0, 1.0], mix: [100, 0, 0, 0, 0, 0, 0, 0] },
   { from: 60, to: 180, rate: [2.0, 4.0], hpMul: [1.0, 1.3], mix: [65, 25, 0, 10, 0, 0, 0, 0] },
   { from: 180, to: 300, rate: [4.0, 7.0], hpMul: [1.3, 1.8], mix: [45, 25, 8, 10, 7, 5, 0, 0] },
@@ -25,15 +25,21 @@ const BASE_PHASES: Phase[] = [
   { from: 600, to: Infinity, rate: [1.5, 1.5], hpMul: [3.6, 3.6], mix: [50, 30, 0, 10, 0, 10, 0, 0] },
 ];
 
-export const PHASES: Phase[] = BASE_PHASES.map((p) => {
-  const rateScale = p.from >= 180 && p.to <= 570 ? TUNING.rateMul : 1;
-  const hpScale = p.from >= 180 ? TUNING.hpMulScale : 1;
-  return {
-    ...p,
-    rate: [p.rate[0] * rateScale, p.rate[1] * rateScale] as [number, number],
-    hpMul: [p.hpMul[0] * hpScale, p.hpMul[1] * hpScale] as [number, number],
-  };
-});
+/** Apply the tuning multipliers to a realm's base phase table. */
+export function tunePhases(base: Phase[]): Phase[] {
+  return base.map((p) => {
+    const rateScale = p.from >= 180 && p.to <= 570 ? TUNING.rateMul : 1;
+    const hpScale = p.from >= 180 ? TUNING.hpMulScale : 1;
+    return {
+      ...p,
+      rate: [p.rate[0] * rateScale, p.rate[1] * rateScale] as [number, number],
+      hpMul: [p.hpMul[0] * hpScale, p.hpMul[1] * hpScale] as [number, number],
+    };
+  });
+}
+
+/** Tuned phase table for the default (Ashen Reach) realm; kept as a compatibility alias. */
+export const PHASES: Phase[] = tunePhases(BASE_PHASES);
 
 export type WaveEvent =
   | { at: number; kind: 'ring'; count: number; alternating: boolean }
@@ -55,10 +61,10 @@ export const EVENTS: WaveEvent[] = [
 ];
 
 /** The phase active at time t (the last phase whose from <= t). */
-export function phaseAt(t: number): Phase {
-  let p = PHASES[0];
-  for (let i = 0; i < PHASES.length; i++) {
-    if (t >= PHASES[i].from) p = PHASES[i];
+export function phaseAt(t: number, phases: Phase[] = PHASES): Phase {
+  let p = phases[0];
+  for (let i = 0; i < phases.length; i++) {
+    if (t >= phases[i].from) p = phases[i];
     else break;
   }
   return p;
@@ -75,6 +81,6 @@ export function phaseHpMul(p: Phase, t: number): number {
   return lerp(p.hpMul[0], p.hpMul[1], u);
 }
 
-export function hpMulAt(t: number): number {
-  return phaseHpMul(phaseAt(t), t);
+export function hpMulAt(t: number, phases: Phase[] = PHASES): number {
+  return phaseHpMul(phaseAt(t, phases), t);
 }

@@ -7,7 +7,7 @@ const ERUPTION = { r: 45, telegraph: 1.2, damage: 25, count: 6, spread: 220 };
 const FURNACE = { r: 70, telegraph: 0.8, shots: 16, speed: 130, damage: 12, life: 5, secondDelay: 0.6, secondTurn: (11.25 * Math.PI) / 180 };
 
 export function spawnBoss(w: World, x: number, y: number): number {
-  const i = w.spawnEnemy(BOSS_TYPE, 1, x, y);
+  const i = w.spawnEnemy(w.realm.bossType, 1, x, y);
   if (i < 0) return -1;
   w.bossSlot = i;
   w.emaxHp[i] = w.ehp[i];
@@ -69,7 +69,7 @@ function triggerAttack(w: World, i: number): void {
   }
 }
 
-export function updateBoss(w: World, dt: number): void {
+function updateWarden(w: World, dt: number): void {
   w.bossHold = false;
   const i = w.bossSlot;
   if (i < 0 || !w.ealive[i]) return;
@@ -108,6 +108,16 @@ export function updateBoss(w: World, dt: number): void {
     w.bossMode = 'wind';
     startAttack(w, i);
   }
+}
+
+/** Boss update by realm boss type; only the Molten Warden exists today. */
+const BOSS_AI: Record<number, (w: World, dt: number) => void> = {
+  [BOSS_TYPE]: updateWarden,
+};
+
+export function updateBoss(w: World, dt: number): void {
+  const ai = BOSS_AI[w.realm.bossType];
+  if (ai) ai(w, dt);
 }
 
 export const BOSS_ATTACKS = { CLEAVE, ERUPTION, FURNACE, name: ENEMIES[BOSS_TYPE].name };

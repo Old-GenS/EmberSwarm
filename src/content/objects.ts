@@ -51,12 +51,17 @@ export const BLOCKER_STYLES = [
  * District themes: each picks its blockers from `pieces` (indexes into BLOCKER_STYLES), the first
  * being the signature landmark that appears `signature` of the time.
  */
-export const DISTRICT_THEMES = [
+export interface DistrictTheme {
+  id: string;
+  pieces: readonly number[];
+}
+
+export const DISTRICT_THEMES: readonly DistrictTheme[] = [
   { id: 'cathedral', pieces: [0, 4, 5, 6] },
   { id: 'graveyard', pieces: [1, 7, 8] },
   { id: 'forge', pieces: [2, 9, 10] },
   { id: 'ossuary', pieces: [3, 11, 12] },
-] as const;
+];
 export const DISTRICT_SIGNATURE = 0.5;
 
 /** A shrine charges while the player stands in it, then grants one timed stat buff. */

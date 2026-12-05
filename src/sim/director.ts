@@ -6,8 +6,6 @@ import type { World } from './world';
 
 const RING_RADIUS = 420;
 const MAX_REGULAR = 700;
-/** Spawnable types in the order of a phase's eight-weight mix. */
-const MIX_TYPES = [0, 1, 2, 4, 5, 6, 7, 8];
 
 function fireEvent(w: World, index: number): void {
   const e = EVENTS[index];
@@ -51,11 +49,11 @@ function fireEvent(w: World, index: number): void {
   // boss
   const a = w.rng.next() * Math.PI * 2;
   spawnBoss(w, w.px + Math.cos(a) * 380, w.py + Math.sin(a) * 380);
-  w.events.banners.push('The Molten Warden rises');
+  w.events.banners.push(w.realm.bossBanner);
 }
 
 function hpMulAtTime(w: World): number {
-  const p = phaseAt(w.time);
+  const p = phaseAt(w.time, w.phases);
   return phaseHpMul(p, w.time);
 }
 
@@ -69,7 +67,7 @@ export function updateDirector(w: World, dt: number): void {
     }
   }
 
-  const p = phaseAt(w.time);
+  const p = phaseAt(w.time, w.phases);
   const u = Number.isFinite(p.to) ? Math.min(1, Math.max(0, (w.time - p.from) / (p.to - p.from))) : 0;
   const rate = p.rate[0] + (p.rate[1] - p.rate[0]) * u;
   const hpMul = p.hpMul[0] + (p.hpMul[1] - p.hpMul[0]) * u;
@@ -89,7 +87,7 @@ export function updateDirector(w: World, dt: number): void {
       for (let k = 0; k < p.mix.length; k++) {
         acc += p.mix[k];
         if (r < acc) {
-          type = MIX_TYPES[k];
+          type = w.realm.enemies[k];
           break;
         }
       }
