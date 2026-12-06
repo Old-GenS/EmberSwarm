@@ -303,9 +303,8 @@ Emberfall's prompt pack and prep pipeline are reusable:
 ## Audio pipeline (Toneweft)
 
 All music and sound effects are synthesized from text with **Toneweft** (repo `Old-GenS/toneweft`,
-local `~/code/toneweft`), installed from GitHub pinned to a commit:
-`"toneweft": "github:Old-GenS/toneweft#<commit>"` (Emberfall pins `06a405d`, which added SFX).
-After installing, copy its agent skill from `node_modules/toneweft/skills/` to
+local `~/code/toneweft`), installed from npm at an exact version in `package.json`
+(`npm install --save-exact toneweft@<version>`). After installing or moving to a new version, copy its agent skill from `node_modules/toneweft/skills/` to
 `.claude/skills/toneweft/` and read it. Do not edit `node_modules/toneweft`; engine bugs and
 features go to the Toneweft repo.
 
