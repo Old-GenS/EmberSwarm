@@ -1,6 +1,7 @@
 // A simple kiting bot, used by the headless sim check and by ?bot=1 in the browser.
 import { requirementsMet } from './upgrades';
-import { MAX_CHESTS, MAX_ENEMY_PATCHES, MAX_ENEMY_SHOTS, MAX_GEMS, type Input, type World } from './world';
+import { THICKET } from '../content/objects';
+import { MAX_CHESTS, MAX_ENEMY_PATCHES, MAX_ENEMY_SHOTS, MAX_GEMS, type Hazard, type Input, type World } from './world';
 
 /** Preferred level-up order: resonances first, then the build that enables them. */
 export const BOT_PRIORITY: string[] = [
@@ -76,22 +77,32 @@ export function botInput(w: World): Input {
     fx += dx * m;
     fy += dy * m;
   }
-  // Live hazards: strong push away from circles, and away from a cone's origin.
+  // Live hazards: strong push away from circles, lines and cones.
   for (const h of w.hazards) {
     if (!h.alive) continue;
-    const dx = w.px - h.x;
-    const dy = w.py - h.y;
-    const d2 = dx * dx + dy * dy;
-    const d = Math.sqrt(d2) || 0.001;
-    if (d > h.r + 40) continue;
-    if (h.kind === 'cone') {
+    if (!hazardContains(h, w.px, w.py, 40)) continue;
+    if (h.kind === 'line') {
+      const c = lineClosest(h, w.px, w.py);
+      const dx = w.px - c.x;
+      const dy = w.py - c.y;
+      const d2 = dx * dx + dy * dy;
+      const d = Math.sqrt(d2) || 0.001;
+      const m = 8 / Math.max(d2, 100);
+      fx += (dx / d) * m;
+      fy += (dy / d) * m;
+    } else if (h.kind === 'cone') {
+      const dx = w.px - h.x;
+      const dy = w.py - h.y;
+      const d = Math.sqrt(dx * dx + dy * dy) || 0.001;
       let da = Math.atan2(dy, dx) - h.angle;
       da = Math.atan2(Math.sin(da), Math.cos(da));
-      if (Math.abs(da) >= h.arc / 2) continue;
       const side = da > 0 ? 1 : -1;
       fx += (dx / d) * 8 + (-dy / d) * side * 4;
       fy += (dy / d) * 8 + (dx / d) * side * 4;
     } else {
+      const dx = w.px - h.x;
+      const dy = w.py - h.y;
+      const d2 = dx * dx + dy * dy;
       const m = 8 / Math.max(d2, 100);
       fx += dx * m;
       fy += dy * m;
@@ -290,15 +301,7 @@ function wantsDash(w: World, bestScore: number): boolean {
   for (const h of w.hazards) {
     if (!h.alive || h.damage <= 0) continue;
     if (h.telegraph <= 0 || h.telegraph > 0.4) continue;
-    const dx = w.px - h.x;
-    const dy = w.py - h.y;
-    const d = Math.sqrt(dx * dx + dy * dy);
-    if (d >= h.r) continue;
-    if (h.kind === 'cone') {
-      let da = Math.atan2(dy, dx) - h.angle;
-      da = Math.atan2(Math.sin(da), Math.cos(da));
-      if (Math.abs(da) >= h.arc / 2) continue;
-    }
+    if (!hazardContains(h, w.px, w.py)) continue;
     return true;
   }
   return false;
@@ -320,6 +323,7 @@ function positionScore(
   let score = enemyShotDanger(w, px, py, horizon);
   score += hazardDanger(w, px, py);
   score += blockerDanger(w, px, py);
+  score += thicketDanger(w, px, py);
   score += bossBandDanger(w, px, py);
   score += crowdDanger(w, px, py, mx, my);
   if (greed) {
@@ -352,6 +356,19 @@ function blockerDanger(w: World, px: number, py: number): number {
     const reach = b.r + w.hero.radius + 26;
     if (d >= reach) continue;
     score += 2 * (1 - d / reach);
+  }
+  return score;
+}
+
+/** A mild cost for standing in a thicket: half the blocker repulsion strength. */
+function thicketDanger(w: World, px: number, py: number): number {
+  let score = 0;
+  for (const thicket of w.objects.thickets) {
+    const dx = px - thicket.x;
+    const dy = py - thicket.y;
+    const d = Math.sqrt(dx * dx + dy * dy);
+    if (d >= THICKET.radius) continue;
+    score += 1 - d / THICKET.radius;
   }
   return score;
 }
@@ -489,19 +506,38 @@ function chargerLineDanger(w: World, px: number, py: number): number {
   return score;
 }
 
+/** The point on a line hazard's centre segment nearest to (x, y). */
+function lineClosest(h: { x: number; y: number; angle: number; length: number }, x: number, y: number): { x: number; y: number } {
+  const cos = Math.cos(h.angle);
+  const sin = Math.sin(h.angle);
+  const along = Math.max(0, Math.min(h.length, (x - h.x) * cos + (y - h.y) * sin));
+  return { x: h.x + cos * along, y: h.y + sin * along };
+}
+
+/** Is a point inside a hazard? Lines are rectangles; cones are checked by angle. */
+function hazardContains(h: Hazard, x: number, y: number, pad = 0): boolean {
+  if (h.kind === 'line') {
+    const c = lineClosest(h, x, y);
+    const dx = x - c.x;
+    const dy = y - c.y;
+    return dx * dx + dy * dy <= (h.width / 2 + pad) ** 2;
+  }
+  const dx = x - h.x;
+  const dy = y - h.y;
+  if (dx * dx + dy * dy >= (h.r + pad) ** 2) return false;
+  if (h.kind === 'cone') {
+    let da = Math.atan2(dy, dx) - h.angle;
+    da = Math.atan2(Math.sin(da), Math.cos(da));
+    return Math.abs(da) < h.arc / 2;
+  }
+  return true;
+}
+
 function hazardDanger(w: World, px: number, py: number): number {
   let score = 0;
   for (const h of w.hazards) {
     if (!h.alive || h.damage <= 0) continue;
-    const dx = px - h.x;
-    const dy = py - h.y;
-    const d = Math.sqrt(dx * dx + dy * dy);
-    if (d >= h.r + 14) continue;
-    if (h.kind === 'cone') {
-      let da = Math.atan2(dy, dx) - h.angle;
-      da = Math.atan2(Math.sin(da), Math.cos(da));
-      if (Math.abs(da) >= h.arc / 2) continue;
-    }
+    if (!hazardContains(h, px, py, 14)) continue;
     score += h.telegraph <= 0.9 ? 1000 : 200;
   }
   return score;

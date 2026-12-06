@@ -5,7 +5,7 @@
 // screen full of enemies costs no allocation per frame. Slots are reused; the
 // renderer keeps one sprite per slot.
 
-import { AFFIXES, BOMBER, CASTER, CHARGER, CLOT, CRAWLER, DASH, ELITE_MIN_SPEED, ENEMIES, HEROES, IMP_SPIT, type HeroDef } from '../content/defs';
+import { AFFIXES, BOMBER, CASTER, CHARGER, CLOT, CRAWLER, DASH, ELITE_MIN_SPEED, ENEMIES, HEROES, IMP_SPIT, ROOTER, type HeroDef } from '../content/defs';
 import { RELICS } from '../content/relics';
 import { PACTS } from '../content/pacts';
 import { EVENTS, hpMulAt, tunePhases, type Phase } from '../content/waves';
@@ -20,6 +20,7 @@ import {
   ObjectLayer,
   blockerAt,
   gemSpawnPosition,
+  inThicket,
   pushEnemyOutOfBlockers,
   resolvePlayerBlockers,
   steerEnemyAroundBlockers,
@@ -40,12 +41,6 @@ export const MAX_ENEMY_PATCHES = 128;
 
 export const PLAYER_IFRAMES = 0.45;
 
-const CHARGER_TYPE = 4;
-const CASTER_TYPE = 5;
-const BOMBER_TYPE = 6;
-const CRAWLER_TYPE = 7;
-const CLOT_TYPE = 8;
-
 const CELL = 64;
 const GRID_W = 64; // cells per side; the grid window is centred on the player
 const SPAWN_RADIUS_MIN = 520;
@@ -54,9 +49,9 @@ const RECYCLE_RADIUS = 950;
 
 export type RunState = 'playing' | 'levelup' | 'chest' | 'dead' | 'won';
 export type DamageSource = 'bolt' | 'shard' | 'orbit' | 'nova' | 'explosion' | 'burn' | 'lance' | 'meteor' | 'slash';
-export type HazardKind = 'circle' | 'cone';
+export type HazardKind = 'circle' | 'cone' | 'line';
 export type BossMode = 'wait' | 'wind' | 'recover';
-export type BossKind = 'cleave' | 'eruption' | 'furnace';
+export type BossKind = 'cleave' | 'eruption' | 'furnace' | 'rush' | 'stampede';
 
 export interface Input {
   mx: number; // -1..1
@@ -93,6 +88,9 @@ export interface Hazard {
   born: number;
   /** Enemy that owns this hazard (-1 for the boss), used by the Ash Bomber fuse. */
   owner: number;
+  /** Line hazards: start is (x, y), length runs along `angle`, width is across it. */
+  length: number;
+  width: number;
   /** Death-nova warning: when it triggers, fire a radial volley instead of damaging. */
   nova: boolean;
 }
@@ -252,6 +250,7 @@ export class World {
   echargeCd = new Float32Array(MAX_ENEMIES); // seconds until the next telegraph attempt
   ecastCd = new Float32Array(MAX_ENEMIES); // caster seconds until the next fan attempt
   ecastStrafe = new Int8Array(MAX_ENEMIES); // caster fixed strafe side (-1 or +1)
+  erootCd = new Float32Array(MAX_ENEMIES); // rooter seconds until the next circle
   ebombFuse = new Uint8Array(MAX_ENEMIES); // bomber has lit its fuse (stops moving)
   ehazard = new Int16Array(MAX_ENEMIES); // bomber's fuse hazard slot (-1 when none)
   enogem = new Uint8Array(MAX_ENEMIES); // death drops no gem (bomber's own explosion)
@@ -362,6 +361,16 @@ export class World {
   bossAttackIndex = 0;
   bossSecond = 0;
   bossHold = false;
+  /** The Pale Stag's Moonlit Grace: one heal/speed burst below 50% health. */
+  bossGraceDone = false;
+  bossGraceTimer = 0;
+  bossSpeedMul = 1;
+  /** The Pale Stag's Antler Rush glide, interpolated to the line's end. */
+  bossRushT = 0;
+  bossRushX0 = 0;
+  bossRushY0 = 0;
+  bossRushX1 = 0;
+  bossRushY1 = 0;
   explosionsThisStep = 0;
 
   events: SimEvents = {
@@ -403,7 +412,7 @@ export class World {
     this.damageTakenMul = chosen.has('pact-teeth') ? 1.3 : 1;
     this.rng = new Rng(seed);
     this.relicRng = new Rng(seed ^ 0x5eed);
-    this.objects = new ObjectLayer(seed, this.realm.districtThemes);
+    this.objects = new ObjectLayer(seed, this.realm.districtThemes, this.realm.objectWeights);
     this.hero = HEROES[heroId] ?? HEROES.pyromancer;
     this.dashChargesMax = this.hero.dashCharges;
     this.dashCharges = this.dashChargesMax;
@@ -444,6 +453,8 @@ export class World {
         alive: false,
         born: 0,
         owner: -1,
+        length: 0,
+        width: 0,
         nova: false,
       });
     }
@@ -575,7 +586,8 @@ export class World {
       if (this.dashDirX > 0.05) this.facing = 1;
       else if (this.dashDirX < -0.05) this.facing = -1;
     } else {
-      const speed = this.hero.speed * this.stats.speedMul;
+      const thicketMul = inThicket(this, this.px, this.py) ? TUNING.thicketSlow : 1;
+      const speed = this.hero.speed * this.stats.speedMul * thicketMul;
       this.pvx = mx * speed;
       this.pvy = my * speed;
       this.px += this.pvx * dt;
@@ -665,16 +677,18 @@ export class World {
     this.echargeDirX[i] = 0;
     this.echargeDirY[i] = 0;
     this.echargeTimer[i] = 0;
-    this.echargeCd[i] = type === CHARGER_TYPE ? this.rng.range(CHARGER.firstMin, CHARGER.firstMax) : 0;
-    this.ecastCd[i] = type === CASTER_TYPE ? this.rng.range(CASTER.firstMin, CASTER.firstMax) : 0;
-    this.ecastStrafe[i] = type === CASTER_TYPE ? (this.rng.next() < 0.5 ? -1 : 1) : 0;
+    const behaviour = ENEMIES[type].behaviour;
+    this.echargeCd[i] = behaviour === 'charger' ? this.rng.range(CHARGER.firstMin, CHARGER.firstMax) : 0;
+    this.ecastCd[i] = behaviour === 'caster' ? this.rng.range(CASTER.firstMin, CASTER.firstMax) : 0;
+    this.ecastStrafe[i] = behaviour === 'caster' ? (this.rng.next() < 0.5 ? -1 : 1) : 0;
     this.ebombFuse[i] = 0;
     this.ehazard[i] = -1;
     this.enogem[i] = 0;
-    this.ecrawl[i] = type === CRAWLER_TYPE ? CRAWLER.interval : 0;
+    this.ecrawl[i] = behaviour === 'crawler' ? CRAWLER.interval : 0;
     this.erad[i] = ENEMIES[type].radius;
     this.emass[i] = ENEMIES[type].mass;
-    this.espit[i] = type === 0 ? this.rng.range(IMP_SPIT.minGap, IMP_SPIT.maxGap) : 0;
+    this.espit[i] = behaviour === 'spit' ? this.rng.range(IMP_SPIT.minGap, IMP_SPIT.maxGap) : 0;
+    this.erootCd[i] = behaviour === 'rooter' ? this.rng.range(ROOTER.firstMin, ROOTER.firstMax) : 0;
     this.ealive[i] = 1;
     this.alivePos[i] = this.aliveList.length;
     this.aliveList.push(i);
@@ -699,7 +713,7 @@ export class World {
     }
     this.enemyCount--;
     // Killed before the fuse ends: the hazard goes away and the gem drops normally.
-    if (type === BOMBER_TYPE) {
+    if (def.behaviour === 'bomber') {
       if (this.ehazard[i] >= 0) {
         this.hazards[this.ehazard[i]].alive = false;
         this.ehazard[i] = -1;
@@ -711,7 +725,7 @@ export class World {
       const h = this.addHazard('circle', x, y, AFFIXES.deathNova.radius, 0, 0, AFFIXES.deathNova.telegraph, 0);
       if (h >= 0) this.hazards[h].nova = true;
     }
-    if (type === CLOT_TYPE) {
+    if (def.behaviour === 'clot') {
       const hpMul = hpMulAt(this.time, this.phases);
       for (let k = 0; k < CLOT.imps; k++) {
         const a = (k / CLOT.imps) * Math.PI * 2;
@@ -740,7 +754,7 @@ export class World {
     if (this.time < IMP_SPIT.start) return;
     for (let k = 0; k < this.aliveList.length; k++) {
       const i = this.aliveList[k];
-      if (this.etype[i] !== 0) continue;
+      if (ENEMIES[this.etype[i]].behaviour !== 'spit') continue;
       if (this.ewind[i] > 0) {
         this.ewind[i] -= dt;
         if (this.ewind[i] <= 0) {
@@ -837,12 +851,19 @@ export class World {
       if (this.eflash[i] > 0) this.eflash[i] -= dt;
       if (i === this.bossSlot && this.bossHold) continue;
       const type = this.etype[i];
-      // Spit windup stands still (the caster handles its own ewind below).
-      if (this.ewind[i] > 0 && type !== CASTER_TYPE) continue;
       const def = ENEMIES[type];
+      const behaviour = def.behaviour;
+      // Spit windup stands still (the caster handles its own ewind below).
+      if (this.ewind[i] > 0 && behaviour !== 'caster') continue;
       // Elites hunt the player: at least ELITE_MIN_SPEED, so a slow brute elite still closes in.
       const baseSpeed = this.eelite[i] ? Math.max(def.speed * 1.1, ELITE_MIN_SPEED) : def.speed;
-      const speed = baseSpeed * (this.eaffix[i] & AFFIXES.hasted.bit ? AFFIXES.hasted.speedMul : 1) * this.enemySpeedMul;
+      const thicketMul = inThicket(this, this.ex[i], this.ey[i]) ? TUNING.thicketSlow : 1;
+      const speed =
+        baseSpeed *
+        (this.eaffix[i] & AFFIXES.hasted.bit ? AFFIXES.hasted.speedMul : 1) *
+        this.enemySpeedMul *
+        thicketMul *
+        (i === this.bossSlot ? this.bossSpeedMul : 1);
       let dx = px - this.ex[i];
       let dy = py - this.ey[i];
       const d = Math.sqrt(dx * dx + dy * dy);
@@ -865,7 +886,7 @@ export class World {
         }
       }
 
-      if (type === CHARGER_TYPE) {
+      if (behaviour === 'charger') {
         const state = this.echarge[i];
         if (state === 1) {
           // Telegraph: stand still, direction frozen at the start.
@@ -904,7 +925,7 @@ export class World {
           this.events.charges++;
           continue;
         }
-      } else if (type === CASTER_TYPE) {
+      } else if (behaviour === 'caster') {
         if (this.ewind[i] > 0) {
           this.ewind[i] -= dt;
           if (this.ewind[i] <= 0) {
@@ -919,7 +940,7 @@ export class World {
           this.ewind[i] = CASTER.windup;
           continue;
         }
-      } else if (type === BOMBER_TYPE) {
+      } else if (behaviour === 'bomber') {
         if (this.ebombFuse[i]) continue; // planted: waits for the fuse to burn down
         if (d <= BOMBER.range) {
           const h = this.addHazard('circle', this.ex[i], this.ey[i], BOMBER.radius, 0, 0, BOMBER.fuse, BOMBER.damage, i);
@@ -930,18 +951,24 @@ export class World {
             continue;
           }
         }
-      } else if (type === CRAWLER_TYPE) {
+      } else if (behaviour === 'crawler') {
         this.ecrawl[i] -= dt;
         if (this.ecrawl[i] <= 0) {
           this.spawnEnemyPatch(this.ex[i], this.ey[i]);
           this.ecrawl[i] += CRAWLER.interval;
+        }
+      } else if (behaviour === 'rooter') {
+        this.erootCd[i] -= dt;
+        if (this.erootCd[i] <= 0 && d <= ROOTER.range) {
+          this.addHazard('circle', px, py, ROOTER.radius, 0, 0, ROOTER.telegraph, ROOTER.damage);
+          this.erootCd[i] += ROOTER.interval;
         }
       }
 
       if (d > 0.001) {
         dx /= d;
         dy /= d;
-        if (type === CASTER_TYPE) {
+        if (behaviour === 'caster') {
           let mx = dx;
           let my = dy;
           if (d > CASTER.farRange) {
@@ -1443,11 +1470,23 @@ export class World {
       h.born = this.time;
       h.alive = true;
       h.owner = owner;
+      h.length = 0;
+      h.width = 0;
       h.nova = false;
       if (damage > 0) this.events.telegraphs++;
       return i;
     }
     return -1;
+  }
+
+  /** A rectangular line hazard: starts at (x, y), runs `length` along `angle`, `width` across. */
+  addLineHazard(x: number, y: number, angle: number, length: number, width: number, telegraph: number, damage: number, owner = -1): number {
+    const h = this.addHazard('line', x, y, width / 2, angle, 0, telegraph, damage, owner);
+    if (h >= 0) {
+      this.hazards[h].length = length;
+      this.hazards[h].width = width;
+    }
+    return h;
   }
 
   private updateHazards(dt: number): void {
@@ -1461,7 +1500,13 @@ export class World {
         const dy = this.py - h.y;
         const d = Math.sqrt(dx * dx + dy * dy);
         let inside = d < h.r;
-        if (inside && h.kind === 'cone') {
+        if (h.kind === 'line') {
+          const cos = Math.cos(h.angle);
+          const sin = Math.sin(h.angle);
+          const along = dx * cos + dy * sin;
+          const perp = Math.abs(-dx * sin + dy * cos);
+          inside = along >= 0 && along <= h.length && perp <= h.width / 2;
+        } else if (inside && h.kind === 'cone') {
           let da = Math.atan2(dy, dx) - h.angle;
           da = Math.atan2(Math.sin(da), Math.cos(da));
           inside = Math.abs(da) < h.arc / 2;
@@ -1491,7 +1536,7 @@ export class World {
         }
       }
       h.alive = false;
-      if (h.owner >= 0 && this.ealive[h.owner] && this.etype[h.owner] === BOMBER_TYPE) this.explodeBomber(h.owner);
+      if (h.owner >= 0 && this.ealive[h.owner] && ENEMIES[this.etype[h.owner]].behaviour === 'bomber') this.explodeBomber(h.owner);
     }
   }
 

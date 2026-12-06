@@ -5,10 +5,10 @@ import { spawnBoss } from '../src/sim/boss';
 import { BOTS, botInput, botPick, chestPick } from '../src/sim/bot';
 import { MAX_ENEMIES, MAX_GEMS, World, type Hazard, type Input } from '../src/sim/world';
 import { TUNING } from '../src/content/tuning';
-import { AFFIXES, AFFIX_ORDER, DASH, ELITE_HP_MUL, ENEMIES, HEROES } from '../src/content/defs';
+import { AFFIXES, AFFIX_ORDER, DASH, ELITE_HP_MUL, ENEMIES, HEROES, ROOTER } from '../src/content/defs';
 import { REALMS, isRealmUnlocked, realmById, type RealmDef } from '../src/content/realms';
 import { hpMulAt } from '../src/content/waves';
-import { FORMATION_EXTENT, OBJECT_CELL, SHRINE } from '../src/content/objects';
+import { FORMATION_EXTENT, OBJECT_CELL, SHRINE, THICKET } from '../src/content/objects';
 import {
   formationAt,
   districtStyleAt, blockerPieceAt,
@@ -1396,6 +1396,159 @@ function realms(): string | null {
   return null;
 }
 
+
+function rooter(): string | null {
+  const w = new World(1, 'pyromancer', [], 'whisperwood');
+  w.directorEnabled = false;
+  w.weaponsEnabled = false;
+  w.invulnerable = false;
+  w.hp = 1000;
+  const type = ENEMIES.findIndex((e) => e.id === 'hollow-treant');
+  if (type < 0) return 'no hollow-treant enemy';
+  const i = w.spawnEnemy(type, 1, w.px + 300, w.py);
+  if (i < 0) return 'treant did not spawn';
+  let placed: Hazard | null = null;
+  const limit = Math.round((ROOTER.firstMax + 0.1) * 60);
+  for (let s = 0; s < limit; s++) {
+    w.step(STILL);
+    for (const h of w.hazards) {
+      if (h.alive && h.kind === 'circle' && h.damage === ROOTER.damage) {
+        placed = h;
+        break;
+      }
+    }
+    w.clearEvents();
+    if (placed) break;
+  }
+  if (!placed) return `no rooter hazard within ${ROOTER.firstMax + 0.1} s`;
+  const d = Math.hypot(placed.x - w.px, placed.y - w.py);
+  if (d > 1e-6) return `rooter hazard landed ${d.toFixed(2)} from the player`;
+  const before = w.damageTaken;
+  for (let s = 0; s < Math.ceil((ROOTER.telegraph + 0.1) * 60); s++) w.step(STILL);
+  const dealt = w.damageTaken - before;
+  const expected = ROOTER.damage * TUNING.enemyDamageMul * w.damageTakenMul;
+  if (Math.abs(dealt - expected) > 1e-6) return `rooter dealt ${dealt.toFixed(2)}, expected ${expected.toFixed(2)}`;
+  return w.lastHurtBy === 'hazard' ? null : `lastHurtBy was ${w.lastHurtBy}`;
+}
+
+function lineHazard(): string | null {
+  const expected = 22 * TUNING.enemyDamageMul;
+  const run = (inside: boolean): { w: World; dealt: number } => {
+    const w = make(1, false);
+    w.weaponsEnabled = false;
+    w.hp = 100;
+    w.px = 200;
+    w.py = inside ? 0 : 100;
+    w.addLineHazard(100, 0, 0, 200, 40, 0.2, 22);
+    for (let s = 0; s < 30; s++) w.step(STILL);
+    return { w, dealt: w.damageTaken };
+  };
+  const hit = run(true);
+  const miss = run(false);
+  if (Math.abs(hit.dealt - expected) > 1e-6) return `inside line took ${hit.dealt.toFixed(2)}, expected ${expected.toFixed(2)}`;
+  if (hit.w.lastHurtBy !== 'hazard') return `inside line lastHurtBy was ${hit.w.lastHurtBy}`;
+  if (miss.dealt !== 0) return `outside line took ${miss.dealt.toFixed(2)}`;
+  return null;
+}
+
+function thicketSlow(): string | null {
+  const w = new World(3, 'pyromancer', [], 'whisperwood');
+  w.directorEnabled = false;
+  w.weaponsEnabled = false;
+  let cell: CellAt | null = null;
+  for (let ring = 0; ring <= 20 && !cell; ring++) {
+    for (let cy = -ring; cy <= ring && !cell; cy++) {
+      for (let cx = -ring; cx <= ring; cx++) {
+        if (Math.max(Math.abs(cx), Math.abs(cy)) !== ring) continue;
+        if (objectKindAt(3, cx, cy, w.realm.objectWeights) === 'thicket') {
+          cell = { cx, cy };
+          break;
+        }
+      }
+    }
+  }
+  if (!cell) return 'no thicket cell found';
+  activateCell(w, cell);
+  const key = objectCellKey(cell.cx, cell.cy);
+  const thicket = w.objects.thickets.find((t) => t.cellKey === key);
+  if (!thicket) return 'thicket did not activate';
+  // Isolate the walk from landmarks and shrines in neighbouring cells.
+  w.objects.blockers.length = 0;
+  w.px = thicket.x - (THICKET.radius - 1);
+  w.py = thicket.y;
+  const start = w.px;
+  for (let s = 0; s < 60; s++) {
+    w.step({ mx: 1, my: 0 });
+    w.clearEvents();
+  }
+  const moved = w.px - start;
+  const expected = w.hero.speed * w.stats.speedMul * TUNING.thicketSlow;
+  if (Math.abs(moved - expected) > expected * 0.02) {
+    return `moved ${moved.toFixed(2)} in 1 s, expected ${expected.toFixed(2)} ± 2%`;
+  }
+  return null;
+}
+
+function paleStag(): string | null {
+  const w = new World(1, 'pyromancer', [], 'whisperwood');
+  w.directorEnabled = false;
+  w.weaponsEnabled = false;
+  w.invulnerable = true;
+  const i = spawnBoss(w, 150, 0);
+  if (i < 0) return 'stag did not spawn';
+  const kinds = new Set<string>();
+  for (let s = 0; s < 600; s++) {
+    w.step(STILL);
+    kinds.add(w.bossKind);
+    w.clearEvents();
+  }
+  if (!kinds.has('rush')) return 'no Antler Rush within 10 s';
+  if (!kinds.has('stampede')) return 'no Moonlit Stampede within 10 s';
+
+  const max = w.emaxHp[i];
+  w.ehp[i] = max * 0.49;
+  const below = w.ehp[i];
+  let graceBanner = false;
+  w.step(STILL);
+  for (const banner of w.events.banners) if (banner === 'The Pale Stag shimmers') graceBanner = true;
+  w.clearEvents();
+  if (!graceBanner) return 'Moonlit Grace banner did not fire below 50%';
+  const healed = w.ehp[i] - below;
+  if (Math.abs(healed - max * 0.1) > 1e-3) return `Moonlit Grace healed ${healed.toFixed(1)}, expected ${(max * 0.1).toFixed(1)}`;
+  if (w.bossSpeedMul !== 1.5) return `Moonlit Grace speed is ${w.bossSpeedMul}, expected 1.5`;
+
+  w.ehp[i] = max * 0.49;
+  const again = w.ehp[i];
+  let secondBanner = false;
+  w.step(STILL);
+  for (const banner of w.events.banners) if (banner === 'The Pale Stag shimmers') secondBanner = true;
+  w.clearEvents();
+  if (secondBanner) return 'Moonlit Grace fired twice';
+  if (w.ehp[i] - again > 1e-6) return 'Moonlit Grace healed twice';
+  return null;
+}
+
+function whisperwoodRun(): string | null {
+  const w = new World(1, 'pyromancer', [], 'whisperwood');
+  w.invulnerable = true;
+  let sawBoss = false;
+  const steps = 660 * 60;
+  for (let s = 0; s < steps; s++) {
+    if (w.state === 'chest') chestPick(w);
+    while (w.state === 'levelup') w.choose(botPick(w));
+    if (w.state === 'dead' || w.state === 'won') break;
+    w.step(BOTS.skilled(w));
+    if (w.bossSlot >= 0) sawBoss = true;
+    for (const banner of w.events.banners) if (banner === w.realm.bossBanner) sawBoss = true;
+    if (!Number.isFinite(w.px) || !Number.isFinite(w.py) || !Number.isFinite(w.hp) || !Number.isFinite(w.time)) {
+      return `non-finite state at t=${w.time}`;
+    }
+    w.clearEvents();
+  }
+  if (!sawBoss) return `boss never spawned (t=${w.time.toFixed(1)}, state ${w.state})`;
+  return null;
+}
+
 const SCENARIOS: [string, () => string | null][] = [  ['chain', chain],
   ['orbit', orbit],
   ['nova', nova],
@@ -1457,6 +1610,11 @@ const SCENARIOS: [string, () => string | null][] = [  ['chain', chain],
   ['formations', formations],
   ['shrine-buff', shrineBuff],
   ['realms', realms],
+  ['rooter', rooter],
+  ['line-hazard', lineHazard],
+  ['thicket-slow', thicketSlow],
+  ['pale-stag', paleStag],
+  ['whisperwood-run', whisperwoodRun],
 ];
 
 let failed = false;

@@ -7,7 +7,13 @@ export const OBJECT_CELL = 640;
 export const OBJECT_CHANCE = 0.75;
 
 /** Kind weights inside an occupied cell, in roll order. */
-export const OBJECT_WEIGHTS = { blocker: 0.6, shrine: 0.4 };
+export interface ObjectWeights {
+  blocker: number;
+  shrine: number;
+  thicket?: number;
+}
+
+export const OBJECT_WEIGHTS: ObjectWeights = { blocker: 0.6, shrine: 0.4 };
 
 /** Probability that a blocker cell holds a formation of 1..10 pieces (salt 6). */
 export const FORMATION_COUNTS = [0.22, 0.22, 0.18, 0.12, 0.08, 0.06, 0.04, 0.03, 0.03, 0.02];
@@ -45,6 +51,9 @@ export const BLOCKER_STYLES = [
   { id: 'rubble', file: 'assets/objects/rubble.webp', radius: 40, drawHeight: 75, anchorY: 0.82 },
   { id: 'bones', file: 'assets/objects/bones.webp', radius: 36, drawHeight: 78, anchorY: 0.84 },
   { id: 'stump', file: 'assets/objects/stump.webp', radius: 30, drawHeight: 85, anchorY: 0.86 },
+  { id: 'tree', file: 'assets/objects/wood-tree.webp', radius: 34, drawHeight: 120, anchorY: 0.88 },
+  { id: 'stone', file: 'assets/objects/wood-stone.webp', radius: 24, drawHeight: 120, anchorY: 0.94 },
+  { id: 'log', file: 'assets/objects/wood-log.webp', radius: 40, drawHeight: 85, anchorY: 0.82 },
 ] as const;
 
 /**
@@ -63,6 +72,19 @@ export const DISTRICT_THEMES: readonly DistrictTheme[] = [
   { id: 'ossuary', pieces: [3, 11, 12] },
 ];
 export const DISTRICT_SIGNATURE = 0.5;
+
+/** The Whisperwood's districts: a grove of trees and a stone circle. */
+export const WHISPER_DISTRICT_THEMES: readonly DistrictTheme[] = [
+  { id: 'grove', pieces: [13, 15, 14] },
+  { id: 'circle', pieces: [14, 13, 15] },
+];
+
+/** A thorn thicket: ground art that slows bodies, never blocks them. */
+export const THICKET = {
+  radius: 70,
+  drawDiameter: 160,
+  files: ['assets/objects/thicket-a.webp', 'assets/objects/thicket-b.webp'],
+};
 
 /** A shrine charges while the player stands in it, then grants one timed stat buff. */
 export const SHRINE = {

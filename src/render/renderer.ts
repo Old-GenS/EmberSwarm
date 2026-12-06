@@ -3,7 +3,7 @@
 import { Application, BitmapFont, BitmapText, Container, Sprite, Texture, TilingSprite } from 'pixi.js';
 import { AFFIXES, AFFIX_ORDER, CHARGER, ENEMIES, HEROES, type HeroDef } from '../content/defs';
 import type { RealmDef } from '../content/realms';
-import { BLOCKER_STYLES, SHRINE } from '../content/objects';
+import { BLOCKER_STYLES, SHRINE, THICKET } from '../content/objects';
 import { orbitPositions, meteorRadius } from '../sim/weapons';
 import {
   MAX_BULLETS,
@@ -59,6 +59,7 @@ const DASH_GHOSTS = 4;
 const DASH_GHOST_INTERVAL = 0.04;
 const DASH_GHOST_LIFE = 0.2;
 const CHARGER_LINES = 64;
+const THICKET_SPRITES = 32;
 const DAMAGE_POOL = 40;
 const DAMAGE_LIFE = 0.6;
 const DAMAGE_RISE = 18;
@@ -108,6 +109,7 @@ function firstAffixTint(mask: number): number {
 export class Renderer {
   readonly app = new Application();
   private world!: Container;
+  private thicketLayer = new Container();
   private ground!: TilingSprite;
   private shade!: TilingSprite;
   private shadowLayer = new Container();
@@ -138,6 +140,8 @@ export class Renderer {
   private slashTex!: Texture;
   private blockerTexes: Texture[] = [];
   private shrineTex!: Texture;
+  private thicketTexes: Texture[] = [];
+  private thicketSprites: Sprite[] = [];
 
   private blockerSprites: Sprite[] = [];
   private blockerShadows: Sprite[] = [];
@@ -227,9 +231,11 @@ export class Renderer {
     const objectTexes = await Promise.all([
       ...BLOCKER_STYLES.map((style) => loadTexture(style.file)),
       loadTexture('assets/objects/shrine.webp'),
+      ...THICKET.files.map((file) => loadTexture(file)),
     ]);
     this.blockerTexes = objectTexes.slice(0, BLOCKER_STYLES.length);
     this.shrineTex = objectTexes[BLOCKER_STYLES.length];
+    this.thicketTexes = objectTexes.slice(BLOCKER_STYLES.length + 1);
     this.units = units;
     this.fxTex = fxTex;
     this.flareTex = flareTex;
@@ -256,6 +262,7 @@ export class Renderer {
     this.world = new Container();
     this.unitLayer.sortableChildren = true;
     this.world.addChild(
+      this.thicketLayer,
       this.shadowLayer,
       this.hazardLayer,
       this.gemLayer,
@@ -269,6 +276,13 @@ export class Renderer {
       this.dmgLayer,
     );
     this.app.stage.addChild(this.world, this.screenLayer);
+    for (let i = 0; i < THICKET_SPRITES; i++) {
+      const s = new Sprite(Texture.EMPTY);
+      s.anchor.set(0.5);
+      s.visible = false;
+      this.thicketLayer.addChild(s);
+      this.thicketSprites.push(s);
+    }
 
     for (let i = 0; i < MAX_ENEMIES; i++) {
       const sh = new Sprite(this.shadowTex);
@@ -642,6 +656,22 @@ export class Renderer {
     const fxAlpha = visibleFx > 40 ? 40 / visibleFx : 1;
     const fxScale = visibleFx > 40 ? Math.max(0.7, Math.sqrt(fxAlpha)) : 1;
 
+    // Thorn thickets: ground art under every shadow and unit.
+    for (let i = 0; i < this.thicketSprites.length; i++) {
+      const s = this.thicketSprites[i];
+      const thicket = w.objects.thickets[i];
+      if (!thicket) {
+        s.visible = false;
+        continue;
+      }
+      const tex = this.thicketTexes[thicket.variant] ?? this.thicketTexes[0];
+      s.visible = true;
+      s.texture = tex;
+      s.position.set(thicket.x, thicket.y);
+      s.scale.set(THICKET.drawDiameter / tex.width);
+      s.tint = 0xffffff;
+    }
+
     // Hazards (telegraphs sit on the ground under everything else).
     for (let i = 0; i < MAX_HAZARDS; i++) {
       const s = this.hazardSprites[i];
@@ -651,11 +681,19 @@ export class Renderer {
         continue;
       }
       s.visible = true;
-      s.texture = h.kind === 'cone' ? this.coneTex : this.circleTex;
       s.position.set(h.x, h.y);
-      s.rotation = h.kind === 'cone' ? h.angle : 0;
-      const texR = h.kind === 'cone' ? 124 : 62;
-      s.scale.set(h.r / texR);
+      if (h.kind === 'line') {
+        s.texture = this.chargerLineTex;
+        s.anchor.set(0, 0.5);
+        s.rotation = h.angle;
+        s.scale.set(h.length / 256, h.width / 16);
+      } else {
+        s.texture = h.kind === 'cone' ? this.coneTex : this.circleTex;
+        s.anchor.set(0.5);
+        s.rotation = h.kind === 'cone' ? h.angle : 0;
+        const texR = h.kind === 'cone' ? 124 : 62;
+        s.scale.set(h.r / texR);
+      }
       s.alpha = 0.35 + 0.65 * (1 - h.telegraph / h.total);
       s.tint = 0xffffff; // every hazard is enemy danger: keep the baked red
     }

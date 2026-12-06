@@ -67,10 +67,10 @@ specific mechanics wholesale.
 
 The first prototype milestone is done and well past it: M1 (harness and tuning), M2 (dash, five
 enemy behaviours, elite affixes), M3 (reroll/banish/skip, relics, pacts) and M4's hero system with
-the Shadowblade are on `main`. Open: Shadowblade balance and bot paths (#21), bots choosing relics
-(relic balance is unmeasured), M5 The Whisperwood (#14), the name (#15). Balance on seeds 1–20 for
-the Pyromancer: 8 of 11 targets; the misses (T3 skilled win rate, T6 path spread, T8 resonance
-timing) sit near their edges and swing with the seed set.
+the Shadowblade are on `main`, and M5 The Whisperwood (#14) is implemented as realm 2. Open:
+Shadowblade balance and bot paths (#21), bots choosing relics (relic balance is unmeasured), the
+name (#15). Balance on seeds 1–20 for the Pyromancer: 8 of 11 targets; the misses (T3 skilled win
+rate, T6 path spread, T8 resonance timing) sit near their edges and swing with the seed set.
 
 ## Tech
 
@@ -86,20 +86,22 @@ timing) sit near their edges and swing with the seed set.
 ## Project layout
 
 - `src/sim/` — the simulation: `world.ts` (pooled typed-array entities, spatial grid, player,
-  dash charges/state and invulnerability, enemies, five enemy behaviours — charger telegraph/dash, caster
-  fan, bomber fuse, crawler ground patches, clot split — bullets, enemy shots, hazards, chests,
+  dash charges/state and invulnerability, enemies, six enemy behaviours — charger telegraph/dash, caster
+  fan, bomber fuse, crawler ground patches, clot split, rooter circle — bullets, enemy shots, circle/
+  cone/line hazards, chests,
   burn, meteors, burning patches, elite affixes (haste, molten trail, warding aura, death nova),
   XP gems (nearby unpulled embers merge every 0.5 s, preserving value), level-ups (reroll/banish/skip charges and the banished list), chest relic choices
   (`chest` run state, owned `relics`, boon/cost effects), optional pre-run `pacts` with their
   burdens and boons (including the player's `armour` stat), `won`), `weapons.ts` (Ember Bolt, Ember Lance,
   Brimstone Bell, Cinder Orbit, Ash Nova, Shade Arc,
   fork/splinter/pyre/ashen-echo/cinderfall, relic projectile-count effects and resonances), `director.ts` +
-  `src/content/waves.ts` (10-minute phase table with an eight-type spawn mix and scheduled
-  rings/elites with rolled affixes/lull/boss),
-  `boss.ts` (Molten Warden cleave, eruption, furnace loop), `upgrades.ts` (weapons, modifiers, stat
+  `src/content/waves.ts` (per-realm 10-minute phase tables and one shared schedule with
+  realm-counterpart enemies, rings/elites with rolled affixes/lull/boss),
+  `boss.ts` (Molten Warden cleave/eruption/furnace; Pale Stag rush/stampede/grace), `upgrades.ts` (weapons, modifiers, stat
   boons, resonances; offers exclude banished ids), `rng.ts` (seeded; the sim never uses `Math.random` or the clock), `bot.ts`
-  (still/kiter/skilled bots, where the skilled bot engages the boss, routes embers and spends the
-  dash, and closes to melee range and discounts crowds when the hero starts with Shade Arc; `BOTS`,
+  (still/kiter/skilled bots, where the skilled bot engages the boss, avoids line hazards, adds a
+  mild thicket cost, routes embers and spends the dash, and closes to melee range and discounts
+  crowds when the hero starts with Shade Arc; `BOTS`,
   `BOT_PRIORITY`, per-hero build paths (`arc-nova`/`arc-orbit` for the Shadowblade) and the
   committed `focused` draft used by danger runs; `chestPick` always takes the chest's level-up). `world.ts` also
   carries the read-only run counters `spawned`, `damageTaken` and `lastHurtBy`, plus the
@@ -110,23 +112,29 @@ timing) sit near their edges and swing with the seed set.
 - `src/content/pacts.ts` — the five pre-run pacts: id, name, burden and power boon (pure data;
   each raises the run's pact rank).
 - `src/content/realms.ts` — realm definitions: id/name/subtitle, ground texture and colours, music
-  theme, base phase table, the enemy type columns its phase mix refers to, boss type/banner, district
-  themes and an optional `unlockedBy` prerequisite. `REALMS`, `realmById` (unknown ids fall back to
-  `ashen-reach`) and `isRealmUnlocked`. Every run is one realm; the start screen picks it, `?realm=ID`
-  forces one and ignores locks, and a win records the realm in `localStorage` so gated realms open.
+  theme, per-realm map-object weights, base phase table, the enemy type columns its phase mix refers
+  to, boss type/banner, district themes and an optional `unlockedBy` prerequisite. Two realms:
+  Ashen Reach (open) and The Whisperwood (unlocked by Ashen). `REALMS`, `realmById` (unknown ids
+  fall back to `ashen-reach`) and `isRealmUnlocked`. Every run is one realm; the start screen picks
+  it, `?realm=ID` forces one and ignores locks, and a win records the realm in `localStorage` so
+  gated realms open.
 - `src/content/objects.ts` — map-object data: cell size/chance and kind weights, blocker styles
-  (13 blocker pieces in four district themes, each with a signature landmark half the time: cathedral, graveyard, forge, ossuary; districts are centred on the start), formation counts/shapes/extent/gaps, and shrine charge/buff values.
+  (16 blocker pieces in six district themes, each with a signature landmark half the time: cathedral,
+  graveyard, forge, ossuary, grove, circle; districts are centred on the start), formation
+  counts/shapes/extent/gaps, thicket radius/art and shrine charge/buff values.
 - `src/sim/objects.ts` — deterministic hashed placement (own integer hash, never the sim `Rng`),
-  3×3-cell activation/deactivation, a lazily rebuilt blocker lookup grid (bodies only test nearby blockers), 1–10-piece blocker formations (cluster, line with a gap, ring
-  with entrances), blocker collisions and enemy steering, and shrine charging/buffs.
+  3×3-cell activation/deactivation, a lazily rebuilt blocker lookup grid (bodies only test nearby
+  blockers), 1–10-piece blocker formations (cluster, line with a gap, ring with entrances), blocker
+  collisions and enemy steering, shrine charging/buffs, and thickets that slow bodies (never block
+  them).
 - `src/content/defs.ts` — heroes (Pyromancer, and the Shadowblade with its Shade Arc, Umbral Step
-  and offer lean), enemies (including the Molten Warden and the five Ashen Reach
-  behaviours), dash/imp-spit/charger/caster/bomber/crawler/clot constants, elite affix and
-  elite-health constants (pure data).
+  and offer lean), enemies with a `behaviour` field (the Ashen roster plus the Whisperwood's spore
+  mote, grey wolf, thornspitter, hollow treant, spore bloater and Pale Stag), dash/imp-spit/charger/
+  caster/bomber/crawler/clot/rooter constants, elite affix and elite-health constants (pure data).
 - `src/content/tuning.ts` — the first-pass balance knobs (XP curve, magnet, offer weighting, phase
-  rate/hp multipliers, boss hp, player-facing enemy damage multiplier, big-target damage
-  multipliers, and the Shadowblade's melee group: arc damage/radius, dash cut, slash-kill healing
-  and max health), each with its allowed range in a comment.
+  rate/hp multipliers, both bosses' hp, player-facing enemy damage multiplier, thicket slow, big-
+  target damage multipliers, and the Shadowblade's melee group: arc damage/radius, dash cut,
+  slash-kill healing and max health), each with its allowed range in a comment.
 - `src/render/` — PixiJS 8: `bake.ts` bakes every texture once at load (downscaled units, white
   hit-flash silhouettes, shadows, orbs, gem, ring, enemy shot, hazard circle/cone, tileable ground);
   `renderer.ts` mirrors sim slots onto pooled sprites each frame (transforms and texture swaps only)
@@ -173,8 +181,8 @@ Commands:
   reroll, banish, skip, chest rerolls and chest choice, plus Glass Ember, Hollow Crown, Wick of
   Haste, Martyr's Bell and Thorned Crown, the five pacts' burdens and boons, shade-arc,
   umbral-step, hero offer weights, Pyromancer parity, gem merging, object placement, districts,
-  blocker/player/enemy/shot collisions, formations, shrine buffs and realm defaults/unlocks;
-  prints 61 lines.
+  blocker/player/enemy/shot collisions, formations, shrine buffs, realm defaults/unlocks, the rooter,
+  line hazards, thicket slow, the Pale Stag and a Whisperwood run; prints 66 lines.
 - `npm test` = `npm run sim && npm run check:mechanics`.
 - `npm run balance`: headless balance harness. Flags `--seeds N` (default 20), `--seed-start N`
   (default 1; seeds are `N .. N+seeds-1`), `--jobs N` (default `min(4, cpus)`), `--hero ID`

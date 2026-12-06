@@ -16,11 +16,13 @@ import {
   OBJECT_WEIGHTS,
   RING_GAP_SLOTS,
   SHRINE,
+  THICKET,
   WALL_GAP,
+  type ObjectWeights,
 } from '../content/objects';
 import type { World } from './world';
 
-export type ObjectKind = 'blocker' | 'shrine';
+export type ObjectKind = 'blocker' | 'shrine' | 'thicket';
 export type ShrineKind = 'fury' | 'haste' | 'swift';
 export type FormationShape = 'cluster' | 'line' | 'ring';
 
@@ -48,6 +50,14 @@ export interface Blocker {
   cellKey: string;
 }
 
+export interface Thicket {
+  x: number;
+  y: number;
+  /** 0 or 1: which painted thicket is used. */
+  variant: number;
+  cellKey: string;
+}
+
 export interface ShrineObj {
   x: number;
   y: number;
@@ -66,6 +76,7 @@ interface ActiveCell {
   kind: ObjectKind;
   blockers: Blocker[];
   shrine: ShrineObj | null;
+  thicket: Thicket | null;
 }
 
 /** Integer hash: Math.imul mixing of seed, two cell/district coordinates and a salt. */
@@ -85,10 +96,26 @@ export function objectCellKey(cx: number, cy: number): string {
 }
 
 /** The object kind in a placement cell, or null when the cell is empty. */
-export function objectKindAt(seed: number, cx: number, cy: number): ObjectKind | null {
+export function objectKindAt(seed: number, cx: number, cy: number, weights: ObjectWeights = OBJECT_WEIGHTS): ObjectKind | null {
   if (cx === 0 && cy === 0) return null;
   if (unit(seed, cx, cy, 1) >= OBJECT_CHANCE) return null;
-  return unit(seed, cx, cy, 2) < OBJECT_WEIGHTS.blocker ? 'blocker' : 'shrine';
+  const roll = unit(seed, cx, cy, 2);
+  let acc = 0;
+  // Roll order is fixed so the Ashen Reach's weights keep their exact old result.
+  acc += weights.blocker;
+  if (roll < acc) return 'blocker';
+  acc += weights.shrine;
+  if (roll < acc) return 'shrine';
+  if (weights.thicket) {
+    acc += weights.thicket;
+    if (roll < acc) return 'thicket';
+  }
+  return null;
+}
+
+/** Which painted thicket a cell uses. */
+export function thicketVariantAt(seed: number, cx: number, cy: number): number {
+  return hash(seed, cx, cy, 12) % THICKET.files.length;
 }
 
 /** Centre-ish position of the one object in a cell (20%–80% across it on each axis). */
@@ -315,13 +342,16 @@ export class ObjectLayer {
   readonly themes: readonly DistrictTheme[];
   readonly blockers: Blocker[] = [];
   readonly shrines: ShrineObj[] = [];
+  readonly thickets: Thicket[] = [];
+  readonly weights: ObjectWeights;
   private active = new Map<string, ActiveCell>();
   private spent = new Set<string>();
   private activationTimer = 0;
 
-  constructor(seed: number, themes: readonly DistrictTheme[] = DISTRICT_THEMES) {
+  constructor(seed: number, themes: readonly DistrictTheme[] = DISTRICT_THEMES, weights: ObjectWeights = OBJECT_WEIGHTS) {
     this.seed = seed >>> 0;
     this.themes = themes;
+    this.weights = weights;
   }
 
   /** Every fixed step: buff lifetime, then (every 0.25 s) activation, then shrine charging. */
@@ -378,7 +408,7 @@ export class ObjectLayer {
         const cy = pcy + dy;
         const key = objectCellKey(cx, cy);
         if (this.active.has(key) || this.spent.has(key)) continue;
-        const kind = objectKindAt(this.seed, cx, cy);
+        const kind = objectKindAt(this.seed, cx, cy, this.weights);
         if (!kind) continue;
         this.activate(w, cx, cy, key, kind);
       }
@@ -386,7 +416,7 @@ export class ObjectLayer {
   }
 
   private activate(w: World, cx: number, cy: number, key: string, kind: ObjectKind): void {
-    const cell: ActiveCell = { cx, cy, key, kind, blockers: [], shrine: null };
+    const cell: ActiveCell = { cx, cy, key, kind, blockers: [], shrine: null, thicket: null };
     if (kind === 'blocker') {
       for (const p of formationAt(this.seed, cx, cy, this.themes).pieces) {
         const blocker: Blocker = { x: p.x, y: p.y, r: p.r, style: p.style, cellKey: key };
@@ -394,11 +424,16 @@ export class ObjectLayer {
         cell.blockers.push(blocker);
       }
       this.nearDirty = true;
-    } else {
+    } else if (kind === 'shrine') {
       const p = objectPositionAt(this.seed, cx, cy);
       const shrine: ShrineObj = { x: p.x, y: p.y, cx, cy, cellKey: key, charge: 0, used: false, kind: null };
       this.shrines.push(shrine);
       cell.shrine = shrine;
+    } else {
+      const p = objectPositionAt(this.seed, cx, cy);
+      const thicket: Thicket = { x: p.x, y: p.y, variant: thicketVariantAt(this.seed, cx, cy), cellKey: key };
+      this.thickets.push(thicket);
+      cell.thicket = thicket;
     }
     this.active.set(key, cell);
   }
@@ -414,6 +449,11 @@ export class ObjectLayer {
       const at = this.shrines.indexOf(cell.shrine);
       if (at >= 0) this.shrines.splice(at, 1);
       cell.shrine = null;
+    }
+    if (cell.thicket) {
+      const at = this.thickets.indexOf(cell.thicket);
+      if (at >= 0) this.thickets.splice(at, 1);
+      cell.thicket = null;
     }
     this.active.delete(key);
   }
@@ -464,6 +504,17 @@ export class ObjectLayer {
       w.events.banners.push(`Shrine of Swiftness — +${Math.round((SHRINE.buffs.swift - 1) * 100)}% speed ${forTime}`);
     }
   }
+}
+
+/** True when a point is inside any active thicket. Does not block movement. */
+export function inThicket(w: World, x: number, y: number): boolean {
+  const r2 = THICKET.radius * THICKET.radius;
+  for (const thicket of w.objects.thickets) {
+    const dx = x - thicket.x;
+    const dy = y - thicket.y;
+    if (dx * dx + dy * dy <= r2) return true;
+  }
+  return false;
 }
 
 /** Push the player out of every blocker (dash included). */

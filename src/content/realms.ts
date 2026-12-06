@@ -1,12 +1,12 @@
 // Realm definitions: everything Ashen-Reach-specific lives behind a realm entry.
 // Pure data and pure lookups; the sim reads one entry per run.
 
-import { BOSS_TYPE } from './defs';
-import { DISTRICT_THEMES, type DistrictTheme } from './objects';
-import { BASE_PHASES, type Phase } from './waves';
+import { BOSS_TYPE, PALE_STAG_TYPE } from './defs';
+import { DISTRICT_THEMES, WHISPER_DISTRICT_THEMES, type DistrictTheme, type ObjectWeights } from './objects';
+import { BASE_PHASES, WHISPER_PHASES, type Phase } from './waves';
 
 /** Music themes a realm can request (menu is not a realm theme). */
-export type RealmMusicId = 'ashen';
+export type RealmMusicId = 'ashen' | 'whisper';
 
 export interface RealmColors {
   /** Page/background colour behind the ground tiles. */
@@ -26,6 +26,8 @@ export interface RealmDef {
   colors: RealmColors;
   /** Toneweft theme id played during a run. */
   music: RealmMusicId;
+  /** Map-object kind weights for this realm. */
+  objectWeights: ObjectWeights;
   /** Base phase table; the sim applies the tuning multipliers the same way as the old PHASES. */
   phases: Phase[];
   /** Enemy type indexes the phase `mix` columns refer to, in column order. */
@@ -49,12 +51,32 @@ export const REALMS: RealmDef[] = [
       accent: '#ff8a4c',
     },
     music: 'ashen',
+    objectWeights: { blocker: 0.6, shrine: 0.4 },
     phases: BASE_PHASES,
     enemies: [0, 1, 2, 4, 5, 6, 7, 8],
     bossType: BOSS_TYPE,
     bossBanner: 'The Molten Warden rises',
     districtThemes: DISTRICT_THEMES,
     unlockedBy: null,
+  },
+  {
+    id: 'whisperwood',
+    name: 'The Whisperwood',
+    subtitle: 'The forest is listening',
+    ground: 'assets/realms/whisper-ground.webp',
+    colors: {
+      ground: '#081410',
+      groundLit: '#204534',
+      accent: '#8dffc2',
+    },
+    music: 'whisper',
+    objectWeights: { blocker: 0.3, thicket: 0.4, shrine: 0.3 },
+    phases: WHISPER_PHASES,
+    enemies: [9, 10, 11, 12, 13],
+    bossType: PALE_STAG_TYPE,
+    bossBanner: 'The Pale Stag wakes',
+    districtThemes: WHISPER_DISTRICT_THEMES,
+    unlockedBy: 'ashen-reach',
   },
 ];
 

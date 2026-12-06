@@ -52,6 +52,8 @@ move only these, only inside their ranges.
 | `rateMul` | 0.6 | 0.6–1.0 | spawn rate in the phases from 3:00 to 9:30 |
 | `hpMulScale` | 0.6 | 0.6–1.0 | enemy health growth from 3:00 on |
 | `bossHp` | 6000 | 2500–6000 | Molten Warden health |
+| `paleStagHp` | 6000 | 2500–8000 | Pale Stag health |
+| `thicketSlow` | 0.55 | 0.4–0.75 | movement multiplier inside a Whisperwood thicket |
 | `enemyDamageMul` | 0.8 | 0.7–1.0 | all damage the player takes |
 | `bigTargetMul.*` | bolt 0.5, shard 1, orbit 2, slash 0.5, nova 0.5, explosion 1, burn 0.5, lance 2, meteor 2 | 0.5–2.0 each | damage against the **boss only**, per damage source |
 | `shrine.fury` | 1.3 | 1.15–1.3 | Fury shrine damage multiplier |
@@ -112,6 +114,53 @@ T9 remains one level over.
 
 17 of 22 against 15 of 22 before, so the pass was applied. The Shadowblade's skilled bot now wins 55%
 (was 100%); the Pyromancer's reach rate sits just under its band. Both level at 22.0 by 6:00.
+
+### Design fix before shipping (2026-12-06, seeds 101–120)
+
+The first table below came from a Whisperwood mix that put too many shooters and bombers in early
+and gave the Ashen charger/crawler/clot share to 1-XP Spore Motes, so builds were weaker (same kills,
+about three levels behind at 5:00). Fixes, all design data (no tuning knob moved): the Whisperwood
+mix now mirrors the Ashen danger shares column by column (brute→treant, caster→spitter,
+bomber→bloater, charger→wolf, crawler/clot→mote), Grey Wolf XP 2 → 3, and the rooter fires every
+8 s for 12 damage (was 6 s / 14).
+
+| Hero | Before the fix | After |
+|---|---|---|
+| Pyromancer | 7 of 11 (reach/win 0%) | **7 of 11**: T2 30%, T6 1.8×, T9 25.0 fail; skilled win 30% |
+| Shadowblade | 8 of 11 (reach 35%, win 25%) | **6 of 11**: T1 127.0 s, T6 1.8×, T8 25%, T9 25.0, T11 38.9 s fail; reach 65%, win 60% |
+
+The forest is now winnable but still harder for the Pyromancer than the Ashen Reach; the
+Shadowblade's Pale Stag fight is short (38.9 s against the 45 s floor). Next: playtest, then a
+Whisperwood tuning pass.
+
+## The Whisperwood (seeds 101–120, 2026-12-06)
+
+First findings for realm 2, before any tuning. The Ashen Reach is unchanged: its 3-seed
+Pyromancer and Shadowblade compares both print `identical: yes`. New knobs are `paleStagHp` 6000
+and `thicketSlow` 0.55; no existing tuning value moved. The Whisperwood roster uses the existing
+caster/bomber behaviours plus the new rooter, so these numbers include the new line hazards and
+thicket slow.
+
+**Pyromancer: 7 of 11.**
+
+| T1 | T2 | T3 | T4 | T5 | T6 | T7 | T8 | T9 | T10 | T11 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 73.9 s ✓ | 0% ✗ | 0% ✗ | 291.1 s ✓ | 96.0 s ✓ | 1.4× ✓ | 165.9 ✓ | 45% ✗ | 22.0 ✓ | 36.0 ✓ | 67.4 s ✓ |
+
+God-mode boss-kill medians: orbit-chain 71.9 s, nova-burn 70.9 s, splinter-pyre 96.0 s, stats
+72.7 s, lance-bell 67.4 s. The danger bot dies at a median 306.8 s and never reaches the boss:
+contact and thornspitter shots dominate. This is a finding, not a target to fix by removing the
+roster; the forest fights harder than the Ashen Reach before its first tuning pass.
+
+**Shadowblade: 8 of 11.**
+
+| T1 | T2 | T3 | T4 | T5 | T6 | T7 | T8 | T9 | T10 | T11 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 90.5 s ✓ | 35% ✗ | 25% ✗ | 294.6 s ✓ | 90.4 s ✓ | 1.4× ✓ | 535.5 ✓ | 20% ✗ | 24.0 ✗ | 37.5 ✓ | 63.6 s ✓ |
+
+God-mode boss-kill medians: arc-nova 88.7 s, arc-orbit 90.4 s, stats 63.6 s. He reaches the boss in
+35% of danger runs, wins 25%, and T7 (535.5) sits under its 600 ceiling; T8 and T9 are the same
+offer-path and pacing misses as on the Ashen Reach.
 
 ## History
 
@@ -183,3 +232,4 @@ against the previous `main` printed `identical: yes`.
 
 Pyromancer **8 of 11** (T6 1.7×, T8 30%, T9 23.0 fail; same count as before, T6 was 1.5×).
 Shadowblade **9 of 11** (was 7: T6 now 1.3×, T11 59.0 s; T8 30%, T9 23.5 fail).
+| 2026-12-06 | (working tree) | M5 The Whisperwood: realm entry and `unlockedBy` Ashen, five-enemy roster and rooter, Pale Stag (rush/stampede/grace), circle/cone/line hazards, realm object weights and thorn thickets, Whisperwood landmarks/districts, per-realm phase table and scheduled counterparts, `whisper` music, bot line/thicket awareness, five mechanics checks. New knobs only: `paleStagHp` 6000, `thicketSlow` 0.55; every existing tuning value unchanged | Ashen Reach 3-seed compares `identical: yes` for both heroes. Whisperwood seeds 101–120: Pyro **7 of 11** (T2/T3 0%, T8 45%; T5 96.0 s, T6 1.4×, T7 165.9, T11 67.4 s); SB **8 of 11** (T2 35%, T3 25%, T8 20%, T9 24.0; T5 90.4 s, T6 1.4×, T7 535.5, T11 63.6 s). No tuning applied |

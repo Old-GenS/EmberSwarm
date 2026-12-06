@@ -21,6 +21,8 @@ const SECONDS = Number(arg('seconds', 6));
 const SHOTS = arg('shots', null);
 const CSS = arg('css', null); // ablation: inject CSS, e.g. --css '#game::after{display:none}'
 const ONLY = arg('only', null); // run one scenario by name prefix
+const REALM = arg('realm', null); // append ?realm=ID to the page URL
+const REALM_PARAM = REALM ? `&realm=${encodeURIComponent(REALM)}` : '';
 const MAX_CPU50 = Number(arg('max-cpu50', 10)); // fail a stress scenario whose cpu p50 exceeds this
 const CHROME = process.env.CHROME_PATH || ['/usr/lib64/chromium-browser/chromium-browser', '/opt/pw-browsers/chromium', '/usr/bin/chromium'].find(existsSync);
 
@@ -67,7 +69,7 @@ async function scenario(name, viewport, opts = {}) {
   const page = await ctx.newPage();
   page.on('pageerror', (e) => errors.push(`${name}: ${e.message}`));
   page.on('console', (m) => m.type() === 'error' && errors.push(`${name}: ${m.text()}`));
-  await page.goto(`${base}?debug=1&seed=1${opts.bot ? '&bot=1' : ''}${opts.dmg ? `&dmg=${opts.dmg}` : ''}`);
+  await page.goto(`${base}?debug=1&seed=1${REALM_PARAM}${opts.bot ? '&bot=1' : ''}${opts.dmg ? `&dmg=${opts.dmg}` : ''}`);
   await page.waitForFunction(() => !!window.__game, null, { timeout: 20000 });
   if (CSS) await page.addStyleTag({ content: CSS });
   if (opts.stress) await page.evaluate((n) => window.__game.stress(n), ENEMIES);
@@ -163,7 +165,7 @@ async function speedScenario() {
   page.on('pageerror', (e) => errors.push(`${name}: ${e.message}`));
   page.on('console', (m) => m.type() === 'error' && errors.push(`${name}: ${m.text()}`));
   const timeAfter = async (extra) => {
-    await page.goto(`${base}?debug=1&seed=1&bot=1&god=1${extra}`);
+    await page.goto(`${base}?debug=1&seed=1${REALM_PARAM}&bot=1&god=1${extra}`);
     await page.waitForFunction(() => !!window.__game, null, { timeout: 20000 });
     await page.waitForTimeout(5000);
     return page.evaluate(() => window.__game.world.time);

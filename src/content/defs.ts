@@ -25,6 +25,8 @@ export interface HeroDef {
   offerWeights: Record<string, number>;
 }
 
+export type EnemyBehaviour = 'spit' | 'charger' | 'caster' | 'bomber' | 'crawler' | 'clot' | 'rooter';
+
 export interface EnemyDef {
   id: string;
   name: string;
@@ -38,6 +40,8 @@ export interface EnemyDef {
   damage: number; // contact damage per hit
   xp: number; // value of the gem it drops
   mass: number; // separation push weight (heavier pushes lighter)
+  /** Special AI the sim runs for this type; plain chasers omit it. */
+  behaviour?: EnemyBehaviour;
 }
 
 export const HEROES: Record<string, HeroDef> = {
@@ -92,19 +96,27 @@ export const HEROES: Record<string, HeroDef> = {
 
 // Enemy type index is used in the sim's typed arrays, so keep this order stable.
 export const ENEMIES: EnemyDef[] = [
-  { id: 'cinder-imp', name: 'Cinder Imp', sprite: 'cinder-imp', height: 38, radius: 10, speed: 78, hp: 10, damage: 6, xp: 1, mass: 1 },
+  { id: 'cinder-imp', name: 'Cinder Imp', sprite: 'cinder-imp', height: 38, radius: 10, speed: 78, hp: 10, damage: 6, xp: 1, mass: 1, behaviour: 'spit' },
   { id: 'ash-hound', name: 'Ash Hound', sprite: 'ash-hound', height: 40, radius: 12, speed: 104, hp: 16, damage: 8, xp: 2, mass: 1.4 },
   { id: 'magma-brute', name: 'Magma Brute', sprite: 'magma-brute', height: 64, radius: 19, speed: 52, hp: 90, damage: 15, xp: 6, mass: 5 },
   { id: 'molten-warden', name: 'The Molten Warden', sprite: 'molten-warden', height: 110, radius: 30, speed: 46, hp: TUNING.bossHp, damage: 25, xp: 0, mass: 50 },
-  { id: 'ember-charger', name: 'Ember Charger', sprite: 'rime-wolf', tint: 0xff9a6a, height: 42, radius: 13, speed: 70, hp: 30, damage: 12, xp: 3, mass: 1.6 },
-  { id: 'cinder-caster', name: 'Cinder Caster', sprite: 'drowned-acolyte', tint: 0xffb080, height: 46, radius: 12, speed: 60, hp: 24, damage: 6, xp: 3, mass: 1.2 },
-  { id: 'ash-bomber', name: 'Ash Bomber', sprite: 'spore-wisp', tint: 0xff7a3a, height: 34, radius: 10, speed: 95, hp: 14, damage: 0, xp: 2, mass: 0.8 },
-  { id: 'smoulder-crawler', name: 'Smoulder Crawler', sprite: 'bramble-stalker', tint: 0xff8a5a, height: 40, radius: 13, speed: 55, hp: 40, damage: 8, xp: 3, mass: 1.8 },
-  { id: 'magma-clot', name: 'Magma Clot', sprite: 'ice-golem', tint: 0xff6a3a, height: 56, radius: 17, speed: 48, hp: 70, damage: 12, xp: 5, mass: 4 },
+  { id: 'ember-charger', name: 'Ember Charger', sprite: 'rime-wolf', tint: 0xff9a6a, height: 42, radius: 13, speed: 70, hp: 30, damage: 12, xp: 3, mass: 1.6, behaviour: 'charger' },
+  { id: 'cinder-caster', name: 'Cinder Caster', sprite: 'drowned-acolyte', tint: 0xffb080, height: 46, radius: 12, speed: 60, hp: 24, damage: 6, xp: 3, mass: 1.2, behaviour: 'caster' },
+  { id: 'ash-bomber', name: 'Ash Bomber', sprite: 'spore-wisp', tint: 0xff7a3a, height: 34, radius: 10, speed: 95, hp: 14, damage: 0, xp: 2, mass: 0.8, behaviour: 'bomber' },
+  { id: 'smoulder-crawler', name: 'Smoulder Crawler', sprite: 'bramble-stalker', tint: 0xff8a5a, height: 40, radius: 13, speed: 55, hp: 40, damage: 8, xp: 3, mass: 1.8, behaviour: 'crawler' },
+  { id: 'magma-clot', name: 'Magma Clot', sprite: 'ice-golem', tint: 0xff6a3a, height: 56, radius: 17, speed: 48, hp: 70, damage: 12, xp: 5, mass: 4, behaviour: 'clot' },
+  { id: 'spore-mote', name: 'Spore Mote', sprite: 'spore-wisp', height: 30, radius: 9, speed: 82, hp: 9, damage: 6, xp: 1, mass: 1 },
+  { id: 'grey-wolf', name: 'Grey Wolf', sprite: 'spirit-wolf', tint: 0xb8c8c0, height: 40, radius: 12, speed: 108, hp: 15, damage: 8, xp: 3, mass: 1.4 },
+  { id: 'thornspitter', name: 'Thornspitter', sprite: 'bramble-stalker', height: 42, radius: 12, speed: 60, hp: 24, damage: 6, xp: 3, mass: 1.2, behaviour: 'caster' },
+  { id: 'hollow-treant', name: 'Hollow Treant', sprite: 'hollow-treant', height: 66, radius: 20, speed: 46, hp: 100, damage: 15, xp: 6, mass: 5, behaviour: 'rooter' },
+  { id: 'spore-bloater', name: 'Spore Bloater', sprite: 'spore-wisp', tint: 0xd8ffb0, height: 40, radius: 12, speed: 90, hp: 16, damage: 0, xp: 2, mass: 0.8, behaviour: 'bomber' },
+  { id: 'pale-stag', name: 'The Pale Stag', sprite: 'pale-stag', height: 110, radius: 30, speed: 52, hp: TUNING.paleStagHp, damage: 25, xp: 0, mass: 50 },
 ];
 
 /** Enemy type index of the Molten Warden (appended after the regular roster). */
 export const BOSS_TYPE = 3;
+/** Enemy type index of the Pale Stag (the Whisperwood boss). */
+export const PALE_STAG_TYPE = 14;
 
 /** Elite health multiplier on top of the type's hp and the phase hp multiplier. */
 export const ELITE_HP_MUL = 5;
@@ -155,6 +167,17 @@ export const CRAWLER = {
 export const CLOT = {
   imps: 3,
   offset: 20,
+};
+
+/** Hollow Treant rooter: a telegraphed circle placed on the player. */
+export const ROOTER = {
+  range: 320,
+  interval: 8,
+  firstMin: 2,
+  firstMax: 5,
+  radius: 55,
+  telegraph: 1.0,
+  damage: 12,
 };
 
 /**

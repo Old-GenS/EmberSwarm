@@ -7,12 +7,21 @@ import type { World } from './world';
 const RING_RADIUS = 420;
 const MAX_REGULAR = 700;
 
+/** Realm-specific stand-ins for the Ashen schedule's named enemies. */
+const EVENT_ENEMY: Record<string, Record<number, number>> = {
+  whisperwood: { 0: 9, 1: 10, 2: 12, 5: 11, 6: 13 },
+};
+
+function scheduledEnemy(w: World, type: number): number {
+  return EVENT_ENEMY[w.realm.id]?.[type] ?? type;
+}
+
 function fireEvent(w: World, index: number): void {
   const e = EVENTS[index];
   if (e.kind === 'ring') {
     for (let k = 0; k < e.count; k++) {
       const a = (k / e.count) * Math.PI * 2;
-      const type = e.alternating ? (k % 2 === 0 ? 0 : 1) : 0;
+      const type = scheduledEnemy(w, e.alternating ? (k % 2 === 0 ? 0 : 1) : 0);
       w.spawnEnemy(type, hpMulAtTime(w), w.px + Math.cos(a) * RING_RADIUS, w.py + Math.sin(a) * RING_RADIUS);
     }
     w.events.banners.push('They close in');
@@ -21,10 +30,11 @@ function fireEvent(w: World, index: number): void {
   if (e.kind === 'elite') {
     const a = w.rng.next() * Math.PI * 2;
     const d = w.rng.range(520, 640);
-    const i = w.spawnEnemy(e.enemy, 1, w.px + Math.cos(a) * d, w.py + Math.sin(a) * d);
+    const eliteType = scheduledEnemy(w, e.enemy);
+    const i = w.spawnEnemy(eliteType, 1, w.px + Math.cos(a) * d, w.py + Math.sin(a) * d);
     const names: string[] = [];
     if (i >= 0) {
-      const def = ENEMIES[e.enemy];
+      const def = ENEMIES[eliteType];
       w.eelite[i] = 1;
       w.erad[i] *= 1.35;
       w.ehp[i] = def.hp * hpMulAtTime(w) * ELITE_HP_MUL * w.pactHpMul;
