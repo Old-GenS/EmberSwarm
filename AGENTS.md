@@ -58,6 +58,9 @@ specific mechanics wholesale.
 - The Shadowblade **has two dash charges**: he can dash twice in a row, and one charge refills at a
   time on his normal dash cooldown.
 - A **Build screen** on pause shows the run's choices.
+- **Realm difficulty rises (2026-12-06):** the Whisperwood is meant to be harder than the Ashen
+  Reach (owner-approved). Tune each realm to its own, stricter bar; do not flatten realm 2 to
+  realm 1's numbers.
 - **Map objects (2026-12-03):** no decorative props; no reliquaries; formations of 1–10 blockers;
   shrines. Scattered scenery that doesn't block felt cluttered and hid the small embers, so map
   objects are sparse (about one in view) and each must do something (block, buff). Blockers come in

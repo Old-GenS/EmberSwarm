@@ -130,8 +130,9 @@ bomber→bloater, charger→wolf, crawler/clot→mote), Grey Wolf XP 2 → 3, an
 | Shadowblade | 8 of 11 (reach 35%, win 25%) | **6 of 11**: T1 127.0 s, T6 1.8×, T8 25%, T9 25.0, T11 38.9 s fail; reach 65%, win 60% |
 
 The forest is now winnable but still harder for the Pyromancer than the Ashen Reach; the
-Shadowblade's Pale Stag fight is short (38.9 s against the 45 s floor). Next: playtest, then a
-Whisperwood tuning pass.
+Shadowblade's Pale Stag fight is short (38.9 s against the 45 s floor). The owner wants realm 2 harder than realm 1 (2026-12-06), so its lower win rates are intended;
+a later tuning pass should keep it harder, and only fix outliers such as the short Shadowblade Stag
+fight.
 
 ## The Whisperwood (seeds 101–120, 2026-12-06)
 
