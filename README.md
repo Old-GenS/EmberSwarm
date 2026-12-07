@@ -46,6 +46,15 @@ card and adds start-screen choices for god mode, a start-at time (0:00, 5:00, 9:
 level (1, 10, 20); the pause Build screen gets god mode, +1/+5 levels, summon boss and a 1×/2×/4×
 speed cycle. Bots and balance runs never use it, so normal balance is unchanged.
 
+Start at 5:00 or 9:30 hands the early minutes to the skilled bot (invulnerable, focused picks) and
+fast-forwards in slices while a `Fast-forwarding… m:ss` toast counts up; you take over with the
+bot's build. Quickest way to the Pale Stag: dev mode on, The Whisperwood, Start at 9:30.
+
+URL flags for testing (combine with `&`): `?realm=whisperwood` (pick a realm, locks ignored),
+`?god=1` (no contact damage), `?speed=N` (1–16), `?hero=shadowblade`, `?seed=N`, `?bot=1` (autopilot),
+`?debug=1` (console hooks on `window.__game`: `boss()`, `grant(id, ranks)`, `stress(n)`). `?debug`,
+`?bot`, `?god` and `?seed` skip the start screen.
+
 ## Develop
 
 ```
