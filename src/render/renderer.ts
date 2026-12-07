@@ -4,7 +4,7 @@ import { Application, BitmapFont, BitmapText, Container, Sprite, Texture, Tiling
 import { AFFIXES, AFFIX_ORDER, CHARGER, ENEMIES, HEROES, type HeroDef } from '../content/defs';
 import type { RealmDef } from '../content/realms';
 import { BLOCKER_STYLES, SHRINE, THICKET } from '../content/objects';
-import { orbitPositions, meteorRadius } from '../sim/weapons';
+import { LANCE, orbitPositions, meteorRadius } from '../sim/weapons';
 import {
   MAX_BULLETS,
   MAX_CHESTS,
@@ -15,6 +15,7 @@ import {
   MAX_HAZARDS,
   MAX_METEORS,
   MAX_PATCHES,
+  MAX_THRUSTS,
   type World,
 } from '../sim/world';
 import {
@@ -158,6 +159,8 @@ export class Renderer {
   private eliteGlows: Sprite[] = [];
   private wardingRings: Sprite[] = [];
   private bulletSprites: Sprite[] = [];
+  private thrustSprites: Sprite[] = [];
+  private thrustCores: Sprite[] = [];
   private gemSprites: Sprite[] = [];
   private gemGlows: Sprite[] = [];
   private chestSprites: Sprite[] = [];
@@ -430,6 +433,22 @@ export class Renderer {
       s.visible = false;
       this.bulletLayer.addChild(s);
       this.bulletSprites.push(s);
+    }
+    for (let i = 0; i < MAX_THRUSTS; i++) {
+      const glow = new Sprite(this.boltTex);
+      glow.anchor.set(0, 0.5);
+      glow.blendMode = 'add';
+      glow.tint = 0xffd27a;
+      glow.visible = false;
+      this.bulletLayer.addChild(glow);
+      this.thrustSprites.push(glow);
+      const core = new Sprite(this.spiritTex);
+      core.anchor.set(0, 0.5);
+      core.blendMode = 'add';
+      core.tint = 0xfff2c0;
+      core.visible = false;
+      this.bulletLayer.addChild(core);
+      this.thrustCores.push(core);
     }
     for (let i = 0; i < MAX_ENEMY_SHOTS; i++) {
       const s = new Sprite(this.shotTex);
@@ -1044,13 +1063,33 @@ export class Renderer {
       if (w.bkind[b] === 1) {
         s.scale.set(0.6, 0.4);
         s.tint = 0xffffff;
-      } else if (w.bkind[b] === 2) {
-        s.scale.set(2.6, 0.8 * (w.bradius[b] / 10));
-        s.tint = 0xffd27a;
       } else {
         s.scale.set(0.95, 0.55);
         s.tint = 0xffffff;
       }
+    }
+
+    // Ember Lance thrusts: a beam stretched from the fixed origin to the current tip.
+    for (let t = 0; t < MAX_THRUSTS; t++) {
+      const glow = this.thrustSprites[t];
+      const core = this.thrustCores[t];
+      if (!w.talive[t]) {
+        glow.visible = false;
+        core.visible = false;
+        continue;
+      }
+      glow.visible = true;
+      core.visible = true;
+      const fade = w.tage[t] < LANCE.hold - 0.12 ? 1 : Math.max(0, (LANCE.hold - w.tage[t]) / 0.12);
+      glow.alpha = fade;
+      core.alpha = fade * 0.9;
+      const rotation = Math.atan2(w.tdy[t], w.tdx[t]);
+      glow.position.set(w.tx[t], w.ty[t]);
+      glow.rotation = rotation;
+      glow.scale.set(w.tlen[t] / 32, (w.thalf[t] * 2) / 32);
+      core.position.set(w.tx[t], w.ty[t]);
+      core.rotation = rotation;
+      core.scale.set(w.tlen[t] / 32, (w.thalf[t] * 0.9) / 32);
     }
 
     // Enemy shots

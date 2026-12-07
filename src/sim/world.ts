@@ -14,7 +14,7 @@ import { TUNING } from '../content/tuning';
 import { applyUpgrade, rollChoices, type UpgradeDef } from './upgrades';
 import { updateDirector } from './director';
 import { spawnBoss, updateBoss } from './boss';
-import { onBoltHit, onBoltExpired, onEnemyKilled, onLanceExpired, updateWeapons, meteorDamage, meteorRadius } from './weapons';
+import { LANCE, onBoltHit, onBoltExpired, onEnemyKilled, onLanceExpired, updateWeapons, meteorDamage, meteorRadius } from './weapons';
 import { Rng } from './rng';
 import {
   ObjectLayer,
@@ -31,6 +31,7 @@ export const STEP = 1 / 60;
 
 export const MAX_ENEMIES = 1024;
 export const MAX_BULLETS = 512;
+export const MAX_THRUSTS = 16;
 export const MAX_GEMS = 1024;
 export const MAX_ENEMY_SHOTS = 256;
 export const MAX_HAZARDS = 32;
@@ -275,14 +276,27 @@ export class World {
   bdmg = new Float32Array(MAX_BULLETS);
   bpierce = new Int16Array(MAX_BULLETS);
   blastHit = new Int32Array(MAX_BULLETS);
-  bkind = new Uint8Array(MAX_BULLETS); // 0 bolt, 1 shard, 2 lance
+  bkind = new Uint8Array(MAX_BULLETS); // 0 bolt, 1 shard
   bchain = new Int8Array(MAX_BULLETS); // chain jumps left
-  bradius = new Float32Array(MAX_BULLETS); // collision radius (lances are wider)
-  bhitCount = new Uint8Array(MAX_BULLETS); // lances: enemies already hit
-  bhitList = new Int32Array(MAX_BULLETS * 64);
+  bradius = new Float32Array(MAX_BULLETS); // collision radius
   balive = new Uint8Array(MAX_BULLETS);
   bulletCount = 0;
   private bFree: number[] = [];
+
+  // Ember Lance thrusts: a beam from a fixed origin that extends, holds and fades in place.
+  tx = new Float32Array(MAX_THRUSTS);
+  ty = new Float32Array(MAX_THRUSTS);
+  tdx = new Float32Array(MAX_THRUSTS);
+  tdy = new Float32Array(MAX_THRUSTS);
+  tlen = new Float32Array(MAX_THRUSTS); // current length
+  tmax = new Float32Array(MAX_THRUSTS); // full length
+  thalf = new Float32Array(MAX_THRUSTS); // half width
+  tdmg = new Float32Array(MAX_THRUSTS);
+  tage = new Float32Array(MAX_THRUSTS);
+  talive = new Uint8Array(MAX_THRUSTS);
+  private thitCount = new Uint8Array(MAX_THRUSTS);
+  private thitList = new Int32Array(MAX_THRUSTS * 64);
+  private tFree: number[] = [];
 
   // Brimstone Bell meteors: land at the call-time position after 0.5 s.
   mx = new Float32Array(MAX_METEORS);
@@ -436,6 +450,7 @@ export class World {
     this.firedEvents = new Uint8Array(EVENTS.length);
     for (let i = MAX_ENEMIES - 1; i >= 0; i--) this.eFree.push(i);
     for (let i = MAX_BULLETS - 1; i >= 0; i--) this.bFree.push(i);
+    for (let i = MAX_THRUSTS - 1; i >= 0; i--) this.tFree.push(i);
     for (let i = MAX_ENEMY_SHOTS - 1; i >= 0; i--) this.sFree.push(i);
     for (let i = MAX_GEMS - 1; i >= 0; i--) this.gFree.push(i);
     for (let i = MAX_CHESTS - 1; i >= 0; i--) this.cFree.push(i);
@@ -482,6 +497,7 @@ export class World {
     this.updatePatches(dt);
     updateWeapons(this, dt);
     this.moveBullets(dt);
+    this.updateThrusts(dt);
     this.updateEnemyShots(dt);
     this.updateHazards(dt);
     this.updateEnemyPatches(dt);
@@ -1328,7 +1344,6 @@ export class World {
     this.bkind[i] = kind;
     this.bchain[i] = chain;
     this.bradius[i] = radius;
-    this.bhitCount[i] = 0;
     this.balive[i] = 1;
     this.bulletCount++;
     return i;
@@ -1340,39 +1355,83 @@ export class World {
     this.bulletCount--;
   }
 
+  /** Start an Ember Lance thrust. Returns its pool slot, or -1 when the pool is full. */
+  spawnThrust(x: number, y: number, dx: number, dy: number, len: number, halfWidth: number, dmg: number): number {
+    const i = this.tFree.pop();
+    if (i === undefined) return -1;
+    const d = Math.hypot(dx, dy) || 1;
+    this.tx[i] = x;
+    this.ty[i] = y;
+    this.tdx[i] = dx / d;
+    this.tdy[i] = dy / d;
+    this.tlen[i] = 0;
+    this.tmax[i] = len;
+    this.thalf[i] = halfWidth;
+    this.tdmg[i] = dmg;
+    this.tage[i] = 0;
+    this.thitCount[i] = 0;
+    this.talive[i] = 1;
+    return i;
+  }
+
+  private freeThrust(i: number): void {
+    this.talive[i] = 0;
+    this.tFree.push(i);
+  }
+
+  private updateThrusts(dt: number): void {
+    for (let t = 0; t < MAX_THRUSTS; t++) {
+      if (!this.talive[t]) continue;
+      this.tage[t] += dt;
+      if (this.tage[t] >= LANCE.hold) {
+        onLanceExpired(this, t);
+        this.freeThrust(t);
+        continue;
+      }
+      const len = (this.tlen[t] = this.tmax[t] * Math.min(1, this.tage[t] / LANCE.extend));
+      const ox = this.tx[t];
+      const oy = this.ty[t];
+      const dx = this.tdx[t];
+      const dy = this.tdy[t];
+      const half = this.thalf[t];
+      // Sample along the segment so forEachNear only visits cells the beam can touch.
+      const steps = Math.max(1, Math.ceil(len / 48));
+      for (let s = 0; s <= steps; s++) {
+        const along = (s / steps) * len;
+        const sx = ox + dx * along;
+        const sy = oy + dy * along;
+        this.forEachNear(sx, sy, half + 32, (i) => {
+          if (!this.ealive[i]) return;
+          const count = this.thitCount[t];
+          for (let k = 0; k < count; k++) if (this.thitList[t * 64 + k] === i) return;
+          if (count >= 64) return;
+          const bx = this.ex[i] - ox;
+          const by = this.ey[i] - 10 - oy;
+          const proj = Math.max(0, Math.min(len, bx * dx + by * dy));
+          const cx = bx - dx * proj;
+          const cy = by - dy * proj;
+          const r = half + this.erad[i];
+          if (cx * cx + cy * cy >= r * r) return;
+          this.thitList[t * 64 + count] = i;
+          this.thitCount[t] = count + 1;
+          this.damageEnemy(i, this.tdmg[t], this.tdx[t] * 300, this.tdy[t] * 300, 'lance', -1);
+        });
+      }
+    }
+  }
+
   private moveBullets(dt: number): void {
     for (let b = 0; b < MAX_BULLETS; b++) {
       if (!this.balive[b]) continue;
       this.blife[b] -= dt;
       if (this.blife[b] <= 0) {
         if (this.bkind[b] === 0) onBoltExpired(this, b);
-        else if (this.bkind[b] === 2) onLanceExpired(this, b);
         this.freeBullet(b);
         continue;
       }
       const x = (this.bx[b] += this.bvx[b] * dt);
       const y = (this.by[b] += this.bvy[b] * dt);
       const radius = this.bradius[b];
-
-      // Lances pierce forever; a per-bullet hit set stops them re-hitting a foe.
-      if (this.bkind[b] === 2) {
-        const base = b * 64;
-        this.forEachNear(x, y, radius + 30, (i) => {
-          if (!this.ealive[i]) return;
-          const count = this.bhitCount[b];
-          for (let k = 0; k < count; k++) if (this.bhitList[base + k] === i) return;
-          const dx = this.ex[i] - x;
-          const dy = this.ey[i] - 10 - y;
-          const r = radius + this.erad[i];
-          if (dx * dx + dy * dy >= r * r) return;
-          if (count < 64) {
-            this.bhitList[base + count] = i;
-            this.bhitCount[b] = count + 1;
-          }
-          this.damageEnemy(i, this.bdmg[b], this.bvx[b], this.bvy[b], 'lance', b);
-        });
-        continue;
-      }
 
       let hit = -1;
       this.forEachNear(x, y, radius + 30, (i) => {

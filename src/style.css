@@ -45,6 +45,19 @@ html, body {
 #hurt.flash { animation: hurt 0.35s ease-out; }
 @keyframes hurt { from { opacity: 1; } to { opacity: 0; } }
 
+/* Low-health warning: a dark red edge that pulses faster as the hero nears death. */
+#bleed { position: fixed; inset: 0; pointer-events: none; opacity: 0;
+  background: radial-gradient(ellipse at center, transparent 45%, rgba(110, 8, 16, 0.75) 100%);
+  transition: opacity 0.6s; }
+#bleed.low { opacity: 0.55; animation: bleed-low 1.4s ease-in-out infinite; }
+#bleed.critical { opacity: 0.7; animation: bleed-critical 0.8s ease-in-out infinite; }
+@keyframes bleed-low { 0%, 100% { opacity: 0.35; } 50% { opacity: 0.6; } }
+@keyframes bleed-critical { 0%, 100% { opacity: 0.55; } 50% { opacity: 0.85; } }
+@media (prefers-reduced-motion: reduce) {
+  #bleed.low { animation: none; opacity: 0.5; }
+  #bleed.critical { animation: none; opacity: 0.75; }
+}
+
 /* HUD */
 #hud {
   position: fixed; left: 0; right: 0; top: 0; pointer-events: none;

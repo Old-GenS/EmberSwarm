@@ -48,11 +48,10 @@ export const NOVA = {
 export const LANCE = {
   cooldown: 2.2,
   fastCooldown: 1.6,
-  speed: 300,
-  life: 1.6,
-  radius: 10,
-  wideRadius: 15,
-  damage: 22,
+  extend: 0.15,
+  hold: 0.35,
+  width: 10,
+  wideWidth: 15,
 };
 
 export const BELL = {
@@ -177,17 +176,19 @@ export function onBoltExpired(w: World, b: number): void {
   });
 }
 
-/** A lance that reached the end of its life: Dawn Lance splits into three bolts. */
-export function onLanceExpired(w: World, b: number): void {
+/** A lance thrust that reached the end of its hold: Dawn Lance splits into three bolts at the tip. */
+export function onLanceExpired(w: World, t: number): void {
   if ((w.ranks['dawn-lance'] ?? 0) <= 0) return;
-  const base = Math.atan2(w.bvy[b], w.bvx[b]);
-  const dmg = w.bdmg[b] * 0.5;
+  const base = Math.atan2(w.tdy[t], w.tdx[t]);
+  const dmg = w.tdmg[t] * 0.5;
   const chain = w.ranks['forked-flame'] ?? 0;
+  const tipX = w.tx[t] + w.tdx[t] * w.tlen[t];
+  const tipY = w.ty[t] + w.tdy[t] * w.tlen[t];
   for (let k = 0; k < 3; k++) {
     const a = base + (k - 1) * (Math.PI / 6);
     w.spawnBullet(
-      w.bx[b],
-      w.by[b],
+      tipX,
+      tipY,
       Math.cos(a) * EMBER_BOLT.speed,
       Math.sin(a) * EMBER_BOLT.speed,
       dmg,
@@ -309,16 +310,17 @@ function fireNova(w: World, dt: number): void {
 function fireLance(w: World): void {
   const r = w.ranks['ember-lance'] ?? 0;
   if (r <= 0) return;
-  const dmg = LANCE.damage * (r >= 3 ? 1.4 : 1) * (r >= 5 ? 1.3 : 1) * w.stats.damageMul;
-  const radius = r >= 5 ? LANCE.wideRadius : LANCE.radius;
-  const life = LANCE.life * w.stats.lifeMul;
+  const dmg = TUNING.lanceDamage * (r >= 3 ? 1.4 : 1) * (r >= 5 ? 1.3 : 1) * w.stats.damageMul;
+  const half = r >= 5 ? LANCE.wideWidth : LANCE.width;
+  const len = TUNING.lanceLength * w.stats.lifeMul;
   const sx = w.px;
   const sy = w.py - 18;
-  const extra = w.hasRelic('hollow-crown') ? 1 : 0;
-  for (let k = 0; k < 1 + extra; k++) {
-    w.spawnBullet(sx, sy, w.aimX * LANCE.speed, w.aimY * LANCE.speed, dmg, 0, life, 2, 0, radius);
+  w.spawnThrust(sx, sy, w.aimX, w.aimY, len, half, dmg);
+  if (w.hasRelic('hollow-crown')) {
+    const a = Math.atan2(w.aimY, w.aimX) + Math.PI / 15;
+    w.spawnThrust(sx, sy, Math.cos(a), Math.sin(a), len, half, dmg);
   }
-  if (r >= 2) w.spawnBullet(sx, sy, -w.aimX * LANCE.speed, -w.aimY * LANCE.speed, dmg, 0, life, 2, 0, radius);
+  if (r >= 2) w.spawnThrust(sx, sy, -w.aimX, -w.aimY, len, half, dmg);
   w.events.lances++;
 }
 

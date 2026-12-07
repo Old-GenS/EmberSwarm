@@ -366,16 +366,34 @@ function impSpit(): string | null {
 function lance(): string | null {
   const w = make();
   applyUpgrade(w, 'ember-lance');
+  w.ranks['ember-bolt'] = 0; // isolate the lance from bolt hits
   const ids: number[] = [];
   for (let k = 0; k < 5; k++) ids.push(put(w, 0, 100, 80 + k * 40, 0));
+  const far = put(w, 0, 100, 600, 0);
   const hp = ids.map((i) => w.ehp[i]);
+  const farHp = w.ehp[far];
   w.step({ mx: 1, my: 0 });
   for (let s = 0; s < 90; s++) {
     w.step(STILL);
     w.clearEvents();
   }
   const damaged = ids.filter((i, k) => w.ehp[i] < hp[k]).length;
-  return damaged === 5 ? null : `only ${damaged} of 5 imps damaged`;
+  if (damaged !== 5) return `only ${damaged} of 5 imps damaged`;
+  if (w.ehp[far] < farHp) return 'imp beyond the full length took damage';
+  return null;
+}
+
+function lanceOnce(): string | null {
+  const w = make();
+  applyUpgrade(w, 'ember-lance');
+  w.ranks['ember-bolt'] = 0;
+  const imp = put(w, 0, 100, 150, 0);
+  const hp = w.ehp[imp];
+  w.step({ mx: 1, my: 0 });
+  for (let s = 0; s < 29; s++) w.step(STILL);
+  const drop = hp - w.ehp[imp];
+  const expected = TUNING.lanceDamage;
+  return Math.abs(drop - expected) <= 0.01 ? null : `one thrust dropped ${drop.toFixed(2)} hp, expected ${expected}`;
 }
 
 function bell(): string | null {
@@ -466,7 +484,7 @@ function dawnLance(): string | null {
   applyUpgrade(w, 'forked-flame');
   applyUpgrade(w, 'dawn-lance');
   w.weaponsEnabled = false;
-  w.spawnBullet(0, 0, 300, 0, 22 * 1.4, 0, 0.2, 2, 0, 10);
+  w.spawnThrust(0, 0, 1, 0, 360, 10, 30);
   for (let s = 0; s < 40; s++) {
     w.step(STILL);
     let kind0 = 0;
@@ -474,7 +492,7 @@ function dawnLance(): string | null {
     if (kind0 >= 3) return null;
     w.clearEvents();
   }
-  return 'lance expiry did not spawn 3 kind-0 bullets';
+  return 'thrust expiry did not spawn 3 kind-0 bullets';
 }
 
 function dashMove(): string | null {
@@ -1578,6 +1596,7 @@ const SCENARIOS: [string, () => string | null][] = [  ['chain', chain],
   ['boss-win', bossWin],
   ['imp-spit', impSpit],
   ['lance', lance],
+  ['lance-once', lanceOnce],
   ['bell', bell],
   ['echo', echo],
   ['cinderfall', cinderfall],

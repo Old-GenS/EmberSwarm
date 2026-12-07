@@ -240,6 +240,9 @@ export class Hud {
   private chosenPacts = new Set(readSavedPacts());
   private shownPactRank = -1;
   private hurt = $('#hurt');
+  private bleed = $('#bleed');
+  private bleedState = '';
+  private heartbeatAt = 0;
   private banner = $('#banner');
   private dashBtn = $('#dash-btn') as HTMLButtonElement;
   private dashPip = $('#dash-pip');
@@ -971,6 +974,26 @@ export class Hud {
     this.devWorld = w;
     this.currentSpeed = speed;
     const hp = Math.max(0, w.hp / w.stats.maxHp);
+    // The bleeding vignette is display only: strongest just above death, gone off the field.
+    const bleedVisible = this.start.hidden && w.state !== 'dead' && w.state !== 'won';
+    const critical = bleedVisible && hp > 0 && hp < 0.15;
+    const low = bleedVisible && hp < 0.3;
+    const bleedState = critical ? 'critical' : low ? 'low' : '';
+    if (bleedState !== this.bleedState) {
+      this.bleedState = bleedState;
+      this.bleed.classList.toggle('low', bleedState === 'low');
+      this.bleed.classList.toggle('critical', bleedState === 'critical');
+    }
+    if ((critical || low) && !paused && w.state === 'playing') {
+      const now = performance.now();
+      const interval = critical ? 1100 : 1800;
+      if (this.heartbeatAt === 0 || now - this.heartbeatAt >= interval) {
+        this.heartbeatAt = now;
+        audio.sfx('heartbeat');
+      }
+    } else {
+      this.heartbeatAt = 0;
+    }
     const xp = w.xp / w.xpNext;
     const time = fmtTime(w.time);
     const key = `${hp.toFixed(3)}|${xp.toFixed(3)}|${time}|${w.level}|${w.kills}|${speed}`;

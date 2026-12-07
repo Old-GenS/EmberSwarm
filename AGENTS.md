@@ -187,14 +187,14 @@ Commands:
   survival time, level, kills, peak enemies, whether the boss spawned/was won, resonances taken and
   step cost; fails on NaN, non-determinism or mean step > 2 ms. Flags `--seeds N --minutes M`.
 - `npm run check:mechanics`: headless assertions for chain, orbit, nova, burn, pyre, splinter,
-  resonance offers, the wave schedule, boss telegraphs, boss win, imp spit, lance, bell, echo,
+  resonance offers, the wave schedule, boss telegraphs, boss win, imp spit, lance, lance-once, bell, echo,
   cinderfall, last-rite, dawn-lance, big-target on the boss, elite health, dash movement, dash
   invulnerability, dash cooldown, charger, caster, bomber, crawler, clot, the four elite affixes,
   reroll, banish, skip, chest rerolls and chest choice, plus Glass Ember, Hollow Crown, Wick of
   Haste, Martyr's Bell and Thorned Crown, the five pacts' burdens and boons, shade-arc,
   umbral-step, hero offer weights, Pyromancer parity, gem merging, object placement, districts,
   blocker/player/enemy/shot collisions, formations, shrine buffs, realm defaults/unlocks, the rooter,
-  line hazards, thicket slow, the Pale Stag, a Whisperwood run and the dev helpers; prints 67 lines.
+  line hazards, thicket slow, the Pale Stag, a Whisperwood run and the dev helpers; prints 68 lines.
 - `npm test` = `npm run sim && npm run check:mechanics`.
 - `npm run balance`: headless balance harness. Flags `--seeds N` (default 20), `--seed-start N`
   (default 1; seeds are `N .. N+seeds-1`), `--jobs N` (default `min(4, cpus)`), `--hero ID`

@@ -24,6 +24,10 @@ export const TUNING = {
   thicketSlow: 0.55,
   /** Multiplier on all damage the player takes (contact, shots, hazards, ground patches). allowed range 0.7–1.0. */
   enemyDamageMul: 0.8,
+  /** Ember Lance thrust reach in world units before the range upgrade. allowed range 280–440. */
+  lanceLength: 360,
+  /** Ember Lance base damage per thrust. allowed range 16–34. */
+  lanceDamage: 22,
   /**
    * Per-source damage multiplier against the boss only. allowed range 0.5–2.0 each.
    * Swarm damage is unaffected.

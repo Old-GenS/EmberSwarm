@@ -55,6 +55,8 @@ move only these, only inside their ranges.
 | `paleStagHp` | 6000 | 2500–8000 | Pale Stag health |
 | `thicketSlow` | 0.55 | 0.4–0.75 | movement multiplier inside a Whisperwood thicket |
 | `enemyDamageMul` | 0.8 | 0.7–1.0 | all damage the player takes |
+| `lanceLength` | 360 | 280–440 | Ember Lance thrust reach in world units before the range upgrade |
+| `lanceDamage` | 22 | 16–34 | Ember Lance base damage per thrust |
 | `bigTargetMul.*` | bolt 0.5, shard 1, orbit 2, slash 0.5, nova 0.5, explosion 1, burn 0.5, lance 2, meteor 2 | 0.5–2.0 each | damage against the **boss only**, per damage source |
 | `shrine.fury` | 1.3 | 1.15–1.3 | Fury shrine damage multiplier |
 | `shrine.haste` | 0.75 | 0.75–0.88 | Haste shrine cooldown multiplier (lower is faster) |
@@ -77,6 +79,12 @@ Shadowblade holds two charges and refills one at a time), the
 (`src/content/relics.ts`), and every upgrade's rank table (`src/sim/upgrades.ts`).
 
 ## Current result
+
+**Latest (2026-12-07, Ember Lance thrust).** Held-out 101–116: Pyromancer 8 of 11 (T3 69%, T6 1.6×,
+T8 44% fail; lance-bell boss 93.3 s). Seeds 1–20: Pyromancer 9 of 11 (T2 45%, T8 45% fail; unchanged
+count and fails) and Shadowblade 9 of 11 (T8 25%, T9 23.0 fail; was 8 of 11). Whisperwood 101–120
+Pyromancer 7 of 11, reach/win 30%/30% (unchanged, still harder than the Ashen Reach's 45%/45%). The
+new knobs are `lanceLength` 360 and `lanceDamage` 22; nothing else moved. Details in History.
 
 Held-out seeds 101–120, both heroes (2026-12-04, tuning pass after blocker formations). The full
 per-round log is in `.handoff/report.md`.
@@ -194,6 +202,7 @@ against the previous `main` printed `identical: yes`.
 | 2026-12-04 | (working tree) | Tuning pass: exposed `TUNING.shrine` and `shadowblade.speed`/`armour` (values unchanged, both 3-seed compares `identical: yes`), then `xpBase` 3→5, `xpLinear` 1.55→2.2, `xpPow` 1.2→1.25, `enemyDamageMul` 0.7→0.8, Shadowblade speed 170→150 and armour 1→0; shrine values and all other knobs unchanged | Held-out 101–120: Pyro **10 of 11** (T3 65% fail; T5 134.7 s, T6 1.4×, T8 55%, T9 22.0, T11 94.1 s); SB **9 of 11** (T8 20%, T9 23.0 fail; T2 55%, T3 50%, T5 91.8 s, T6 1.4×, T7 574.8, T11 65.3 s). Five further rounds tried steeper XP, `ownedWeight` 2/4 and more damage: all lost more passing targets than they fixed (details in `.handoff/report.md`) |
 | 2026-12-04 | (working tree) | Shadowblade double dash: two dash charges, one refills at a time on the normal cooldown (1.5 s for him); every dash keeps the same distance, invulnerability, trail and Umbral Step cut. Pyromancer keeps one charge and its 3-seed compare prints `identical: yes`. No tuning | Held-out 101–120 Shadowblade: **7 of 11** (T6 1.5×, T8 25%, T9 23.0 fail; T1 72.9 s, T2 70%, T3 60%, T4 265.1 s, T5 102.0 s, T7 595.4, T10 38.5, T11 66.1 s) |
 | 2026-12-05 | (playtest) | Owner found the Shadowblade too hard after the tuning pass and double dash: `shadowblade.maxHp` 100 → 115 (range 100–130) | Seeds 1–20 Shadowblade: 8 of 11 (T2 80% and T3 60%, both at the top of their bands; T6 1.6×, T8 25%, T9 23.0 fail). Pyromancer unchanged |
+| 2026-12-07 | (working tree) | Ember Lance becomes a thrust: a fixed-origin beam extends in 0.15 s, holds to 0.35 s, fades in place and hits each enemy at most once per thrust (no travelling projectile). New knobs `lanceLength` 360 (allowed 280–440) and `lanceDamage` 22 (allowed 16–34); no other knob, target or range changed. The bleed vignette and heartbeat are UI/audio only | Held-out 101–116: Pyro **8 of 11** (T3 69%, T6 1.6×, T8 44% fail; lance-bell boss 93.3 s vs 116.2 s with the old projectile on the same seeds). Seeds 1–20: Pyro **9 of 11** (T2 45%, T8 45%; same count and fails as before), SB **9 of 11** (T8 25%, T9 23.0; was 8 of 11). Whisperwood 101–120 Pyro **7 of 11**, reach/win 30%/30% (unchanged; still harder than Ashen 45%/45%) |
 
 ## Open findings
 

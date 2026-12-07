@@ -93,14 +93,14 @@ export const UPGRADES: UpgradeDef[] = [
     maxRank: 5,
     desc: (r) =>
       r === 2
-        ? 'A second lance flies behind you.'
+        ? 'A second lance thrusts behind you.'
         : r === 3
           ? 'Lance damage +40%.'
           : r === 4
             ? 'Lance cooldown 1.6 s.'
             : r === 5
               ? 'Lances grow wider; damage +30%.'
-              : 'Every 2.2 s, a lance of flame pierces everything in your path.',
+              : 'Every 2.2 s, a lance of flame thrusts out, piercing everything along it.',
   },
   {
     id: 'brimstone-bell',
@@ -194,7 +194,7 @@ export const UPGRADES: UpgradeDef[] = [
     name: 'Long Fuse',
     kind: 'stat',
     maxRank: 3,
-    desc: () => 'Bolts and lances fly 20% farther.',
+    desc: () => 'Bolts fly 20% farther; lances reach 20% farther.',
   },
   {
     id: 'ashwalker',
@@ -277,7 +277,7 @@ export const UPGRADES: UpgradeDef[] = [
       ['ember-lance', 2],
       ['forked-flame', 2],
     ],
-    desc: () => 'Lances split into three forking bolts when they fade.',
+    desc: () => 'Lances split into three forking bolts at the tip as they fade.',
   },
 ];
 
