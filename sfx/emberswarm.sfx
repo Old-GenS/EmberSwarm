@@ -60,6 +60,12 @@ sfx nova
   noise bandpass 300>1200 dur=0.4 vol=0.08 q=1 verb=0.3
   limit voices=1
 
+# Warden Wrath: a low boom, a little louder than nova but under hurt.
+sfx wrath
+  tone sine 60>35 dur=0.5 vol=0.15 verb=0.25
+  noise bandpass 220>70 dur=0.4 vol=0.083 q=0.9 verb=0.2
+  limit voices=1 gap=0.3
+
 sfx explode
   noise lowpass 900>100 dur=0.25 vol=0.18
   tone sine 90>40 dur=0.3 vol=0.16 verb=0.2

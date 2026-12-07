@@ -57,7 +57,7 @@ move only these, only inside their ranges.
 | `enemyDamageMul` | 0.8 | 0.7–1.0 | all damage the player takes |
 | `lanceLength` | 360 | 280–440 | Ember Lance thrust reach in world units before the range upgrade |
 | `lanceDamage` | 22 | 16–34 | Ember Lance base damage per thrust |
-| `bigTargetMul.*` | bolt 0.5, shard 1, orbit 2, slash 0.5, nova 0.5, explosion 1, burn 0.5, lance 2, meteor 2 | 0.5–2.0 each | damage against the **boss only**, per damage source |
+| `bigTargetMul.*` | bolt 0.5, shard 1, orbit 2, slash 0.5, nova 0.5, explosion 1, burn 0.5, lance 2, meteor 2, aegis 0.75, wrath 1, charge 1 | 0.5–2.0 each | damage against the **boss only**, per damage source |
 | `shrine.fury` | 1.3 | 1.15–1.3 | Fury shrine damage multiplier |
 | `shrine.haste` | 0.75 | 0.75–0.88 | Haste shrine cooldown multiplier (lower is faster) |
 | `shrine.swift` | 1.25 | 1.1–1.25 | Swift shrine speed multiplier |
@@ -70,6 +70,14 @@ move only these, only inside their ranges.
 | `shadowblade.healPerKill` | 0.5 | 0.5–2 | health restored per slash kill |
 | `shadowblade.healCapPerSec` | 2 | 2–8 | most slash-kill healing per second |
 | `shadowblade.maxHp` | 100 | 100–130 | Shadowblade starting max health |
+| `warden.speed` | 135 | 110–135 | Warden movement speed |
+| `warden.maxHp` | 165 | 150–220 | Warden starting max health |
+| `warden.armour` | 2 | 1–3 (integer) | Warden armour points |
+| `warden.aegisDamage` | 9 | 6–14 | Ember Aegis damage per pulse |
+| `warden.aegisRadius` | 100 | 70–100 | Ember Aegis radius before the area boon |
+| `warden.wrathPerDamage` | 1.0 | 0.6–1.6 | Wrath gained per point of damage taken after armour |
+| `warden.wrathDamage` | 90 | 40–90 | Wrath shockwave damage |
+| `warden.chargeDamage` | 40 | 15–40 | Shield Charge contact damage |
 
 Balance-relevant design constants (not knobs; changing them is a design decision): elite health
 5× a regular enemy of its type (`ELITE_HP_MUL`), elites move at least 95 units/s
@@ -243,3 +251,4 @@ against the previous `main` printed `identical: yes`.
 Pyromancer **8 of 11** (T6 1.7×, T8 30%, T9 23.0 fail; same count as before, T6 was 1.5×).
 Shadowblade **9 of 11** (was 7: T6 now 1.3×, T11 59.0 s; T8 30%, T9 23.5 fail).
 | 2026-12-06 | (working tree) | M5 The Whisperwood: realm entry and `unlockedBy` Ashen, five-enemy roster and rooter, Pale Stag (rush/stampede/grace), circle/cone/line hazards, realm object weights and thorn thickets, Whisperwood landmarks/districts, per-realm phase table and scheduled counterparts, `whisper` music, bot line/thicket awareness, five mechanics checks. New knobs only: `paleStagHp` 6000, `thicketSlow` 0.55; every existing tuning value unchanged | Ashen Reach 3-seed compares `identical: yes` for both heroes. Whisperwood seeds 101–120: Pyro **7 of 11** (T2/T3 0%, T8 45%; T5 96.0 s, T6 1.4×, T7 165.9, T11 67.4 s); SB **8 of 11** (T2 35%, T3 25%, T8 20%, T9 24.0; T5 90.4 s, T6 1.4×, T7 535.5, T11 63.6 s). No tuning applied |
+| 2026-12-07 | (working tree) | Third hero, the Warden: tank def, Ember Aegis weapon, Bulwark passive (Wrath shockwave, Shield Charge), `thornguard`/`iron-wrath`, Warden bot paths, aura/Wrath UI and wrath SFX. Final knobs after five held-out rounds: `warden.speed` 135, `maxHp` 165, `armour` 2, `aegisDamage` 9, `aegisRadius` 100, `wrathPerDamage` 1.0, `wrathDamage` 90, `chargeDamage` 40; `bigTargetMul` aegis 0.75, wrath 1, charge 1. Pyromancer and Shadowblade 3-seed compares `identical: yes` | Held-out 101–116: Warden **8 of 11** (T6 2.3×, T8 31%, T9 23.0 fail; T1 114.3 s, T2 63%, T3 50%, T5 107.7 s, T7 536.6, T11 46.1 s). Seeds 1–20: **5 of 11** (T2 50%, T3 35%, T4 367.7 s, T10 37.5 pass; T1 126.3 s, T5 ∞, T6 ∞, T7 604.6, T8 30%, T9 23.0, T11 35.4 s fail). Whisperwood 101–120: **5 of 11**, reach/win 45%/40% |

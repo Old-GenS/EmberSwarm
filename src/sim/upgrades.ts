@@ -55,6 +55,23 @@ export const UPGRADES: UpgradeDef[] = [
               : 'Every 0.8 s, a shadow arc cuts the foes in front of you.',
   },
   {
+    id: 'ember-aegis',
+    name: 'Ember Aegis',
+    kind: 'weapon',
+    maxRank: 5,
+    hero: 'warden',
+    desc: (r) =>
+      r === 2
+        ? 'Aegis damage +30%.'
+        : r === 3
+          ? 'The aegis reaches 20 farther.'
+          : r === 4
+            ? 'The aegis pulses every 0.4 s.'
+            : r === 5
+              ? 'Aegis damage +30%; its pulse sets foes burning.'
+              : 'Every 0.5 s, every foe close to you burns in your aura.',
+  },
+  {
     id: 'cinder-orbit',
     name: 'Cinder Orbit',
     kind: 'weapon',
@@ -153,6 +170,22 @@ export const UPGRADES: UpgradeDef[] = [
     kind: 'modifier',
     maxRank: 3,
     desc: (r) => `Hits set foes burning for 3 s at ${[4, 6, 8][r - 1]} damage per second.`,
+  },
+  {
+    id: 'thornguard',
+    name: 'Thornguard',
+    kind: 'modifier',
+    maxRank: 3,
+    hero: 'warden',
+    desc: (r) => `Foes that strike you take ${[8, 14, 20][r - 1]} damage.`,
+  },
+  {
+    id: 'iron-wrath',
+    name: 'Iron Wrath',
+    kind: 'modifier',
+    maxRank: 3,
+    hero: 'warden',
+    desc: (r) => `Wrath fills ${[25, 50, 75][r - 1]}% faster; the shockwave grows.`,
   },
   {
     id: 'pyre',

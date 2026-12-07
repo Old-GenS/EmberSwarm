@@ -45,6 +45,23 @@ export const NOVA = {
   push: 40,
 };
 
+export const AEGIS = {
+  interval: 0.5,
+  fastInterval: 0.4,
+  damageBonus: 1.3,
+  radiusBonus: 20,
+  pulseTime: 0.12,
+  push: 20,
+  burnTime: 3,
+  burnDps: 4,
+};
+
+/** Ember Aegis radius after ranks and the area boon. */
+export function aegisRadius(w: World): number {
+  const r = w.ranks['ember-aegis'] ?? 0;
+  return (TUNING.warden.aegisRadius + (r >= 3 ? AEGIS.radiusBonus : 0)) * w.stats.areaMul;
+}
+
 export const LANCE = {
   cooldown: 2.2,
   fastCooldown: 1.6,
@@ -379,12 +396,48 @@ function fireShadeArc(w: World): void {
   });
 }
 
+/** Ember Aegis: a close-range pulse that scorches everything around the Warden. */
+function fireAegis(w: World): void {
+  const rank = w.ranks['ember-aegis'] ?? 0;
+  if (rank <= 0) return;
+  const radius = aegisRadius(w);
+  const dmg = TUNING.warden.aegisDamage * (rank >= 2 ? AEGIS.damageBonus : 1) * (rank >= 5 ? AEGIS.damageBonus : 1) * w.stats.damageMul;
+  w.aegisPulse = AEGIS.pulseTime;
+  w.forEachNear(w.px, w.py, radius, (i) => {
+    if (!w.ealive[i]) return;
+    const dx = w.ex[i] - w.px;
+    const dy = w.ey[i] - w.py;
+    const d2 = dx * dx + dy * dy;
+    if (d2 >= radius * radius) return;
+    w.damageEnemy(i, dmg, 0, 0, 'aegis');
+    if (!w.ealive[i]) return;
+    if (rank >= 5) {
+      w.eburn[i] = Math.max(w.eburn[i], AEGIS.burnTime);
+      w.eburnDps[i] = Math.max(w.eburnDps[i], AEGIS.burnDps);
+    }
+    const d = Math.sqrt(d2);
+    if (d > 0.001) {
+      const push = AEGIS.push / w.emass[i];
+      w.ex[i] += (dx / d) * push;
+      w.ey[i] += (dy / d) * push;
+    }
+  });
+}
+
 /** One fixed step of all weapon behaviour. No-ops entirely when weapons are off. */
 export function updateWeapons(w: World, dt: number): void {
   if (!w.weaponsEnabled) return;
   for (let k = 0; k < w.aliveList.length; k++) { const i = w.aliveList[k]; if (w.ehitCd[i] > 0) w.ehitCd[i] -= dt; }
   for (let k = 0; k < w.orbitCd.length; k++) if (w.orbitCd[k] > 0) w.orbitCd[k] -= dt;
 
+  w.aegisCooldown -= dt;
+  if (w.aegisCooldown <= 0) {
+    const ar = w.ranks['ember-aegis'] ?? 0;
+    if (ar > 0) {
+      w.aegisCooldown = (ar >= 4 ? AEGIS.fastInterval : AEGIS.interval) * w.stats.cooldownMul;
+      fireAegis(w);
+    }
+  }
   w.slashCooldown -= dt;
   if (w.slashCooldown <= 0) {
     const sr = w.ranks['shade-arc'] ?? 0;

@@ -1094,6 +1094,86 @@ function shadowbladeHeal(): string | null {
   return Math.abs(w.hp - expectedSecond) > 1e-9 ? `next second hp ${w.hp}, expected ${expectedSecond}` : null;
 }
 
+function aegis(): string | null {
+  const w = new World(3, 'warden');
+  w.directorEnabled = false;
+  w.invulnerable = true;
+  const inside = put(w, 0, 100, 55, 0);
+  const outside = put(w, 0, 100, 250, 0);
+  const insideHp = w.ehp[inside];
+  const outsideHp = w.ehp[outside];
+  for (let s = 0; s < 60; s++) {
+    w.step(STILL);
+    w.clearEvents();
+  }
+  if (!(w.ehp[inside] < insideHp)) return 'the imp inside the aegis took no damage within 1 s';
+  if (w.ehp[outside] !== outsideHp) return 'the imp outside the aegis took damage';
+  return null;
+}
+
+function wrath(): string | null {
+  const w = new World(5, 'warden');
+  w.directorEnabled = false;
+  w.weaponsEnabled = false;
+  w.invulnerable = false;
+  w.hp = 10000;
+  const imp = put(w, 0, 100, 60, 0);
+  const hp0 = w.ehp[imp];
+  w.addHazard('circle', w.px, w.py, 100, 0, 0, 0, 200);
+  w.step(STILL);
+  if (w.events.wraths !== 1) return `${w.events.wraths} Wrath shockwaves, expected 1`;
+  if (w.wrath !== 0) return `Wrath is ${w.wrath} after the shockwave, expected 0`;
+  const lost = hp0 - w.ehp[imp];
+  return lost >= 59 ? null : `the nearby imp lost ${lost.toFixed(2)} hp, expected about 60`;
+}
+
+function shieldCharge(): string | null {
+  const w = new World(7, 'warden');
+  w.directorEnabled = false;
+  w.invulnerable = true;
+  w.weaponsEnabled = false;
+  const imp = put(w, 0, 100, 60, 0);
+  const hp0 = w.ehp[imp];
+  w.step({ mx: 1, my: 0, dash: true });
+  for (let s = 0; s < 20; s++) {
+    w.step(STILL);
+    w.clearEvents();
+  }
+  const lost = hp0 - w.ehp[imp];
+  if (Math.abs(lost - TUNING.warden.chargeDamage) > 1e-6) {
+    return `the imp lost ${lost.toFixed(2)} hp, expected ${TUNING.warden.chargeDamage} once`;
+  }
+  return Math.abs(w.ey[imp]) > 20 ? null : `the imp stayed on the dash line (y ${w.ey[imp].toFixed(1)})`;
+}
+
+function thornguard(): string | null {
+  const w = new World(9, 'warden');
+  w.directorEnabled = false;
+  w.invulnerable = false;
+  w.weaponsEnabled = false;
+  w.hp = 1000;
+  applyUpgrade(w, 'thornguard');
+  const imp = put(w, 0, 100, 0, 0);
+  const hp0 = w.ehp[imp];
+  w.step(STILL);
+  const lost = hp0 - w.ehp[imp];
+  return Math.abs(lost - 8) <= 1e-6 ? null : `the attacker lost ${lost.toFixed(2)} hp, expected 8`;
+}
+
+function wardenIdentity(): string | null {
+  for (const hero of ['pyromancer', 'shadowblade']) {
+    const w = new World(11, hero);
+    w.directorEnabled = false;
+    w.invulnerable = false;
+    w.weaponsEnabled = false;
+    w.hp = 1000;
+    put(w, 0, 100, 0, 0);
+    for (let s = 0; s < 30; s++) w.step(STILL);
+    if (w.wrath !== 0) return `${hero} has ${w.wrath} Wrath`;
+  }
+  return null;
+}
+
 function offerWeights(): string | null {
   const w = new World(3, 'shadowblade');
   w.directorEnabled = false;
@@ -1635,6 +1715,11 @@ const SCENARIOS: [string, () => string | null][] = [  ['chain', chain],
   ['shade-arc', shadeArc],
   ['umbral-step', umbralStep],
   ['shadowblade-heal', shadowbladeHeal],
+  ['aegis', aegis],
+  ['wrath', wrath],
+  ['shield-charge', shieldCharge],
+  ['thornguard', thornguard],
+  ['warden-identity', wardenIdentity],
   ['offer-weights', offerWeights],
   ['pyromancer-same', pyromancerSame],
   ['gem-merge', gemMerge],

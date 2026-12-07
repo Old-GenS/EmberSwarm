@@ -49,7 +49,19 @@ const SPAWN_RADIUS_MAX = 640;
 const RECYCLE_RADIUS = 950;
 
 export type RunState = 'playing' | 'levelup' | 'chest' | 'dead' | 'won';
-export type DamageSource = 'bolt' | 'shard' | 'orbit' | 'nova' | 'explosion' | 'burn' | 'lance' | 'meteor' | 'slash';
+export type DamageSource =
+  | 'bolt'
+  | 'shard'
+  | 'orbit'
+  | 'nova'
+  | 'explosion'
+  | 'burn'
+  | 'lance'
+  | 'meteor'
+  | 'slash'
+  | 'aegis'
+  | 'wrath'
+  | 'charge';
 export type HazardKind = 'circle' | 'cone' | 'line';
 export type BossMode = 'wait' | 'wind' | 'recover';
 export type BossKind = 'cleave' | 'eruption' | 'furnace' | 'rush' | 'stampede';
@@ -120,6 +132,7 @@ export interface SimEvents {
   charges: number; // chargers that started a telegraph this frame
   fuses: number; // bombers that lit their fuse this frame
   rerolls: number; // level-up rerolls spent this frame
+  wraths: number; // Warden Wrath shockwaves released this frame
   shrinesCharged: number; // shrines fully charged this frame
 }
 
@@ -177,6 +190,10 @@ export class World {
   dashInvuln = 0;
   dashDirX = 0;
   dashDirY = 0;
+  /** Warden Bulwark: 0–100 Wrath, filled by damage taken. */
+  wrath = 0;
+  /** Seconds of extra brightness left on the Ember Aegis ring after a pulse (render hint). */
+  aegisPulse = 0;
   level = 1;
   xp = 0;
   xpNext = xpForLevel(1);
@@ -227,6 +244,7 @@ export class World {
   novaCooldown = 0;
   lanceCooldown = 0;
   bellCooldown = 0;
+  aegisCooldown = 0;
 
   // Enemies
   ex = new Float32Array(MAX_ENEMIES);
@@ -410,6 +428,7 @@ export class World {
     charges: 0,
     fuses: 0,
     rerolls: 0,
+    wraths: 0,
     shrinesCharged: 0,
   };
 
@@ -433,7 +452,9 @@ export class World {
     this.ranks = { ...this.hero.startRanks };
     // Umbral Step folds into the same multiplier relic dash costs use, so the
     // HUD cooldown ring (DASH.cooldown × dashCooldownMul) stays truthful.
-    this.dashCooldownMul = (this.hero.passive === 'umbral-step' ? 0.6 : 1) * (chosen.has('pact-haste') ? 0.85 : 1);
+    this.dashCooldownMul =
+      (this.hero.passive === 'umbral-step' ? 0.6 : this.hero.passive === 'bulwark' ? 1.4 : 1) *
+      (chosen.has('pact-haste') ? 0.85 : 1);
     this.stats = {
       damageMul: chosen.has('pact-embers') ? 1.2 : 1,
       cooldownMul: chosen.has('pact-horde') ? 0.85 : 1,
@@ -482,6 +503,7 @@ export class World {
     const dt = STEP;
     this.time += dt;
     this.explosionsThisStep = 0;
+    if (this.aegisPulse > 0) this.aegisPulse = Math.max(0, this.aegisPulse - dt);
     // Headless runs never consume events; keep the flat arrays bounded.
     if (this.events.kills.length > 8192 || this.events.damage.length > 8192) this.clearEvents();
 
@@ -538,6 +560,7 @@ export class World {
     e.charges = 0;
     e.fuses = 0;
     e.rerolls = 0;
+    e.wraths = 0;
     e.shrinesCharged = 0;
   }
 
@@ -612,6 +635,7 @@ export class World {
       this.px += this.pvx * dt;
       this.py += this.pvy * dt;
       this.umbralStep();
+      this.shieldCharge();
       if (this.hasRelic('cinder-heart')) {
         this.dashTrailAcc -= dt;
         while (this.dashTrailAcc <= 0) {
@@ -655,6 +679,67 @@ export class World {
       if (dx * dx + dy * dy > 24 * 24) continue;
       this.dashHit.add(i);
       this.damageEnemy(i, TUNING.shadowblade.dashCutDamage * this.stats.damageMul, 0, 0, 'slash');
+    }
+  }
+
+  /**
+   * Shield Charge: a Warden dash hits every foe it passes within reach once,
+   * shoving it sideways out of the path.
+   */
+  private shieldCharge(): void {
+    if (this.hero.passive !== 'bulwark') return;
+    const px = -this.dashDirY;
+    const py = this.dashDirX;
+    for (let k = this.aliveList.length - 1; k >= 0; k--) {
+      const i = this.aliveList[k];
+      if (this.dashHit.has(i)) continue;
+      const dx = this.ex[i] - this.px;
+      const dy = this.ey[i] - this.py;
+      const reach = this.hero.radius + this.erad[i] + 14;
+      if (dx * dx + dy * dy > reach * reach) continue;
+      this.dashHit.add(i);
+      this.damageEnemy(i, TUNING.warden.chargeDamage * this.stats.damageMul, 0, 0, 'charge');
+      if (!this.ealive[i]) continue;
+      const side = dx * px + dy * py;
+      const dir = side < 0 ? -1 : 1;
+      const push = (180 / this.emass[i]) * dir;
+      this.ex[i] += px * push;
+      this.ey[i] += py * push;
+    }
+  }
+
+  /** Bulwark: damage taken fills Wrath; at 100 it releases a shockwave. */
+  private addWrath(dmg: number): void {
+    if (this.hero.passive !== 'bulwark') return;
+    const iron = this.ranks['iron-wrath'] ?? 0;
+    const gain = [1, 1.25, 1.5, 1.75][iron] ?? 1;
+    this.wrath += dmg * TUNING.warden.wrathPerDamage * gain;
+    if (this.wrath < 100) return;
+    this.wrath = 0;
+    const radius = 170 * this.stats.areaMul + [0, 15, 30, 45][iron];
+    this.events.novas.push(this.px, this.py, radius);
+    this.events.wraths++;
+    for (let k = this.aliveList.length - 1; k >= 0; k--) {
+      const i = this.aliveList[k];
+      if (!this.ealive[i]) continue;
+      const dx = this.ex[i] - this.px;
+      const dy = this.ey[i] - this.py;
+      const d2 = dx * dx + dy * dy;
+      if (d2 >= radius * radius) continue;
+      this.damageEnemy(i, TUNING.warden.wrathDamage * this.stats.damageMul, 0, 0, 'wrath');
+      if (!this.ealive[i]) continue;
+      const d = Math.sqrt(d2);
+      if (d > 0.001) {
+        const push = 260 / this.emass[i];
+        this.ex[i] += (dx / d) * push;
+        this.ey[i] += (dy / d) * push;
+      }
+    }
+    for (let s = 0; s < MAX_ENEMY_SHOTS; s++) {
+      if (!this.salive[s]) continue;
+      const dx = this.sx[s] - this.px;
+      const dy = this.sy[s] - this.py;
+      if (dx * dx + dy * dy < radius * radius) this.freeShot(s);
     }
   }
 
@@ -1117,6 +1202,7 @@ export class World {
       this.lastHurtBy = 'hazard';
       this.iframes = PLAYER_IFRAMES;
       this.events.playerHurt++;
+      this.addWrath(dmg);
       this.triggerMartyrNova();
       break;
     }
@@ -1166,7 +1252,12 @@ export class World {
       this.lastHurtBy = 'contact';
       this.iframes = PLAYER_IFRAMES;
       this.events.playerHurt++;
+      this.addWrath(dmg);
       if (this.hasRelic('thorned-crown')) this.damageEnemy(hit, 30, 0, 0, 'bolt', -1, true);
+      const thorns = this.ranks.thornguard ?? 0;
+      if (thorns > 0) {
+        this.damageEnemy(hit, ([8, 14, 20][thorns - 1] ?? 8) * this.stats.damageMul, 0, 0, 'aegis');
+      }
       this.triggerMartyrNova();
     }
   }
@@ -1527,6 +1618,7 @@ export class World {
       this.lastHurtBy = 'shot';
       this.iframes = PLAYER_IFRAMES;
       this.events.playerHurt++;
+      this.addWrath(dmg);
       this.triggerMartyrNova();
       this.freeShot(i);
     }
@@ -1598,6 +1690,7 @@ export class World {
           this.lastHurtBy = 'hazard';
           this.iframes = PLAYER_IFRAMES;
           this.events.playerHurt++;
+          this.addWrath(dmg);
           this.triggerMartyrNova();
         }
       }

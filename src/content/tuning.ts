@@ -32,7 +32,20 @@ export const TUNING = {
    * Per-source damage multiplier against the boss only. allowed range 0.5–2.0 each.
    * Swarm damage is unaffected.
    */
-  bigTargetMul: { bolt: 0.5, shard: 1, orbit: 2, nova: 0.5, explosion: 1.0, burn: 0.5, lance: 2, meteor: 2, slash: 0.5 },
+  bigTargetMul: {
+    bolt: 0.5,
+    shard: 1,
+    orbit: 2,
+    nova: 0.5,
+    explosion: 1.0,
+    burn: 0.5,
+    lance: 2,
+    meteor: 2,
+    slash: 0.5,
+    aegis: 0.75,
+    wrath: 1,
+    charge: 1,
+  },
   /** Shrine buff values. Each allowed range is enforced by review, not code. */
   shrine: {
     /** Fury shrine damage multiplier. allowed range 1.15–1.3. */
@@ -62,5 +75,24 @@ export const TUNING = {
     healCapPerSec: 2,
     /** Shadowblade starting max health. allowed range 100–130. */
     maxHp: 115,
+  },
+  /** Warden tank knobs. Each allowed range is enforced by review, not code. */
+  warden: {
+    /** Movement speed in world units/s. allowed range 110–135. */
+    speed: 135,
+    /** Starting max health. allowed range 150–220. */
+    maxHp: 165,
+    /** Armour points (damage reduction). allowed range 1–3, integer. */
+    armour: 2,
+    /** Ember Aegis damage per pulse. allowed range 6–14. */
+    aegisDamage: 9,
+    /** Ember Aegis radius in world units. allowed range 70–100. */
+    aegisRadius: 100,
+    /** Wrath gained per point of damage taken, after armour. allowed range 0.6–1.6. */
+    wrathPerDamage: 1.0,
+    /** Wrath shockwave damage. allowed range 40–90. */
+    wrathDamage: 90,
+    /** Shield Charge contact damage. allowed range 15–40. */
+    chargeDamage: 40,
   },
 } as const;

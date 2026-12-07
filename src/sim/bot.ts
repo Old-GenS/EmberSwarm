@@ -554,7 +554,9 @@ export type PickId =
   | 'stats'
   | 'lance-bell'
   | 'arc-nova'
-  | 'arc-orbit';
+  | 'arc-orbit'
+  | 'aegis-nova'
+  | 'aegis-orbit';
 
 type PathId = Exclude<PickId, 'default' | 'focused'>;
 type FocusedPath = Exclude<PathId, 'stats'>;
@@ -629,6 +631,34 @@ const PATH_PRIORITY: Record<PathId, string[]> = {
     'ember-heart',
     'ashwalker',
   ],
+  'aegis-nova': [
+    'funeral-pyre',
+    'ember-aegis',
+    'ash-nova',
+    'kindled-wounds',
+    'thornguard',
+    'iron-wrath',
+    'cinderfall',
+    'pyre',
+    'kindling',
+    'quickflame',
+    'wide-ash',
+    'ember-heart',
+  ],
+  'aegis-orbit': [
+    'wheel-of-cinders',
+    'ember-aegis',
+    'cinder-orbit',
+    'forked-flame',
+    'thornguard',
+    'iron-wrath',
+    'kindled-wounds',
+    'kindling',
+    'quickflame',
+    'wide-ash',
+    'ember-heart',
+    'ashwalker',
+  ],
   stats: [
     'kindling',
     'quickflame',
@@ -645,13 +675,15 @@ const PATH_PRIORITY: Record<PathId, string[]> = {
 /** The focused policy commits to one build path, the way a player drafts. */
 const PYRO_FOCUSED_PATHS: FocusedPath[] = ['orbit-chain', 'nova-burn', 'splinter-pyre', 'lance-bell'];
 const SHADOWBLADE_FOCUSED_PATHS: FocusedPath[] = ['arc-nova', 'arc-orbit'];
+const WARDEN_FOCUSED_PATHS: FocusedPath[] = ['aegis-nova', 'aegis-orbit'];
 
 /** The hero's start weapon decides the melee build paths (no hero-id checks). */
 function isMeleeHero(w: World): boolean {
-  return (w.hero.startRanks['shade-arc'] ?? 0) > 0;
+  return (w.hero.startRanks['shade-arc'] ?? 0) > 0 || (w.hero.startRanks['ember-aegis'] ?? 0) > 0;
 }
 
 function focusedPaths(w: World): FocusedPath[] {
+  if ((w.hero.startRanks['ember-aegis'] ?? 0) > 0) return WARDEN_FOCUSED_PATHS;
   return isMeleeHero(w) ? SHADOWBLADE_FOCUSED_PATHS : PYRO_FOCUSED_PATHS;
 }
 
@@ -662,6 +694,8 @@ const PATH_CORE: Record<FocusedPath, string[]> = {
   'lance-bell': ['ember-lance', 'brimstone-bell', 'dawn-lance', 'last-rite'],
   'arc-nova': ['shade-arc', 'ash-nova', 'kindled-wounds', 'funeral-pyre'],
   'arc-orbit': ['shade-arc', 'cinder-orbit', 'forked-flame', 'wheel-of-cinders'],
+  'aegis-nova': ['ember-aegis', 'ash-nova', 'kindled-wounds', 'funeral-pyre'],
+  'aegis-orbit': ['ember-aegis', 'cinder-orbit', 'forked-flame', 'wheel-of-cinders'],
 };
 
 const FOCUSED_FALLBACK: string[] = [

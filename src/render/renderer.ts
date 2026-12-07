@@ -4,7 +4,7 @@ import { Application, BitmapFont, BitmapText, Container, Sprite, Texture, Tiling
 import { AFFIXES, AFFIX_ORDER, CHARGER, ENEMIES, HEROES, type HeroDef } from '../content/defs';
 import type { RealmDef } from '../content/realms';
 import { BLOCKER_STYLES, SHRINE, THICKET } from '../content/objects';
-import { LANCE, orbitPositions, meteorRadius } from '../sim/weapons';
+import { AEGIS, LANCE, aegisRadius, orbitPositions, meteorRadius } from '../sim/weapons';
 import {
   MAX_BULLETS,
   MAX_CHESTS,
@@ -45,8 +45,10 @@ const MAX_FX = 160;
 const SHRINE_DOTS = 36;
 const SHRINE_BURST_LIFE = 0.6;
 /** Heroes that ride something instead of walking (the art has no walk cycle). Render-only. */
-const MOUNTS: Record<string, { tex: string; width: number; lift: number }> = {
-  shadowblade: { tex: 'assets/units/shadow-board.webp', width: 84, lift: 9 },
+const MOUNTS: Record<string, { tex: string; width: number; lift: number; wisp: number }> = {
+  shadowblade: { tex: 'assets/units/shadow-board.webp', width: 84, lift: 9, wisp: 0x9a5cff },
+  // The Warden's boots are visible, so he glides on a floating sun-sigil dais.
+  warden: { tex: 'assets/units/warden-dais.webp', width: 74, lift: 8, wisp: 0xffc060 },
 };
 const WISPS = 16;
 const WISP_LIFE = 0.45;
@@ -197,6 +199,7 @@ export class Renderer {
   private fxTex!: Texture;
   private player!: Sprite;
   private playerShadow!: Sprite;
+  private aegisRing!: Sprite;
   private board!: Sprite;
   private boardTexes: Record<string, Texture> = {};
   private wisps: { sprite: Sprite; life: number }[] = [];
@@ -566,6 +569,13 @@ export class Renderer {
     this.playerShadow = new Sprite(this.shadowTex);
     this.playerShadow.anchor.set(0.5);
     this.shadowLayer.addChild(this.playerShadow);
+    // Warden Ember Aegis: a persistent ember ring, brightest just after a pulse.
+    this.aegisRing = new Sprite(this.ringTex);
+    this.aegisRing.anchor.set(0.5);
+    this.aegisRing.blendMode = 'add';
+    this.aegisRing.tint = 0xff7a30;
+    this.aegisRing.visible = false;
+    this.glowLayer.addChild(this.aegisRing);
     for (let i = 0; i < WISPS; i++) {
       const s = new Sprite(this.boltTex);
       s.anchor.set(0.5);
@@ -977,13 +987,14 @@ export class Renderer {
       this.player.scale.set(pbase * w.facing, pbase);
       this.player.position.set(w.px, w.py - mount.lift + hover);
       this.player.rotation = lean * 0.5;
-      // Violet wisps peel off the tail while moving.
+      // Wisps (violet blade, gold dais) peel off the tail while moving.
       this.wispTimer -= dt;
       if (speedNow > 20 && this.wispTimer <= 0 && w.state === 'playing') {
         this.wispTimer = 0.045;
         const wsp = this.wisps[this.wispNext];
         this.wispNext = (this.wispNext + 1) % WISPS;
         wsp.life = WISP_LIFE;
+        wsp.sprite.tint = mount.wisp;
         wsp.sprite.visible = true;
         wsp.sprite.position.set(w.px - (w.pvx / speedNow) * 30, w.py - 3 - (w.pvy / speedNow) * 12);
       }
@@ -1009,6 +1020,15 @@ export class Renderer {
     this.player.alpha = w.state === 'dead' ? 0.35 : 1;
     this.playerShadow.position.set(w.px, w.py);
     this.playerShadow.scale.set((w.hero.radius * 2.6) / 64);
+    const aegis = w.hero.passive === 'bulwark' && (w.ranks['ember-aegis'] ?? 0) > 0;
+    this.aegisRing.visible = aegis;
+    if (aegis) {
+      const r = aegisRadius(w);
+      const k = Math.min(1, w.aegisPulse / AEGIS.pulseTime);
+      this.aegisRing.position.set(w.px, w.py);
+      this.aegisRing.scale.set((r * 2) / 128);
+      this.aegisRing.alpha = 0.22 + 0.38 * k;
+    }
 
     // Dash afterimages: a trail of the baked white silhouette, tinted ember gold.
     if (w.dashTime > 0 && this.lastDashTime <= 0) this.ghostTimer = 0;

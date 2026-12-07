@@ -95,6 +95,7 @@ function saveDevOptions(options: DevOptions): void {
 const HERO_SUMMARIES: Record<string, string> = {
   pyromancer: 'Bolts of ember from afar.',
   shadowblade: 'Close-range arcs; a double dash that cuts.',
+  warden: 'A burning aura up close; wrath when struck.',
 };
 
 /** Read the hero picked on the start screen; unknown/missing storage means Pyromancer. */
@@ -189,6 +190,8 @@ const BUILD_GROUPS: { kind: UpgradeDef['kind']; label: string }[] = [
 /** Named hero passives, written for the build screen. */
 const HERO_PASSIVES: Record<string, string> = {
   'umbral-step': 'Umbral Step — two dash charges (press Space twice); dash cooldown ×0.6; dashing through foes cuts them',
+  bulwark:
+    'Bulwark — taking damage fills Wrath; at full, a shockwave blasts foes away. Dash is a Shield Charge that hits and shoves foes aside',
 };
 
 /** Keys pressed this soon after a level-up or chest opens are ignored (they were meant for movement). */
@@ -197,6 +200,9 @@ const CHOICE_GRACE_MS = 300;
 export class Hud {
   private choiceOpenedAt = 0;
   private hpFill = $('#hp-fill');
+  private wrathBar = $('#wrath-bar');
+  private wrathFill = $('#wrath-fill');
+  private wrathGlowUntil = 0;
   private xpFill = $('#xp-fill');
   private timer = $('#timer');
   private speedBadge = $('#speed-badge');
@@ -922,6 +928,7 @@ export class Hud {
       ['Max health', `${Math.round(w.stats.maxHp)}`],
     ];
     if (w.stats.armour > 0) stats.push(['Armour', `${w.stats.armour}`]);
+    if (w.hero.passive === 'bulwark') stats.push(['Wrath', `${Math.round(w.wrath)}%`]);
     stats.push(
       ['Pickup radius', `${Math.round(w.stats.magnet)}`],
       ['Rerolls left', `${w.rerolls}`],
@@ -996,7 +1003,7 @@ export class Hud {
     }
     const xp = w.xp / w.xpNext;
     const time = fmtTime(w.time);
-    const key = `${hp.toFixed(3)}|${xp.toFixed(3)}|${time}|${w.level}|${w.kills}|${speed}`;
+    const key = `${hp.toFixed(3)}|${xp.toFixed(3)}|${time}|${w.level}|${w.kills}|${speed}|${Math.round(w.wrath)}`;
     if (key !== this.last) {
       this.last = key;
       this.hpFill.style.transform = `scaleX(${hp})`;
@@ -1006,6 +1013,15 @@ export class Hud {
       this.speedBadge.textContent = `×${speed % 1 === 0 ? speed : speed.toFixed(2).replace(/0+$/, '').replace(/\.$/, '')}`;
       this.level.textContent = `Lv ${w.level}`;
       this.kills.textContent = `${w.kills}`;
+    }
+    const wrathOn = w.hero.passive === 'bulwark';
+    this.wrathBar.hidden = !wrathOn;
+    if (wrathOn) {
+      if (w.events.wraths > 0) this.wrathGlowUntil = performance.now() + 320;
+      this.wrathFill.style.transform = `scaleX(${Math.max(0, Math.min(1, w.wrath / 100))})`;
+      this.wrathBar.classList.toggle('release', performance.now() < this.wrathGlowUntil);
+    } else {
+      this.wrathBar.classList.remove('release');
     }
     const relicKey = w.relics.join('|');
     if (relicKey !== this.shownRelics) {

@@ -1,131 +1,157 @@
-# Emberswarm: Ember Lance becomes a thrust, plus a "bleeding" low-health screen
+# Emberswarm: third hero, the Warden (tank)
 
 ## Goal
 
-1. **Ember Lance thrust.** Today the lance is a fast piercing projectile (`bkind` 2) that flies
-   300 u/s for 1.6 s and looks like the other shots. Make it a real lance: a straight beam of flame
-   that extends from the hero to a fixed length in 0.15 s, holds, then fades where it is. It never
-   travels on. Every enemy the beam touches takes one hit per thrust.
-2. **Bleeding screen.** When the player is low on health, a dark red vignette pulses in from the
-   screen edges, stronger and faster when very low, with an optional very quiet heartbeat thump.
-   Display only.
+Add a third playable hero, **the Warden**, a tank who wades into the swarm instead of running from
+it. Slow, heavily armoured, high health. He kills by standing in the crowd (a burning aura), gets
+stronger from being hit (Wrath), and his single dash is a Shield Charge that knocks foes aside.
+Follow how the Shadowblade was added (hero def, hero-only upgrades, tuning group, bot paths,
+balance build paths, hero card, Build screen). Read `AGENTS.md` first (Balance workflow, Playtest
+decisions) and `docs/BALANCE.md`.
 
-Read `AGENTS.md` first (Balance workflow), and `docs/BALANCE.md`.
+The Pyromancer and the Shadowblade must play byte-identically to before.
 
 ## Files to touch
 
-- `src/sim/weapons.ts` (`LANCE`, `fireLance`, `onLanceExpired`)
-- `src/sim/world.ts` (new thrust pool, its update in `step`, removal of the `bkind === 2` path)
-- `src/render/renderer.ts` (draw thrusts)
-- `src/sim/upgrades.ts` (Ember Lance / Dawn Lance / range-upgrade wording)
-- `src/content/tuning.ts` (two new knobs, see Step 4)
-- `tools/mechanics-check.ts` (`lance`, `dawnLance` checks)
-- `src/ui/hud.ts`, `index.html`, `src/style.css` (bleeding overlay)
-- `src/audio/sfx-router.ts`, `sfx/emberswarm.sfx` (heartbeat)
-- `docs/BALANCE.md`, `AGENTS.md`
+- `src/content/defs.ts` (`HEROES.warden`), `src/content/tuning.ts` (`warden` group, bigTargetMul keys)
+- `src/sim/upgrades.ts` (Warden-only upgrades), `src/sim/weapons.ts` (Ember Aegis),
+  `src/sim/world.ts` (Wrath, Shield Charge, thorns, damage sources, events)
+- `src/sim/bot.ts` (Warden build paths and melee engagement)
+- `tools/balance/targets.ts` (`buildsFor('warden')`)
+- `src/render/renderer.ts` (aura, shockwave, charge visuals), `src/ui/hud.ts`, `src/style.css`,
+  `index.html` (hero card, Wrath meter, Build screen rows)
+- `src/audio/sfx-router.ts`, `sfx/emberswarm.sfx` (wrath, charge sounds)
+- `public/assets/portraits/warden.jpg` (copy from `~/code/emberfall` is not available in the VM;
+  see Step 1)
+- `tools/mechanics-check.ts`, `docs/BALANCE.md`, `AGENTS.md`
 
 ## Steps
 
-1. `npm ci`.
-2. **Thrust in the sim.** Add a small fixed pool to `World` (e.g. `MAX_THRUSTS = 16`, typed arrays
-   like the bullets): origin `tx, ty` (fixed at the fire point; it does not follow the player),
-   unit direction `tdx, tdy`, `tlen` (current length), `tmax` (full length), `thalf` (half width),
-   `tdmg`, `tage`, and a per-thrust hit list (up to 64 enemy ids, like `bhitList`).
-   - Timing: extend over `LANCE.extend` = 0.15 s (length = `tmax * min(1, age / extend)`), hold to
-     `LANCE.hold` = 0.35 s total age, then expire.
-   - Hits: each step, every living enemy whose body point (`ex`, `ey - 10`) is within
-     `thalf + erad` of the segment from the origin to the current tip, and not already in this
-     thrust's hit list, takes `tdmg` once through `damageEnemy(i, dmg, tdx * 300, tdy * 300, 'lance')`
-     (keep the `'lance'` source so `bigTargetMul.lance` still applies). Use the spatial grid
-     (`forEachNear`) around points sampled along the segment, not a scan of all enemies.
-   - Blockers: the beam passes through map objects (as the lance does today).
-   - Determinism: no new RNG use.
-   - Remove the old `bkind === 2` code path from `moveBullets` and stop spawning kind-2 bullets.
-     Leave other bullet kinds unchanged.
-   - Expose a read-only way for the renderer to see the thrusts (public arrays like the bullets).
-3. **Weapon wiring (`weapons.ts`).** `fireLance` starts a thrust instead of a bullet, from
-   (`px`, `py - 18`) along (`aimX`, `aimY`):
-   - `tmax = TUNING.lanceLength * w.stats.lifeMul` (the "fly 20% farther" upgrade lengthens it).
-   - Half width: 10, or 15 at rank 5. Damage formula unchanged except base = `TUNING.lanceDamage`.
-   - Rank 2: a second thrust straight behind. Hollow Crown: one extra thrust at +12° from the aim.
-   - `w.events.lances++` once per volley, as now.
-   - `onLanceExpired` becomes a thrust-expiry hook: with Dawn Lance, three bolts fork from the
-     **tip** at the base angle and ±30°, same damage (half the thrust damage), pierce, life and
-     chain as now.
-   - Remove `LANCE.speed`, `LANCE.life`, `LANCE.radius`, `LANCE.wideRadius`, `LANCE.damage` if
-     nothing else uses them; add `extend`, `hold`, `width` 10, `wideWidth` 15.
-4. **Tuning knobs (`tuning.ts`).** Add, with `allowed range` comments:
-   `lanceLength: 360` (allowed range 280–440) and `lanceDamage: 22` (allowed range 16–34).
-5. **Rendering.** Draw each thrust as a stretched flame sprite (reuse the bullet texture or an
-   existing glow texture; no new image files) from origin to tip, rotated along the direction,
-   tint `0xffd27a` with a brighter core, scaled to the width. Alpha 1 while extending and
-   holding, fading to 0 over the last 0.12 s. Add the sprites to the same layer the bullets use.
-   Pool the sprites (one per thrust slot), no per-frame allocation.
-6. **Upgrade text (`upgrades.ts`).** Ember Lance rank 1: `Every 2.2 s, a lance of flame thrusts
-   out, piercing everything along it.`; rank 2: `A second lance thrusts behind you.`; rank 5:
-   `Lances grow wider; damage +30%.` (unchanged). The range upgrade that says `Bolts and lances fly
-   20% farther.` becomes `Bolts fly 20% farther; lances reach 20% farther.` Dawn Lance: `Lances
-   split into three forking bolts at the tip as they fade.`
-7. **Mechanics checks.** Rewrite `lance()`: five imps in a row from 80 to 240 units to the right
-   take damage from one thrust, and an imp at 600 units (beyond full length) takes none. Rewrite
-   `dawnLance()` to start a thrust directly (expose a small helper such as
-   `spawnThrust(x, y, dx, dy, len, halfWidth, dmg)` on `World`) and expect at least three kind-0
-   bolts within 40 steps. Add `lance-once`: an imp standing in the beam is damaged exactly once by
-   one thrust (hp drops by one hit's damage after 30 steps). Update the mechanics count in
-   `AGENTS.md`.
-8. **Bleeding overlay (UI only).** Add `<div id="bleed"></div>` next to `#hurt` in `index.html`.
-   In `style.css`: fixed, inset 0, `pointer-events: none`, `opacity: 0`, a radial gradient
-   transparent at 45% to `rgba(110, 8, 16, 0.75)` at 100%, `transition: opacity 0.6s`.
-   Classes: `.low` (opacity 0.55, `bleed` animation 1.4 s ease-in-out infinite, pulsing opacity
-   between 0.35 and 0.6) and `.critical` (animation 0.8 s, pulsing 0.55–0.85). Under
-   `@media (prefers-reduced-motion: reduce)`, no animation (fixed opacity 0.5 / 0.75). In
-   `hud.ts`, where `hp = w.hp / w.stats.maxHp` is computed: `critical` when `hp > 0 && hp < 0.15`,
-   else `low` when `hp < 0.3`, else neither; hide both on death, the win screen and the start
-   screen. Only change classes when the state changes.
-9. **Heartbeat sound.** In `sfx/emberswarm.sfx` add `sfx heartbeat`: two soft low thumps (e.g.
-   `tone sine 70>45 dur=0.12 vol=0.10` then a second at offset ~0.18 s, a little quieter), short
-   reverb, `limit voices=1`. Follow the syntax already used in that file. In `sfx-router.ts`
-   (or the HUD, wherever the low state is known per frame in the UI layer, not in the sim), play
-   it every 1.1 s while critical and every 1.8 s while low; never while paused, dead or won.
-   Respect the existing SFX on/off setting.
-10. **Balance.** This moves balance. Before each balance run append one line to
-    `.handoff/progress.log`.
-    - Tune only `lanceLength` and `lanceDamage` (and only if needed) on held-out seeds:
-      `npm run balance -- --seeds 16 --seed-start 101 --jobs 3 --out /tmp/t<n>.json`
-      (Pyromancer, Ashen Reach). At most 3 tuning rounds. Goal: the lance-bell build's numbers
-      in the report stay close to before and the target PASS count does not drop.
-    - Verify on seeds 1–20, Ashen Reach, both heroes:
-      `npm run balance -- --seeds 20 --jobs 3 --out /tmp/v-p.json` and
-      `npm run balance -- --seeds 20 --jobs 3 --hero shadowblade --out /tmp/v-s.json`.
-      Before this change: Pyromancer 9 of 11 PASS, Shadowblade 8 of 11 PASS.
-    - Whisperwood (must stay harder than the Ashen Reach), seeds 101–120:
-      `npm run balance -- --seeds 20 --seed-start 101 --jobs 3 --realm whisperwood --out /tmp/w-p.json`.
-      Before: Pyromancer 7 of 11 PASS, reach and win 30%.
-    - Never meet a target by removing, hiding, shrinking or making rare the feature it measures.
-      A failing target is an acceptable outcome; a bent game is not.
-    - Add a row to `docs/BALANCE.md` History with the final knob values and all three results.
-11. `npm run build`, then a screenshot check with playwright-core (system Chromium at
-    `/usr/lib64/chromium-browser/chromium-browser`) over `dist/` served by a tiny static server
-    (script in `/tmp`, not the repo):
-    - `.handoff/shots/lance.png`: open `?debug=1&seed=1&god=1`, call
-      `window.__game.grant('ember-lance', 2)`, wait about 3 s and capture while a thrust is visible.
-    - `.handoff/shots/bleed.png`: open `?debug=1&seed=1`, set `window.__game.world.hp` to 10% of
-      `window.__game.world.stats.maxHp`, wait 1 s and capture with the overlay showing.
+1. `npm ci`. The Warden sprite already exists (`public/assets/units/warden.webp`, in
+   `manifest.json`). The portrait `public/assets/portraits/warden.jpg` is already committed in the
+   repo by the time you run (check it exists; if missing, use `assets/units/warden.webp` as the
+   portrait and say so in the report).
+2. **Identity references first** (before any code change; append a line to
+   `.handoff/progress.log` before each balance run):
+   `npm run balance -- --seeds 3 --jobs 3 --out /tmp/ref-p.json` and
+   `npm run balance -- --seeds 3 --jobs 3 --hero shadowblade --out /tmp/ref-s.json`.
+3. **Tuning group** in `src/content/tuning.ts`, each with an `allowed range` comment like the
+   `shadowblade` group:
+   - `warden.speed: 120` (allowed range 110–135)
+   - `warden.maxHp: 180` (allowed range 150–220)
+   - `warden.armour: 2` (allowed range 1–3, integer)
+   - `warden.aegisDamage: 9` (allowed range 6–14) — damage per pulse
+   - `warden.aegisRadius: 80` (allowed range 70–100)
+   - `warden.wrathPerDamage: 1.0` (allowed range 0.6–1.6) — Wrath gained per point of damage taken
+     (after armour)
+   - `warden.wrathDamage: 60` (allowed range 40–90) — shockwave damage
+   - `warden.chargeDamage: 25` (allowed range 15–40)
+   - `bigTargetMul` gains `aegis: 0.5`, `wrath: 1`, `charge: 0.5` (allowed range 0.5–2.0 each, as
+     the existing comment says). Add `'aegis' | 'wrath' | 'charge'` to `DamageSource`.
+4. **Hero def** (`HEROES.warden` in `defs.ts`): name `Warden`, title `The last wall of the
+   reach`, portrait `assets/portraits/warden.jpg`, sprite `warden`, height 62, radius 14, speed /
+   maxHp / armour from `TUNING.warden`, `startRanks: { 'ember-aegis': 1 }`, `passive: 'bulwark'`,
+   `dashCharges: 1`, `offerWeights`: ranged/projectile upgrades lighter (`forked-flame`, `splinter`,
+   `long-fuse`, `ember-lance`, `dawn-lance` 0.4; `ember-bolt` 0.5) and close-range ones heavier
+   (`ash-nova`, `cinder-orbit`, `kindled-wounds`, `cinderfall`, `wide-ash`, `ember-heart` 1.5).
+   No mount (he walks, with the existing idle bob).
+5. **Ember Aegis** (weapon, `hero: 'warden'`, maxRank 5, in `upgrades.ts` + `weapons.ts`): every
+   0.5 s, every enemy within `aegisRadius * stats.areaMul` of the player takes `aegisDamage *
+   stats.damageMul` (source `'aegis'`) with a small push outward (`20 / emass`). Ranks:
+   2 damage +30%; 3 radius +20; 4 pulse every 0.4 s; 5 damage +30% and hits set foes burning
+   (reuse the existing burn with 3 s at 4 dps). Rank text in the style of Shade Arc. Push one
+   `novas`-like render event per pulse only if it is cheap; otherwise the renderer draws the aura
+   from player position and rank alone (preferred: a persistent faint ring that brightens briefly
+   on each pulse, driven by a public `aegisPulse` timer).
+6. **Bulwark passive (`world.ts`)**, only when `hero.passive === 'bulwark'`:
+   - **Wrath**: `wrath` (0–100, public). Every time the player takes damage, add the final damage
+     × `wrathPerDamage`. At 100: release a shockwave (radius 170 × `areaMul`): every enemy inside
+     takes `wrathDamage × damageMul` (source `'wrath'`) and is knocked back (`260 / emass`); enemy
+     shots inside are removed; set `wrath = 0`; push to `events.novas` (so the existing nova
+     visual shows it) and add `events.wraths++` for sound.
+   - **Shield Charge**: the Warden's dash uses the normal dash movement, but every enemy within
+     `radius + erad + 14` of the player during the dash takes `chargeDamage × damageMul` (source
+     `'charge'`) once per dash (reuse `dashHit`) and is pushed sideways out of the path
+     (perpendicular to the dash direction, away from the line, `180 / emass`). Dash cooldown
+     multiplier 1.4 (longer than the others). Follow how `umbralStep` is wired.
+7. **Warden-only upgrades** (`hero: 'warden'`):
+   - `thornguard` (modifier, maxRank 3): an enemy that deals contact damage to the Warden takes
+     `[8, 14, 20][r-1] × damageMul` back (source `'aegis'`).
+   - `iron-wrath` (modifier, maxRank 3): Wrath gain ×`[1.25, 1.5, 1.75][r-1]` and the shockwave
+     radius +`[15, 30, 45][r-1]`.
+   Texts: `Foes that strike you take N damage.` / `Wrath fills N% faster; the shockwave grows.`
+8. **Bot and balance.**
+   - `bot.ts`: `isMeleeHero` also returns true when the hero starts with `ember-aegis` (the only
+     change in that check). Add focused paths `aegis-nova` (`ember-aegis`, `ash-nova`,
+     `kindled-wounds`, `funeral-pyre`) and `aegis-orbit` (`ember-aegis`, `cinder-orbit`,
+     `forked-flame`, `wheel-of-cinders`) with priority lists mirroring `arc-nova`/`arc-orbit`
+     (swap `shade-arc` for `ember-aegis`, add `thornguard` and `iron-wrath` after the core);
+     `focusedPaths` returns the Warden paths when the hero starts with `ember-aegis`.
+   - `tools/balance/targets.ts`: `buildsFor('warden')` = `aegis-nova` (resonance
+     `funeral-pyre`), `aegis-orbit` (`wheel-of-cinders`), `stats`. The `stats` path must work for
+     the Warden too (it may already).
+   - All new bot logic must leave Pyromancer and Shadowblade runs byte-identical.
+9. **UI.**
+   - Hero card: `HERO_SUMMARIES.warden = 'A burning aura up close; wrath when struck.'`. The start
+     screen must fit three hero cards on desktop and phone (portrait 390 px wide): adjust
+     `#hero-cards` width/wrap in `style.css` as needed.
+   - `HERO_PASSIVES.bulwark = 'Bulwark — taking damage fills Wrath; at full, a shockwave blasts foes
+     away. Dash is a Shield Charge that hits and shoves foes aside'`.
+   - Build screen stats: add `Armour` row if not shown, and `Wrath` (current %) for the Warden.
+   - Wrath meter: a thin bar under the HP bar (dark red to ember gold), only for the Warden,
+     glowing briefly when it releases.
+10. **Render.** Aegis: a faint ember ring at `aegisRadius × areaMul` around the Warden (reuse the
+    baked ring texture, additive, alpha ~0.25, up to ~0.6 for 0.12 s after each pulse). Shield
+    Charge: reuse the dash trail. Wrath shockwave: the existing nova effect via `events.novas`,
+    tinted deep red-gold if the nova renderer allows a tint without affecting other heroes'
+    novas. No new image files.
+11. **Sound.** `sfx wrath` (a low boom: sine 60>35 body with low bandpassed noise, a bit louder
+    than `nova` but under `hurt`, in the existing style) and play it on `events.wraths`. The
+    aegis pulse is silent. Keep sounds dark and quiet.
+12. **Mechanics checks** (`tools/mechanics-check.ts`): `aegis` (imps within the radius lose hp
+    within 1 s; one outside does not), `wrath` (deal 100 damage to a Warden through the normal
+    damage path or a test helper; the next step releases a shockwave that damages a nearby imp and
+    resets wrath), `shield-charge` (a dash through an imp damages it once and moves it off the
+    line), `thornguard` (contact damage hurts the attacker), `warden-identity` (a Pyromancer and a
+    Shadowblade World never have nonzero `wrath`). Update the mechanics count and list in
+    `AGENTS.md`.
+13. **Identity:** `npm run balance -- --seeds 3 --jobs 3 --compare /tmp/ref-p.json --out /tmp/c-p.json`
+    and the same for `--hero shadowblade` against `/tmp/ref-s.json`: both print `identical: yes`.
+14. **Warden balance.** Tune only the `warden.*` knobs and the three new `bigTargetMul` keys
+    within their ranges, on held-out seeds:
+    `npm run balance -- --seeds 16 --seed-start 101 --jobs 3 --hero warden --out /tmp/w<n>.json`.
+    At most 5 rounds. Aim for as many of T1–T11 passing as you can; the designed identity must
+    hold: the Warden is the slowest hero and the tankiest, and his kills come mostly from close
+    range. Then verify: `npm run balance -- --seeds 20 --jobs 3 --hero warden --out /tmp/v-w.json`.
+    Also run the Whisperwood once:
+    `npm run balance -- --seeds 20 --seed-start 101 --jobs 3 --hero warden --realm whisperwood --out /tmp/ww.json`.
+    Never meet a target by removing, hiding, shrinking or making rare the feature it measures. A
+    failing target is an acceptable outcome; a bent game is not.
+15. **Docs.** `docs/BALANCE.md`: knobs table rows for the `warden` group and new bigTargetMul keys,
+    a History row with the final values and the seeds 1–20 and Whisperwood results. `AGENTS.md`:
+    the Warden in Project layout (heroes line, bot paths), a playtest-decision line `The Warden
+    (tank) has one Shield Charge, Ember Aegis and Wrath (2026-12-07)`.
+16. `npm run build`, then a screenshot check with playwright-core (system Chromium at
+    `/usr/lib64/chromium-browser/chromium-browser`) over `dist/` with a tiny static server
+    (script in `/tmp`):
+    - `.handoff/shots/start.png` (1280×720) and `.handoff/shots/start-phone.png` (390×844): the
+      start screen showing all three hero cards.
+    - `.handoff/shots/warden.png`: `?debug=1&seed=1&hero=warden&god=1`, about 40 s in (use
+      `?speed=4`), showing the aura ring and the Wrath bar.
 
 ## Acceptance
 
 1. `npm ci` exits 0.
 2. `npm run build` exits 0.
-3. `npm test` exits 0; every mechanics line `ok`, including `lance`, `lance-once`, `dawn-lance`.
-4. `npm run check:sfx` exits 0.
-5. `npm run check:audio` exits 0.
-6. `grep -n "bkind\[b\] === 2" src/sim/world.ts` prints nothing.
-7. Seeds 1–20 Ashen Reach: Pyromancer at least 8 of 11 PASS and Shadowblade at least 7 of 11 PASS
-   (report the exact counts and which targets fail).
-8. Whisperwood seeds 101–120 Pyromancer: reach rate and win rate both at most the Ashen Reach
-   seeds 1–20 Pyromancer values (it stays harder).
-9. `.handoff/shots/lance.png` and `.handoff/shots/bleed.png` exist.
-10. `git status --short` lists only files from Files to touch (plus `.handoff/`).
+3. `npm test` exits 0; every mechanics line `ok`, including `aegis`, `wrath`, `shield-charge`,
+   `thornguard`, `warden-identity`.
+4. Step 13 prints `identical: yes` for both the Pyromancer and the Shadowblade.
+5. `npm run check:sfx` exits 0.
+6. `npm run check:audio` exits 0.
+7. `/tmp/v-w.json` exists; the report lists the Warden's PASS count on seeds 1–20, each failing
+   target, the final knob values, and the Whisperwood PASS count and reach/win rates.
+8. The three screenshots exist.
+9. `git status --short` lists only files from Files to touch (plus `.handoff/`).
 
 ## Parallel work
 
@@ -136,17 +162,17 @@ None — do it sequentially.
 - Do not commit, push, or switch branches.
 - A step may touch a file outside Files to touch when it has to; list every such file in the report
   under "outside the plan", one line each saying why.
-- `src/sim` stays DOM-free and deterministic. The bleeding overlay and heartbeat live in UI/audio.
-- Do not change any other tuning knob, target or range.
-- Keep it dark and quiet: the heartbeat must sit well under the other sound effects.
-- The only checks to run are the Acceptance commands, the Step 10 balance runs and Step 11. If
+- `src/sim` stays DOM-free and deterministic (seeded `Rng` only; no `Math.random` or clock).
+- Do not change any existing knob, target, range, or the Pyromancer/Shadowblade behaviour.
+- The only checks to run are the Acceptance commands, the Step 2/13/14 balance runs and Step 16. If
   something outside Acceptance fails, note it in the report and finish.
 
 ## Out of scope
 
-- New art files, new upgrades or relics, changes to other weapons, Whisperwood tuning, bot logic.
+- New art (Krea), a Warden mount, new relics or pacts, resonances, Whisperwood tuning, retuning the
+  other heroes.
 
 ## If blocked
 
-Stop and report what failed, with the command output. If Acceptance 7 or 8 fails after 3 tuning
-rounds, keep the best values, report all round results, and finish.
+Stop and report what failed, with the command output. If identity (Step 13) fails, find and fix the
+Warden code that leaks into other heroes before anything else; if you cannot, stop and report.

@@ -29,6 +29,13 @@ export function buildsFor(hero: string): BuildDef[] {
       { pick: 'stats', resonance: '' },
     ];
   }
+  if (hero === 'warden') {
+    return [
+      { pick: 'aegis-nova', resonance: 'funeral-pyre' },
+      { pick: 'aegis-orbit', resonance: 'wheel-of-cinders' },
+      { pick: 'stats', resonance: '' },
+    ];
+  }
   return [
     { pick: 'orbit-chain', resonance: 'wheel-of-cinders' },
     { pick: 'nova-burn', resonance: 'funeral-pyre' },
