@@ -158,6 +158,14 @@ rate, T6 path spread, T8 resonance timing) sit near their edges and swing with t
   (Esc/P/Tab/I or the touch pause button), sound/music toggles, death and victory screens with a
   compact build summary, and the
   start screen with hero cards and pact toggles (skipped by `?debug`, `?bot`, `?god` or `?seed`).
+  A hidden **dev mode** for playtesting later content is switched on by tapping the start-screen
+  title five times within 3 s or with `?dev=1` / `?dev=0`; it persists in
+  `localStorage['emberswarm.dev']`. While on, a fixed `DEV` badge shows, every realm is selectable,
+  and the start screen offers god mode, start-at (0:00 / 5:00 / 9:30 boss) and start-level
+  (1 / 10 / 20) choices saved in `emberswarm.devopts`; the pause Build screen gains god mode, +1 /
+  +5 levels, summon boss (no free upgrades) and a 1×/2×/4× speed cycle. The start-at fast-forward
+  runs the sim with the skilled bot and focused picks before the first frame, then hands control
+  back. Bots, balance runs and normal play never read these keys.
 - `src/audio/` — Toneweft audio: `audio.ts` (master/music/SFX buses, reverb, `Engine` + `Sfx`,
   Boss-layer fades, sound/music on/off), `music.ts` (song texts, loops, measured theme gains),
   `sfx-router.ts` (sim events and run-state transitions → sounds/cues). `sfx/emberswarm.sfx` is the
@@ -170,7 +178,8 @@ rate, T6 path spread, T8 resonance timing) sit near their edges and swing with t
   `boss()`, `cpuMs`); `?audiodebug` (or `?debug=1`) also exposes `window.__audio` (`state`, `theme`,
   `bossLayer`, `counts`); `?seed=N`, `?bot=1` (autopilot + `pickBy('focused')`), `?god=1` (no contact damage),
   `?hero=ID` (default `pyromancer`), `?realm=ID` (selects a realm and ignores locks),
-  `?speed=N` (integer 1–16, default 1; `[`/`]` halve/double with `?debug=1`).
+  `?dev=1` / `?dev=0` (switch and remember dev mode), `?speed=N` (integer 1–16, default 1;
+  `[`/`]` halve/double with `?debug=1`).
 
 Commands:
 - `npm run dev` / `npm run build` (typecheck + Vite build).
@@ -185,7 +194,7 @@ Commands:
   Haste, Martyr's Bell and Thorned Crown, the five pacts' burdens and boons, shade-arc,
   umbral-step, hero offer weights, Pyromancer parity, gem merging, object placement, districts,
   blocker/player/enemy/shot collisions, formations, shrine buffs, realm defaults/unlocks, the rooter,
-  line hazards, thicket slow, the Pale Stag and a Whisperwood run; prints 66 lines.
+  line hazards, thicket slow, the Pale Stag, a Whisperwood run and the dev helpers; prints 67 lines.
 - `npm test` = `npm run sim && npm run check:mechanics`.
 - `npm run balance`: headless balance harness. Flags `--seeds N` (default 20), `--seed-start N`
   (default 1; seeds are `N .. N+seeds-1`), `--jobs N` (default `min(4, cpus)`), `--hero ID`

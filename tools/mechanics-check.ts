@@ -1549,6 +1549,23 @@ function whisperwoodRun(): string | null {
   return null;
 }
 
+function devTools(): string | null {
+  const w = make();
+  const level0 = w.level;
+  const pending0 = w.pendingLevels;
+  const ranks0 = JSON.stringify(w.ranks);
+  w.devGrantLevels(5);
+  if (w.level !== level0 + 5) return `devGrantLevels(5) left level at ${w.level}, expected ${level0 + 5}`;
+  if (w.pendingLevels !== pending0 + 5) {
+    return `devGrantLevels(5) left ${w.pendingLevels} pending levels, expected ${pending0 + 5}`;
+  }
+  if (JSON.stringify(w.ranks) !== ranks0) return 'devGrantLevels changed upgrade ranks';
+  w.devSummonBoss();
+  if (w.bossSlot < 0 || w.ealive[w.bossSlot] !== 1) return 'devSummonBoss did not spawn a live boss';
+  if (JSON.stringify(w.ranks) !== ranks0) return 'devSummonBoss changed upgrade ranks';
+  return null;
+}
+
 const SCENARIOS: [string, () => string | null][] = [  ['chain', chain],
   ['orbit', orbit],
   ['nova', nova],
@@ -1615,6 +1632,7 @@ const SCENARIOS: [string, () => string | null][] = [  ['chain', chain],
   ['thicket-slow', thicketSlow],
   ['pale-stag', paleStag],
   ['whisperwood-run', whisperwoodRun],
+  ['dev-tools', devTools],
 ];
 
 let failed = false;

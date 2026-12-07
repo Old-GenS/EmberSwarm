@@ -12,6 +12,8 @@
     <div id="game"></div>
     <div id="hurt"></div>
     <div id="loading">Kindling…</div>
+    <button id="dev-badge" type="button" title="Dev mode" hidden>DEV</button>
+    <div id="dev-toast" role="status"></div>
 
     <div id="hud">
       <div id="xp-bar"><div id="xp-fill"></div></div>
@@ -44,6 +46,18 @@
         <p id="start-subtitle" class="start-subtitle">The Ashen Reach</p>
         <div id="realm-cards"></div>
         <div id="hero-cards"></div>
+        <div id="dev-start" class="dev-row" hidden>
+          <span class="dev-flag">DEV</span>
+          <button id="dev-god-start" type="button" class="dev-choice">God mode: Off</button>
+          <div class="dev-group">
+            <span class="dev-group-label">Start at</span>
+            <div id="dev-start-at" class="dev-choices"></div>
+          </div>
+          <div class="dev-group">
+            <span class="dev-group-label">Start level</span>
+            <div id="dev-start-level" class="dev-choices"></div>
+          </div>
+        </div>
         <div id="pact-cards"></div>
         <p id="pact-rank">Pact rank 0</p>
         <button id="rise-btn" class="btn">Rise</button>
@@ -88,6 +102,16 @@
         <button id="toggle-music" class="btn small">Music: On</button>
         <button id="toggle-sfx" class="btn small">Sound: On</button>
         <button id="toggle-dmg" class="btn small">Damage: Big targets</button>
+      </div>
+      <div id="dev-panel" class="build-section" hidden>
+        <h3>Dev</h3>
+        <div class="dev-actions">
+          <button id="dev-god-pause" class="btn small" type="button">God mode: Off</button>
+          <button id="dev-level1" class="btn small" type="button">+1 level</button>
+          <button id="dev-level5" class="btn small" type="button">+5 levels</button>
+          <button id="dev-boss" class="btn small" type="button">Summon boss</button>
+          <button id="dev-speed" class="btn small" type="button">Speed: 1×</button>
+        </div>
       </div>
       <button id="resume" class="btn">Resume</button>
     </div>

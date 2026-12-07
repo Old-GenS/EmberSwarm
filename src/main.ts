@@ -5,13 +5,26 @@ import { HEROES } from './content/defs';
 import { realmById } from './content/realms';
 import { InputController } from './input/input';
 import { Renderer } from './render/renderer';
-import { botInput, chestPick, pickBy } from './sim/bot';
+import { BOTS, botInput, chestPick, pickBy } from './sim/bot';
 import { applyUpgrade } from './sim/upgrades';
 import { spawnBoss } from './sim/boss';
 import { STEP, World } from './sim/world';
-import { Hud, readSavedDamageMode, readSavedHero, readSavedPacts, readSavedRealm, recordRealmCleared, type DamageMode } from './ui/hud';
+import {
+  Hud,
+  readDevMode,
+  readDevOptions,
+  readSavedDamageMode,
+  readSavedHero,
+  readSavedPacts,
+  readSavedRealm,
+  recordRealmCleared,
+  writeDevMode,
+  type DamageMode,
+} from './ui/hud';
 
 const params = new URLSearchParams(location.search);
+const devParam = params.get('dev');
+if (devParam === '1' || devParam === '0') writeDevMode(devParam === '1');
 const DEBUG = params.has('debug');
 const SKIP_START = DEBUG || params.has('bot') || params.has('god') || params.has('seed');
 const urlHero = params.get('hero');
@@ -47,9 +60,55 @@ async function boot(): Promise<void> {
     return (s * 16807) % 2147483647 || 1;
   }
 
+  /** Dev mode only: true while a fast-forward runs; the game loop does not step the player meanwhile. */
+  let devBusy = false;
+
+  /**
+   * Dev mode only: run the sim with the skilled bot until `until` seconds, in slices so the page
+   * keeps drawing and shows progress. Stops early if a new run replaces `w`.
+   */
+  async function fastForward(w: World, until: number): Promise<void> {
+    w.invulnerable = true;
+    let guard = 0;
+    const done = (): boolean => w.time >= until || w.state === 'dead' || w.state === 'won';
+    while (!done() && guard < 100000) {
+      for (let k = 0; k < 900 && !done(); k++, guard++) {
+        if (w.state === 'chest') chestPick(w);
+        else if (w.state === 'levelup') w.choose(pickBy('focused', w));
+        w.step(BOTS.skilled(w));
+      }
+      w.clearEvents();
+      const m = Math.floor(w.time / 60);
+      const sec = Math.floor(w.time % 60).toString().padStart(2, '0');
+      hud.showDevStatus(`Fast-forwarding… ${m}:${sec}`);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      if (world !== w) return;
+    }
+  }
+
+  /** Apply the start-screen dev choices to a new run; a no-op when dev mode is off. */
+  async function applyDevStart(w: World): Promise<void> {
+    if (!readDevMode()) return;
+    const opts = readDevOptions();
+    if (opts.startAt > 0) {
+      devBusy = true;
+      try {
+        await fastForward(w, opts.startAt);
+      } finally {
+        devBusy = false;
+        hud.showDevStatus('');
+      }
+      if (world !== w) return;
+    }
+    if (w.level < opts.startLevel) w.devGrantLevels(opts.startLevel - w.level);
+    w.invulnerable = params.has('god') || opts.god;
+    w.clearEvents();
+    acc = 0;
+  }
+
   function newWorld(s: number): World {
     const w = new World(s, hero, pacts, realm.id);
-    w.invulnerable = params.has('god');
+    w.invulnerable = params.has('god') || (readDevMode() && readDevOptions().god);
     return w;
   }
 
@@ -66,6 +125,7 @@ async function boot(): Promise<void> {
       seed = nextSeed(seed);
       wonRecorded = false;
       world = newWorld(seed);
+      void applyDevStart(world);
       input.reset();
       acc = 0;
       paused = false;
@@ -91,6 +151,7 @@ async function boot(): Promise<void> {
       started = true;
       wonRecorded = false;
       world = newWorld(seed);
+      void applyDevStart(world);
       input.reset();
       acc = 0;
       paused = false;
@@ -106,6 +167,7 @@ async function boot(): Promise<void> {
     realmLocksIgnored,
     (mode) => renderer.setDamageMode(mode),
     damageMode,
+    () => (speed = speed === 1 ? 2 : speed === 2 ? 4 : 1),
   );
   if (!SKIP_START) hud.showStartScreen();
 
@@ -140,7 +202,7 @@ async function boot(): Promise<void> {
   renderer.app.ticker.add((ticker) => {
     const t0 = performance.now();
     const dt = Math.min(ticker.deltaMS / 1000, 0.1);
-    if (!paused && running) {
+    if (!paused && running && !devBusy) {
       acc += dt * speed;
       let steps = 0;
       const cap = 5 * speed;

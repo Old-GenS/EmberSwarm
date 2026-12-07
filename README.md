@@ -37,12 +37,21 @@ at the Pale Stag.
 - **Pacts:** five optional burdens on the start screen, each paired with a power boon.
 - Music and sound effects are synthesized with [Toneweft](https://github.com/Old-GenS/toneweft).
 
+## Dev mode
+
+For playtesting later realms and big builds without a grind: tap the start-screen title five times
+within three seconds, or open the game with `?dev=1` (`?dev=0` turns it off). The setting is
+remembered on the device and a small `DEV` badge shows while it is on. Dev mode unlocks every realm
+card and adds start-screen choices for god mode, a start-at time (0:00, 5:00, 9:30 boss) and a start
+level (1, 10, 20); the pause Build screen gets god mode, +1/+5 levels, summon boss and a 1×/2×/4×
+speed cycle. Bots and balance runs never use it, so normal balance is unchanged.
+
 ## Develop
 
 ```
 npm install
 npm run dev              # local dev server
-npm test                 # headless sim check + 66 mechanics checks
+npm test                 # headless sim check + 67 mechanics checks
 npm run balance          # balance harness: bots over seeded runs, 11 targets, HTML report
 npm run check:perf       # browser perf check
 npm run check:audio      # browser audio check

@@ -13,7 +13,7 @@ import { realmById, type RealmDef } from '../content/realms';
 import { TUNING } from '../content/tuning';
 import { applyUpgrade, rollChoices, type UpgradeDef } from './upgrades';
 import { updateDirector } from './director';
-import { updateBoss } from './boss';
+import { spawnBoss, updateBoss } from './boss';
 import { onBoltHit, onBoltExpired, onEnemyKilled, onLanceExpired, updateWeapons, meteorDamage, meteorRadius } from './weapons';
 import { Rng } from './rng';
 import {
@@ -523,6 +523,27 @@ export class World {
     e.fuses = 0;
     e.rerolls = 0;
     e.shrinesCharged = 0;
+  }
+
+  /**
+   * Dev mode only: grant `n` whole levels at once. The normal unresolved level-up
+   * screens follow, so the player still picks each upgrade.
+   */
+  devGrantLevels(n: number): void {
+    if (!Number.isFinite(n) || n <= 0) return;
+    const count = Math.floor(n);
+    for (let k = 0; k < count; k++) {
+      this.level++;
+      this.xp = 0;
+      this.xpNext = xpForLevel(this.level);
+      this.pendingLevels++;
+    }
+  }
+
+  /** Dev mode only: close the director and summon the realm's boss 250 units right. */
+  devSummonBoss(): void {
+    this.directorEnabled = false;
+    spawnBoss(this, this.px + 250, this.py);
   }
 
   // ---------------------------------------------------------------- player

@@ -16,6 +16,8 @@ const HERO_STORAGE = 'emberswarm.hero';
 const DMG_STORAGE = 'emberswarm.dmg';
 const REALM_STORAGE = 'emberswarm.realm';
 const CLEARED_STORAGE = 'emberswarm.cleared';
+const DEV_STORAGE = 'emberswarm.dev';
+const DEV_OPTS_STORAGE = 'emberswarm.devopts';
 
 export type DamageMode = 'off' | 'big' | 'all';
 const DAMAGE_MODES: DamageMode[] = ['off', 'big', 'all'];
@@ -33,6 +35,60 @@ export function readSavedDamageMode(): DamageMode {
 function saveDamageMode(mode: DamageMode): void {
   try {
     localStorage.setItem(DMG_STORAGE, mode);
+  } catch { /* ignore unavailable storage */ }
+}
+
+/** Dev-mode start choices, persisted only for the device that switched dev mode on. */
+export interface DevOptions {
+  god: boolean;
+  /** Fast-forward target in seconds: 0, 300 (5:00) or 570 (9:30). */
+  startAt: number;
+  /** Minimum level to grant after the fast-forward: 1, 10 or 20. */
+  startLevel: number;
+}
+
+export const DEV_START_AT = [0, 300, 570] as const;
+export const DEV_START_LEVEL = [1, 10, 20] as const;
+const DEV_DEFAULTS: DevOptions = { god: false, startAt: 0, startLevel: 1 };
+
+/** Dev mode is remembered per device; malformed/unavailable storage means off. */
+export function readDevMode(): boolean {
+  try {
+    return localStorage.getItem(DEV_STORAGE) === '1';
+  } catch {
+    return false;
+  }
+}
+
+/** Save the dev-mode switch (`?dev=1` / `?dev=0` also land here). */
+export function writeDevMode(on: boolean): void {
+  try {
+    localStorage.setItem(DEV_STORAGE, on ? '1' : '0');
+  } catch { /* ignore unavailable storage */ }
+}
+
+/** Read the dev start options; unknown values fall back to the defaults. */
+export function readDevOptions(): DevOptions {
+  try {
+    const raw = localStorage.getItem(DEV_OPTS_STORAGE);
+    if (!raw) return { ...DEV_DEFAULTS };
+    const parsed = JSON.parse(raw) as Partial<DevOptions> | null;
+    if (!parsed || typeof parsed !== 'object') return { ...DEV_DEFAULTS };
+    const startAt = (DEV_START_AT as readonly number[]).includes(parsed.startAt as number)
+      ? (parsed.startAt as number)
+      : DEV_DEFAULTS.startAt;
+    const startLevel = (DEV_START_LEVEL as readonly number[]).includes(parsed.startLevel as number)
+      ? (parsed.startLevel as number)
+      : DEV_DEFAULTS.startLevel;
+    return { god: parsed.god === true, startAt, startLevel };
+  } catch {
+    return { ...DEV_DEFAULTS };
+  }
+}
+
+function saveDevOptions(options: DevOptions): void {
+  try {
+    localStorage.setItem(DEV_OPTS_STORAGE, JSON.stringify(options));
   } catch { /* ignore unavailable storage */ }
 }
 
@@ -206,6 +262,21 @@ export class Hud {
   private musicOn = true;
   private sfxOn = true;
   private damageMode: DamageMode = 'big';
+  private devMode = readDevMode();
+  private devOpts: DevOptions = readDevOptions();
+  private devBadge = $('#dev-badge') as HTMLButtonElement;
+  private devToast = $('#dev-toast');
+  private devStart = $('#dev-start');
+  private devPanel = $('#dev-panel');
+  private devGodStart = $('#dev-god-start') as HTMLButtonElement;
+  private devAtButtons = new Map<number, HTMLButtonElement>();
+  private devLevelButtons = new Map<number, HTMLButtonElement>();
+  private devGodPause = $('#dev-god-pause') as HTMLButtonElement;
+  private devSpeed = $('#dev-speed') as HTMLButtonElement;
+  private devWorld: World | null = null;
+  private currentSpeed = 1;
+  private titleTaps: number[] = [];
+  private toastTimer = 0;
 
   constructor(
     private onChoose: (i: number) => void,
@@ -224,6 +295,7 @@ export class Hud {
     private realmLocksIgnored = false,
     private onDamageMode: (mode: DamageMode) => void = () => {},
     initialDamage: DamageMode = readSavedDamageMode(),
+    private onCycleSpeed: () => number = () => 1,
   ) {
     this.damageMode = initialDamage;
     try {
@@ -244,6 +316,24 @@ export class Hud {
     this.syncHeroSelection();
     this.buildPactCards();
     this.syncPactSelection();
+    this.buildDevControls();
+    this.syncDevUi();
+
+    const title = this.start.querySelector('h1');
+    title?.addEventListener('click', () => {
+      const now = performance.now();
+      this.titleTaps = this.titleTaps.filter((at) => now - at <= 3000);
+      this.titleTaps.push(now);
+      if (this.titleTaps.length >= 5) {
+        this.titleTaps = [];
+        this.setDevMode(!this.devMode);
+      }
+    });
+    this.devBadge.addEventListener('click', () => {
+      if (this.start.hidden) return;
+      audio.sfx('click');
+      this.setDevMode(false);
+    });
 
     $('#rise-btn').addEventListener('click', () => {
       audio.sfx('click');
@@ -371,11 +461,135 @@ export class Hud {
     });
   }
 
+  /** The dev-mode start choices, read when a run begins. */
+  devOptions(): DevOptions {
+    return { ...this.devOpts };
+  }
+
+  /** Whether the player switched dev mode on for this device. */
+  isDevMode(): boolean {
+    return this.devMode;
+  }
+
+  private buildDevControls(): void {
+    const atLabels: Record<number, string> = { 0: '0:00', 300: '5:00', 570: '9:30 (boss)' };
+    const atRow = $('#dev-start-at');
+    for (const value of DEV_START_AT) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'dev-choice';
+      b.textContent = atLabels[value];
+      b.addEventListener('click', () => {
+        audio.sfx('click');
+        this.devOpts = { ...this.devOpts, startAt: value };
+        saveDevOptions(this.devOpts);
+        this.syncDevStartOptions();
+      });
+      this.devAtButtons.set(value, b);
+      atRow.append(b);
+    }
+    const levelRow = $('#dev-start-level');
+    for (const value of DEV_START_LEVEL) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'dev-choice';
+      b.textContent = String(value);
+      b.addEventListener('click', () => {
+        audio.sfx('click');
+        this.devOpts = { ...this.devOpts, startLevel: value };
+        saveDevOptions(this.devOpts);
+        this.syncDevStartOptions();
+      });
+      this.devLevelButtons.set(value, b);
+      levelRow.append(b);
+    }
+    this.devGodStart.addEventListener('click', () => {
+      audio.sfx('click');
+      this.devOpts = { ...this.devOpts, god: !this.devOpts.god };
+      saveDevOptions(this.devOpts);
+      this.syncDevStartOptions();
+    });
+
+    this.devGodPause.addEventListener('click', () => {
+      audio.sfx('click');
+      if (!this.devWorld) return;
+      this.devWorld.invulnerable = !this.devWorld.invulnerable;
+      this.syncPauseDevLabels();
+    });
+    $('#dev-level1').addEventListener('click', () => {
+      audio.sfx('click');
+      this.devWorld?.devGrantLevels(1);
+    });
+    $('#dev-level5').addEventListener('click', () => {
+      audio.sfx('click');
+      this.devWorld?.devGrantLevels(5);
+    });
+    $('#dev-boss').addEventListener('click', () => {
+      audio.sfx('click');
+      this.devWorld?.devSummonBoss();
+    });
+    this.devSpeed.addEventListener('click', () => {
+      audio.sfx('click');
+      this.currentSpeed = this.onCycleSpeed();
+      this.syncPauseDevLabels();
+    });
+  }
+
+  private syncDevUi(): void {
+    this.devBadge.hidden = !this.devMode;
+    this.devStart.hidden = !this.devMode;
+    this.devPanel.hidden = !this.devMode;
+    this.syncDevStartOptions();
+  }
+
+  private syncDevStartOptions(): void {
+    this.devGodStart.textContent = `God mode: ${this.devOpts.god ? 'On' : 'Off'}`;
+    this.devGodStart.setAttribute('aria-pressed', String(this.devOpts.god));
+    for (const [value, button] of this.devAtButtons) {
+      button.setAttribute('aria-pressed', String(value === this.devOpts.startAt));
+    }
+    for (const [value, button] of this.devLevelButtons) {
+      button.setAttribute('aria-pressed', String(value === this.devOpts.startLevel));
+    }
+  }
+
+  private syncPauseDevLabels(): void {
+    if (!this.devWorld) return;
+    this.devGodPause.textContent = `God mode: ${this.devWorld.invulnerable ? 'On' : 'Off'}`;
+    this.devGodPause.setAttribute('aria-pressed', String(this.devWorld.invulnerable));
+    this.devSpeed.textContent = `Speed: ${this.currentSpeed}×`;
+  }
+
+  private setDevMode(on: boolean): void {
+    this.devMode = on;
+    writeDevMode(on);
+    this.showDevToast(on ? 'Dev mode on' : 'Dev mode off');
+    this.buildRealmCards(this.selectedRealm);
+    this.syncDevUi();
+  }
+
+  /** Dev fast-forward progress: a persistent toast while `text` is non-empty. */
+  showDevStatus(text: string): void {
+    window.clearTimeout(this.toastTimer);
+    this.devToast.textContent = text;
+    this.devToast.classList.toggle('show', text !== '');
+  }
+
+  private showDevToast(text: string): void {
+    this.devToast.textContent = text;
+    this.devToast.classList.add('show');
+    window.clearTimeout(this.toastTimer);
+    this.toastTimer = window.setTimeout(() => this.devToast.classList.remove('show'), 1800);
+  }
+
   /** Rebuild the start screen's realm row from the content data. */
   private buildRealmCards(initialRealm: string): void {
+    this.realmButtons.clear();
     const cleared = readClearedRealms();
     const lockedIds = new Set(
-      REALMS.filter((realm) => !this.realmLocksIgnored && !isRealmUnlocked(realm, cleared)).map((realm) => realm.id),
+      REALMS.filter((realm) => !this.realmLocksIgnored && !this.devMode && !isRealmUnlocked(realm, cleared)).map(
+        (realm) => realm.id,
+      ),
     );
     const selected = REALMS.find((realm) => realm.id === initialRealm && !lockedIds.has(realm.id)) ?? REALMS.find((realm) => !lockedIds.has(realm.id)) ?? REALMS[0];
     this.selectedRealm = selected.id;
@@ -395,7 +609,12 @@ export class Hud {
       subtitle.className = 'realm-subtitle';
       subtitle.textContent = realm.subtitle;
       b.append(name, subtitle);
-      if (locked) {
+      if (this.devMode) {
+        const dev = document.createElement('span');
+        dev.className = 'realm-lock realm-dev';
+        dev.textContent = 'dev';
+        b.append(dev);
+      } else if (locked) {
         const lock = document.createElement('span');
         lock.className = 'realm-lock';
         lock.textContent = `Defeat ${realmById(realm.unlockedBy).name} to enter`;
@@ -749,6 +968,8 @@ export class Hud {
   }
 
   update(w: World, paused: boolean, speed = 1): void {
+    this.devWorld = w;
+    this.currentSpeed = speed;
     const hp = Math.max(0, w.hp / w.stats.maxHp);
     const xp = w.xp / w.xpNext;
     const time = fmtTime(w.time);
@@ -808,6 +1029,7 @@ export class Hud {
 
     const pauseOpen = paused && w.state === 'playing';
     if (pauseOpen && this.pauseWasHidden) this.buildScreen(w);
+    if (pauseOpen && this.devMode) this.syncPauseDevLabels();
     this.pauseWasHidden = !pauseOpen;
     this.pause.hidden = !pauseOpen;
     $('#pause-btn').hidden = w.state !== 'playing';
