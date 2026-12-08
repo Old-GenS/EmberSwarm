@@ -58,7 +58,8 @@ specific mechanics wholesale.
   dais** (the painted units have no walk cycle; heroes whose feet show need a mount).
 - The Shadowblade **has two dash charges**: he can dash twice in a row, and one charge refills at a
   time on his normal dash cooldown.
-- The Warden (tank) has one Shield Charge, Ember Aegis and Wrath (2026-12-07).
+- The Warden (tank) has one Shield Charge, Sunsteel Cleave and Sun Ward, and Wrath (2026-12-07:
+  his sword is his basic attack; Ember Aegis was removed as a copy of Ash Nova).
 - **Hero kits (2026-12-07):** every hero gets a passive, a signature weapon, two behaviour-changing
   hero modifiers, one hero resonance and a ban list on top of the shared pool; built one hero per
   run, the others byte-identical. A focused build path's core leaves out the hero's starting weapon
@@ -104,7 +105,7 @@ the Ashen Reach for her (see `docs/BALANCE.md`).
   aura, death nova), Kindling Heat into Blaze and the Sunfall kill counter, XP gems (nearby unpulled embers merge every 0.5 s, preserving value), level-ups (reroll/banish/skip charges and the banished list), chest relic choices
   (`chest` run state, owned `relics`, boon/cost effects), optional pre-run `pacts` with their
   burdens and boons (including the player's `armour` stat), `won`), `weapons.ts` (Ember Bolt, Ember Lance,
-  Brimstone Bell, Cinder Orbit, Ash Nova, Shade Arc, Ember Aegis,
+  Brimstone Bell, Cinder Orbit, Ash Nova, Shade Arc, Sunsteel Cleave, Sun Ward,
   fork/splinter/pyre/ashen-echo/cinderfall, relic projectile-count effects and resonances), `director.ts` +
   `src/content/waves.ts` (per-realm 10-minute phase tables and one shared schedule with
   realm-counterpart enemies, rings/elites with rolled affixes/lull/boss),
@@ -112,10 +113,10 @@ the Ashen Reach for her (see `docs/BALANCE.md`).
   boons, resonances; offers exclude banished ids and the hero's `bannedUpgrades`), `rng.ts` (seeded; the sim never uses `Math.random` or the clock), `bot.ts`
   (still/kiter/skilled bots, where the skilled bot engages the boss, avoids line hazards, adds a
   mild thicket cost, routes embers and spends the dash, and closes to melee range and discounts
-  crowds when the hero starts with Shade Arc or Ember Aegis; `BOTS`,
+  crowds when the hero starts with Shade Arc or Sunsteel Cleave; `BOTS`,
   `BOT_PRIORITY`, per-hero build paths (`orbit-chain`/`nova-burn`/`splinter-pyre`/`lance-bell`/
   `bolt-sunfall` for the Pyromancer, `arc-nova`/`arc-orbit` for the Shadowblade,
-  `aegis-nova`/`aegis-orbit` for the Warden) and the
+  `cleave-ward`/`cleave-nova` for the Warden) and the
   committed `focused` draft used by danger runs; `chestPick` always takes the chest's level-up). `world.ts` also
   carries the read-only run counters `spawned`, `damageTaken` and `lastHurtBy`, plus the
   `events.damage` `[slot, amount]` stream the renderer turns into numbers. Fixed step
@@ -142,7 +143,7 @@ the Ashen Reach for her (see `docs/BALANCE.md`).
   them).
 - `src/content/defs.ts` — heroes (the Pyromancer with Ember Bolt, Kindling Heat, Seeking Embers,
   Cinder Brand and Sunfall; the Shadowblade with its Shade Arc, Umbral Step and offer lean; and the
-  Warden with its Ember Aegis, Bulwark passive and offer lean), each with a `bannedUpgrades` list
+  Warden with its Sunsteel Cleave, Sun Ward, Bulwark passive and offer lean), each with a `bannedUpgrades` list
   that offer rolls skip, enemies with a
   `behaviour` field (the Ashen roster plus the Whisperwood's spore
   mote, grey wolf, thornspitter, hollow treant, spore bloater and Pale Stag), dash/imp-spit/charger/
@@ -152,7 +153,7 @@ the Ashen Reach for her (see `docs/BALANCE.md`).
   target damage multipliers, the Pyromancer's heat group: heat per kill and level scaling, Blaze
   time/cooldown and Cinder Brand bonuses, the Shadowblade's melee group: arc damage/radius, dash
   cut, slash-kill healing and max health, and the Warden's tank group: speed, health, armour,
-  aegis, Wrath and Shield Charge), each with its allowed range in a comment.
+  cleave, ward, Wrath and Shield Charge), each with its allowed range in a comment.
 - `src/render/` — PixiJS 8: `bake.ts` bakes every texture once at load (downscaled units, white
   hit-flash silhouettes, shadows, orbs, gem, ring, enemy shot, hazard circle/cone, tileable ground);
   `renderer.ts` mirrors sim slots onto pooled sprites each frame (transforms and texture swaps only)
@@ -209,11 +210,12 @@ Commands:
   invulnerability, dash cooldown, charger, caster, bomber, crawler, clot, the four elite affixes,
   reroll, banish, skip, chest rerolls and chest choice, plus Glass Ember, Hollow Crown, Wick of
   Haste, Martyr's Bell and Thorned Crown, the five pacts' burdens and boons, shade-arc,
-  umbral-step, shadowblade-heal, aegis, wrath, shield-charge, thornguard, warden-identity,
+  umbral-step, shadowblade-heal, cleave, cleave-slam, sun-ward-block, sun-ward-reflect,
+  sun-bastion, warden-bans, wrath, shield-charge, thornguard, warden-identity,
   hero offer weights, Pyromancer parity, kindling-heat, seeking-embers, cinder-brand, sunfall,
   hero bans, gem merging, object placement, districts,
   blocker/player/enemy/shot collisions, formations, shrine buffs, realm defaults/unlocks, the rooter,
-  line hazards, thicket slow, the Pale Stag, a Whisperwood run and the dev helpers; prints 78 lines.
+  line hazards, thicket slow, the Pale Stag, a Whisperwood run and the dev helpers; prints 83 lines.
 - `npm test` = `npm run sim && npm run check:mechanics`.
 - `npm run balance`: headless balance harness. Flags `--seeds N` (default 20), `--seed-start N`
   (default 1; seeds are `N .. N+seeds-1`), `--jobs N` (default `min(4, cpus)`), `--hero ID`
@@ -231,7 +233,8 @@ Commands:
 - `npm run check:audio`: builds, then drives the game in headless Chromium and checks the running
   AudioContext, run/boss/death sounds and the play-rate cap via `window.__audio`; prints 5 lines.
 - `npm run check:perf`: builds, then headless Chromium scenarios (`desktop-bot`,
-  `desktop-stress-500`, `desktop-stress-dmg`, `phone-stress-500`, `desktop-boss`, `desktop-speed`)
+  `desktop-stress-500`, `desktop-stress-dmg`, `phone-stress-500`, `desktop-boss`, `desktop-warden`,
+  `desktop-speed`)
   with rAF stats and `cpu` (JS ms per frame
   in sim + sprite updates). Fails when a stress scenario's cpu p50 exceeds `--max-cpu50` (default
   10 ms). Flags `--enemies N --seconds S --shots DIR --only NAME --css '<ablation css>'`. Software

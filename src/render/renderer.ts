@@ -4,7 +4,7 @@ import { Application, BitmapFont, BitmapText, Container, Sprite, Texture, Tiling
 import { AFFIXES, AFFIX_ORDER, CHARGER, ENEMIES, HEROES, type HeroDef } from '../content/defs';
 import type { RealmDef } from '../content/realms';
 import { BLOCKER_STYLES, SHRINE, THICKET } from '../content/objects';
-import { AEGIS, LANCE, aegisRadius, orbitPositions, meteorRadius } from '../sim/weapons';
+import { LANCE, orbitPositions, meteorRadius } from '../sim/weapons';
 import {
   MAX_BULLETS,
   MAX_CHESTS,
@@ -57,6 +57,8 @@ const ELITE_ARROWS = 4;
 const GEM_FADE_DIST = 160;
 const MAX_SLASH_FX = 24;
 const SLASH_FX_LIFE = 0.18;
+/** The Warden's cleave lingers longer: a heavy sweep should read as one big swing. */
+const CLEAVE_FX_LIFE = 0.3;
 const ORBIT_SPRITES = 16;
 const DASH_GHOSTS = 4;
 const DASH_GHOST_INTERVAL = 0.04;
@@ -95,6 +97,7 @@ interface SlashFx {
   life: number;
   max: number;
   size: number;
+  warden: boolean;
 }
 
 interface DamageNumber {
@@ -142,6 +145,7 @@ export class Renderer {
   private arrowTex!: Texture;
   private flareTex!: Texture;
   private slashTex!: Texture;
+  private heavySlashTex!: Texture;
   private blockerTexes: Texture[] = [];
   private shrineTex!: Texture;
   private thicketTexes: Texture[] = [];
@@ -200,7 +204,10 @@ export class Renderer {
   private fxTex!: Texture;
   private player!: Sprite;
   private playerShadow!: Sprite;
-  private aegisRing!: Sprite;
+  private wardArc!: Sprite;
+  private facingChevron!: Sprite;
+  private wardFlash = 0;
+  private shakeLife = 0;
   private blazeGlow!: Sprite;
   private brandMarks: Sprite[] = [];
   private board!: Sprite;
@@ -229,12 +236,13 @@ export class Renderer {
     const heights: Record<string, number> = {};
     for (const h of Object.values(HEROES)) heights[h.sprite] = h.height * ART_OVERSAMPLE;
     for (const e of ENEMIES) heights[e.sprite] = e.height * ART_OVERSAMPLE;
-    const [units, fxTex, flareTex, slashTex, groundTex] = await Promise.all([
+    const [units, fxTex, flareTex, slashTex, groundTex, heavySlashTex] = await Promise.all([
       loadUnits(Object.keys(heights), heights),
       loadFx('fire-burst', 96),
       loadFx('holy-flare', 96),
       loadFx('slash', 128),
       loadTexture(realm.ground),
+      loadFx('slash-heavy', 128),
     ]);
     for (const [id, m] of Object.entries(MOUNTS)) this.boardTexes[id] = await loadTexture(m.tex);
     const objectTexes = await Promise.all([
@@ -249,6 +257,7 @@ export class Renderer {
     this.fxTex = fxTex;
     this.flareTex = flareTex;
     this.slashTex = slashTex;
+    this.heavySlashTex = heavySlashTex;
     this.enemyArt = ENEMIES.map((e) => units[e.sprite]);
     this.playerArt = units[hero.sprite];
     this.shadowTex = bakeShadow();
@@ -559,7 +568,7 @@ export class Renderer {
       s.blendMode = 'add';
       s.visible = false;
       this.fxLayer.addChild(s);
-      this.slashes.push({ sprite: s, life: 0, max: SLASH_FX_LIFE, size: 1 });
+      this.slashes.push({ sprite: s, life: 0, max: SLASH_FX_LIFE, size: 1, warden: false });
     }
     for (let i = 0; i < DAMAGE_POOL; i++) {
       const text = new BitmapText({ text: '', style: { fontFamily: DAMAGE_FONT, fontSize: 14 } });
@@ -572,13 +581,21 @@ export class Renderer {
     this.playerShadow = new Sprite(this.shadowTex);
     this.playerShadow.anchor.set(0.5);
     this.shadowLayer.addChild(this.playerShadow);
-    // Warden Ember Aegis: a persistent ember ring, brightest just after a pulse.
-    this.aegisRing = new Sprite(this.ringTex);
-    this.aegisRing.anchor.set(0.5);
-    this.aegisRing.blendMode = 'add';
-    this.aegisRing.tint = 0xff7a30;
-    this.aegisRing.visible = false;
-    this.glowLayer.addChild(this.aegisRing);
+    // Warden Sun Ward: a gold arc on the smoking side, briefly brighter when it blocks.
+    this.wardArc = new Sprite(this.slashTex);
+    this.wardArc.anchor.set(0.5);
+    this.wardArc.blendMode = 'add';
+    this.wardArc.tint = 0xffd46a;
+    this.wardArc.visible = false;
+    this.glowLayer.addChild(this.wardArc);
+    // A faint chevron on the ground shows where the Warden's cleave and ward point.
+    this.facingChevron = new Sprite(this.arrowTex);
+    this.facingChevron.anchor.set(0.5);
+    this.facingChevron.tint = 0xffd27a;
+    this.facingChevron.alpha = 0.32;
+    this.facingChevron.scale.set(0.3);
+    this.facingChevron.visible = false;
+    this.shadowLayer.addChild(this.facingChevron);
     // Pyromancer Blaze: a warm additive glow under the hero, pulsing gently.
     this.blazeGlow = new Sprite(this.boltTex);
     this.blazeGlow.anchor.set(0.5);
@@ -682,6 +699,13 @@ export class Renderer {
 
     this.world.scale.set(z);
     this.world.position.set(sw / 2 - camX * z, sh / 2 - camY * z);
+    if (w.events.cleaveHits >= 5) this.shakeLife = 0.12;
+    if (this.shakeLife > 0) {
+      this.shakeLife = Math.max(0, this.shakeLife - dt);
+      const k = this.shakeLife / 0.12;
+      this.world.position.x += Math.sin(t * 90) * 2.5 * k;
+      this.world.position.y += Math.cos(t * 77) * 2.5 * k;
+    }
     this.ground.width = sw;
     this.ground.height = sh;
     // One painted tile spans GROUND_TILE world units; the shade layer repeats at a
@@ -1049,14 +1073,22 @@ export class Renderer {
     this.player.alpha = w.state === 'dead' ? 0.35 : 1;
     this.playerShadow.position.set(w.px, w.py);
     this.playerShadow.scale.set((w.hero.radius * 2.6) / 64);
-    const aegis = w.hero.passive === 'bulwark' && (w.ranks['ember-aegis'] ?? 0) > 0;
-    this.aegisRing.visible = aegis;
-    if (aegis) {
-      const r = aegisRadius(w);
-      const k = Math.min(1, w.aegisPulse / AEGIS.pulseTime);
-      this.aegisRing.position.set(w.px, w.py);
-      this.aegisRing.scale.set((r * 2) / 128);
-      this.aegisRing.alpha = 0.22 + 0.38 * k;
+    if (w.events.wardBlocks > 0) this.wardFlash = 0.14;
+    this.wardFlash = Math.max(0, this.wardFlash - dt);
+    this.wardArc.visible = w.wardActive && w.state !== 'dead';
+    if (this.wardArc.visible) {
+      this.wardArc.position.set(w.px, w.py - 14);
+      this.wardArc.rotation = w.wardAngle;
+      const size = (w.wardOuter * 2) / 128;
+      this.wardArc.scale.set(size);
+      this.wardArc.alpha = Math.min(0.75, 0.3 + (this.wardFlash / 0.14) * 0.4);
+    }
+    if (w.hero.id === 'warden' && w.state !== 'dead') {
+      this.facingChevron.visible = true;
+      this.facingChevron.position.set(w.px + w.aimX * 30, w.py + w.aimY * 20);
+      this.facingChevron.rotation = Math.atan2(w.aimY, w.aimX);
+    } else {
+      this.facingChevron.visible = false;
     }
     const blazing = w.blaze > 0 && w.state !== 'dead';
     this.blazeGlow.visible = blazing;
@@ -1298,7 +1330,11 @@ export class Renderer {
       f.size = (sl[e + 3] * 2) / 128;
       f.sprite.scale.set(f.size * fxScale);
       f.sprite.alpha = fxAlpha;
-      f.life = f.max = SLASH_FX_LIFE;
+      f.warden = w.hero.id === 'warden';
+      // The violet Shade Arc slash muddies under a gold tint; the near-white heavy slash takes it.
+      f.sprite.texture = f.warden ? this.heavySlashTex : this.slashTex;
+      f.sprite.tint = f.warden ? 0xffd890 : 0xffffff;
+      f.life = f.max = f.warden ? CLEAVE_FX_LIFE : SLASH_FX_LIFE;
     }
     for (const f of this.slashes) {
       if (f.life <= 0) continue;
@@ -1307,8 +1343,11 @@ export class Renderer {
         f.sprite.visible = false;
         continue;
       }
-      f.sprite.scale.set(f.size * fxScale);
-      f.sprite.alpha = (f.life / f.max) * fxAlpha;
+      const grow = f.warden ? 0.85 + 0.2 * Math.min(1, (1 - f.life / f.max) / 0.18) : 1;
+      f.sprite.scale.set(f.size * fxScale * grow);
+      // Cleaves hold full brightness for the first 40% of their life, then fade.
+      const k = f.life / f.max;
+      f.sprite.alpha = (f.warden ? Math.min(1, k / 0.6) : k) * fxAlpha;
     }
 
     // Kill bursts and explosions from sim events.

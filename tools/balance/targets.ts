@@ -31,8 +31,8 @@ export function buildsFor(hero: string): BuildDef[] {
   }
   if (hero === 'warden') {
     return [
-      { pick: 'aegis-nova', resonance: 'funeral-pyre' },
-      { pick: 'aegis-orbit', resonance: 'wheel-of-cinders' },
+      { pick: 'cleave-ward', resonance: 'sun-bastion' },
+      { pick: 'cleave-nova', resonance: 'funeral-pyre' },
       { pick: 'stats', resonance: '' },
     ];
   }

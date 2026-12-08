@@ -1095,20 +1095,103 @@ function shadowbladeHeal(): string | null {
   return Math.abs(w.hp - expectedSecond) > 1e-9 ? `next second hp ${w.hp}, expected ${expectedSecond}` : null;
 }
 
-function aegis(): string | null {
+function cleave(): string | null {
   const w = new World(3, 'warden');
   w.directorEnabled = false;
   w.invulnerable = true;
-  const inside = put(w, 0, 100, 55, 0);
-  const outside = put(w, 0, 100, 250, 0);
-  const insideHp = w.ehp[inside];
-  const outsideHp = w.ehp[outside];
+  const front = put(w, 0, 100, 80, 0);
+  const rear = put(w, 0, 100, -80, 0);
+  const frontHp = w.ehp[front];
+  const rearHp = w.ehp[rear];
+  const frontX = w.ex[front];
+  w.step(STILL);
+  if (!(w.ehp[front] < frontHp)) return 'the imp in front took no cleave damage';
+  if (w.ehp[rear] !== rearHp) return 'the imp behind took cleave damage';
+  if (!(w.ex[front] > frontX + 1)) return `the imp in front was not knocked back (x ${w.ex[front].toFixed(1)} from ${frontX.toFixed(1)})`;
+  return null;
+}
+
+function cleaveSlam(): string | null {
+  const w = new World(5, 'warden');
+  w.directorEnabled = false;
+  w.invulnerable = true;
+  const front = put(w, 0, 100, 70, 0);
+  const rear = put(w, 0, 100, -70, 0);
+  w.ranks['sunsteel-cleave'] = 5;
+  w.cleaveSwings = 2; // the next swing is the third
+  w.step(STILL);
+  if (!(w.ehp[front] < 1000)) return 'the front imp took no slam damage';
+  if (!(w.ehp[rear] < 1000)) return 'the imp behind took no damage from the 360° slam';
+  return null;
+}
+
+function sunWardBlock(): string | null {
+  const w = new World(5, 'warden');
+  w.directorEnabled = false;
+  w.invulnerable = false;
+  w.hp = 1000;
+  w.ranks['sun-ward'] = 1;
+  const front = w.spawnEnemyShot(w.px + 70, w.py, -140, 0, 8, 4);
+  if (front < 0) return 'front shot did not spawn';
+  w.step(STILL);
+  if (w.salive[front]) return 'the shot from the front was not blocked';
+  if (w.events.wardBlocks !== 1) return `${w.events.wardBlocks} ward blocks, expected 1`;
+  const hp0 = w.hp;
+  const rear = w.spawnEnemyShot(w.px - 70, w.py, 140, 0, 8, 4);
+  if (rear < 0) return 'rear shot did not spawn';
   for (let s = 0; s < 60; s++) {
     w.step(STILL);
     w.clearEvents();
   }
-  if (!(w.ehp[inside] < insideHp)) return 'the imp inside the aegis took no damage within 1 s';
-  if (w.ehp[outside] !== outsideHp) return 'the imp outside the aegis took damage';
+  if (!(w.hp < hp0)) return 'the shot from behind was blocked instead of hitting';
+  return null;
+}
+
+function sunWardReflect(): string | null {
+  const w = new World(7, 'warden');
+  w.directorEnabled = false;
+  w.invulnerable = true;
+  w.ranks['sun-ward'] = 3;
+  const shot = w.spawnEnemyShot(w.px + 70, w.py, -140, 0, 8, 4);
+  if (shot < 0) return 'shot did not spawn';
+  w.step(STILL);
+  if (w.salive[shot]) return 'the blocked shot was not removed at rank 3';
+  let shard = -1;
+  for (let b = 0; b < w.balive.length; b++) if (w.balive[b] && w.bkind[b] === 1) shard = b;
+  if (shard < 0) return 'no player shard was spawned by the block';
+  if (w.bvx[shard] <= 0) return `the reflected shard flies the wrong way (vx ${w.bvx[shard].toFixed(1)})`;
+  const expected = TUNING.warden.wardDamage * 2 * w.stats.damageMul;
+  return Math.abs(w.bdmg[shard] - expected) <= 1e-6 ? null : `shard damage ${w.bdmg[shard]}, expected ${expected}`;
+}
+
+function sunBastion(): string | null {
+  const w = new World(11, 'warden');
+  w.directorEnabled = false;
+  w.invulnerable = true;
+  w.ranks['sunsteel-cleave'] = 3;
+  w.ranks['sun-ward'] = 2;
+  w.ranks['sun-bastion'] = 1;
+  const imp = put(w, 0, 100, 60, 0);
+  const hp0 = w.ehp[imp];
+  const x0 = w.ex[imp];
+  w.step(STILL);
+  const lost = hp0 - w.ehp[imp];
+  const expected = TUNING.warden.cleaveDamage * 1.3 + TUNING.warden.wardDamage * 1.4;
+  if (Math.abs(lost - expected) > 0.2) return `the band foe lost ${lost.toFixed(2)} hp, expected ${expected.toFixed(2)}`;
+  if (!(w.ex[imp] > x0 + 120)) return `the band foe was only pushed to x ${w.ex[imp].toFixed(1)} from ${x0.toFixed(1)}`;
+  return null;
+}
+
+function wardenBans(): string | null {
+  const w = new World(13, 'warden');
+  w.directorEnabled = false;
+  for (let k = 0; k < 200; k++) {
+    for (const u of rollChoices(w)) {
+      if (u.id === 'ember-lance' || u.id === 'dawn-lance' || u.id === 'long-fuse') {
+        return `${u.id} was offered to the Warden despite the ban`;
+      }
+    }
+  }
   return null;
 }
 
@@ -1837,7 +1920,12 @@ const SCENARIOS: [string, () => string | null][] = [  ['chain', chain],
   ['shade-arc', shadeArc],
   ['umbral-step', umbralStep],
   ['shadowblade-heal', shadowbladeHeal],
-  ['aegis', aegis],
+  ['cleave', cleave],
+  ['cleave-slam', cleaveSlam],
+  ['sun-ward-block', sunWardBlock],
+  ['sun-ward-reflect', sunWardReflect],
+  ['sun-bastion', sunBastion],
+  ['warden-bans', wardenBans],
   ['wrath', wrath],
   ['shield-charge', shieldCharge],
   ['thornguard', thornguard],

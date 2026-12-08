@@ -259,6 +259,9 @@ export function skilledInput(w: World): Input {
     }
   }
 
+  // Sun Ward: turn the aim toward the side a nearby shot is coming from so the ward meets it.
+  const wardFace = wardFacingTarget(w);
+
   // Reward carrying on in the current direction so the bot does not dither in place.
   const pv = Math.sqrt(w.pvx * w.pvx + w.pvy * w.pvy);
   const headingX = pv > 1 ? w.pvx / pv : 0;
@@ -283,6 +286,7 @@ export function skilledInput(w: World): Input {
     let score = positionScore(w, nx, ny, NEAR_HORIZON, mx, my, greed, gemN, nearestChestX, nearestChestY, nearestChestD)
       + FAR_WEIGHT * positionScore(w, fx, fy, FAR_HORIZON, mx, my, greed, gemN, nearestChestX, nearestChestY, nearestChestD);
     score -= CONTINUITY_WEIGHT * (mx * headingX + my * headingY);
+    if (wardFace) score -= 0.008 * (mx * wardFace.x + my * wardFace.y);
     if (score < bestScore) {
       bestScore = score;
       bestX = mx;
@@ -292,6 +296,30 @@ export function skilledInput(w: World): Input {
   const steer = repulseFromBlockers(w, bestX, bestY, w.px, w.py);
   const len = Math.sqrt(steer.x * steer.x + steer.y * steer.y) || 1;
   return { mx: steer.x / len, my: steer.y / len, dash: wantsDash(w, bestScore) };
+}
+
+
+/** Direction of the nearest incoming shot worth turning the Sun Ward toward, or null. */
+function wardFacingTarget(w: World): { x: number; y: number } | null {
+  if ((w.ranks['sun-ward'] ?? 0) <= 0) return null;
+  let best = -1;
+  let bestD = 220 * 220;
+  for (let i = 0; i < MAX_ENEMY_SHOTS; i++) {
+    if (!w.salive[i]) continue;
+    const dx = w.sx[i] - w.px;
+    const dy = w.sy[i] - w.py;
+    const d2 = dx * dx + dy * dy;
+    if (d2 >= bestD) continue;
+    // Only shots actually heading at the player are worth turning for.
+    if (w.svx[i] * -dx + w.svy[i] * -dy <= 0) continue;
+    best = i;
+    bestD = d2;
+  }
+  if (best < 0) return null;
+  const dx = w.sx[best] - w.px;
+  const dy = w.sy[best] - w.py;
+  const d = Math.sqrt(dx * dx + dy * dy) || 1;
+  return { x: dx / d, y: dy / d };
 }
 
 /** Dash when a hazard is about to land on us or the best move is still highly dangerous. */
@@ -555,8 +583,8 @@ export type PickId =
   | 'lance-bell'
   | 'arc-nova'
   | 'arc-orbit'
-  | 'aegis-nova'
-  | 'aegis-orbit'
+  | 'cleave-ward'
+  | 'cleave-nova'
   | 'bolt-sunfall';
 
 type PathId = Exclude<PickId, 'default' | 'focused'>;
@@ -632,13 +660,14 @@ const PATH_PRIORITY: Record<PathId, string[]> = {
     'ember-heart',
     'ashwalker',
   ],
-  'aegis-nova': [
-    'funeral-pyre',
-    'ember-aegis',
-    'ash-nova',
-    'kindled-wounds',
+  'cleave-ward': [
+    'sun-bastion',
+    'sunsteel-cleave',
+    'sun-ward',
     'thornguard',
     'iron-wrath',
+    'ash-nova',
+    'kindled-wounds',
     'cinderfall',
     'pyre',
     'kindling',
@@ -646,19 +675,20 @@ const PATH_PRIORITY: Record<PathId, string[]> = {
     'wide-ash',
     'ember-heart',
   ],
-  'aegis-orbit': [
-    'wheel-of-cinders',
-    'ember-aegis',
-    'cinder-orbit',
-    'forked-flame',
+  'cleave-nova': [
+    'funeral-pyre',
+    'sunsteel-cleave',
+    'ash-nova',
+    'kindled-wounds',
     'thornguard',
     'iron-wrath',
-    'kindled-wounds',
+    'sun-ward',
+    'cinderfall',
+    'pyre',
     'kindling',
     'quickflame',
     'wide-ash',
     'ember-heart',
-    'ashwalker',
   ],
   'bolt-sunfall': [
     'sunfall',
@@ -689,15 +719,15 @@ const PATH_PRIORITY: Record<PathId, string[]> = {
 /** The focused policy commits to one build path, the way a player drafts. */
 const PYRO_FOCUSED_PATHS: FocusedPath[] = ['orbit-chain', 'nova-burn', 'splinter-pyre', 'lance-bell', 'bolt-sunfall'];
 const SHADOWBLADE_FOCUSED_PATHS: FocusedPath[] = ['arc-nova', 'arc-orbit'];
-const WARDEN_FOCUSED_PATHS: FocusedPath[] = ['aegis-nova', 'aegis-orbit'];
+const WARDEN_FOCUSED_PATHS: FocusedPath[] = ['cleave-ward', 'cleave-nova'];
 
 /** The hero's start weapon decides the melee build paths (no hero-id checks). */
 function isMeleeHero(w: World): boolean {
-  return (w.hero.startRanks['shade-arc'] ?? 0) > 0 || (w.hero.startRanks['ember-aegis'] ?? 0) > 0;
+  return (w.hero.startRanks['shade-arc'] ?? 0) > 0 || (w.hero.startRanks['sunsteel-cleave'] ?? 0) > 0;
 }
 
 function focusedPaths(w: World): FocusedPath[] {
-  if ((w.hero.startRanks['ember-aegis'] ?? 0) > 0) return WARDEN_FOCUSED_PATHS;
+  if ((w.hero.startRanks['sunsteel-cleave'] ?? 0) > 0) return WARDEN_FOCUSED_PATHS;
   return isMeleeHero(w) ? SHADOWBLADE_FOCUSED_PATHS : PYRO_FOCUSED_PATHS;
 }
 
@@ -708,8 +738,8 @@ const PATH_CORE: Record<FocusedPath, string[]> = {
   'lance-bell': ['ember-lance', 'brimstone-bell', 'dawn-lance', 'last-rite'],
   'arc-nova': ['shade-arc', 'ash-nova', 'kindled-wounds', 'funeral-pyre'],
   'arc-orbit': ['shade-arc', 'cinder-orbit', 'forked-flame', 'wheel-of-cinders'],
-  'aegis-nova': ['ember-aegis', 'ash-nova', 'kindled-wounds', 'funeral-pyre'],
-  'aegis-orbit': ['ember-aegis', 'cinder-orbit', 'forked-flame', 'wheel-of-cinders'],
+  'cleave-ward': ['sun-ward', 'thornguard', 'iron-wrath', 'sun-bastion'],
+  'cleave-nova': ['ash-nova', 'kindled-wounds', 'funeral-pyre'],
   // The starting Ember Bolt is left out of the core so the focused draft does not commit to this
   // path from level 1 just because the hero spawns with a rank in it.
   'bolt-sunfall': ['seeking-embers', 'cinder-brand', 'brimstone-bell', 'sunfall'],

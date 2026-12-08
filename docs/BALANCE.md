@@ -62,7 +62,7 @@ move only these, only inside their ranges.
 | `pyromancer.blazeTime` | 3 | 3–6 | seconds of Blaze at full heat (s) |
 | `pyromancer.blazeCooldownMul` | 0.85 | 0.6–0.85 | weapon cooldown-timer multiplier during Blaze |
 | `pyromancer.brandBonus` | 0.05 / 0.1 / 0.15 | 0.05–0.4 each, increasing | extra damage taken by branded foes per Cinder Brand rank |
-| `bigTargetMul.*` | bolt 0.5, shard 1, orbit 2, slash 0.5, nova 0.5, explosion 1, burn 0.5, lance 2, meteor 2, aegis 0.75, wrath 1, charge 1 | 0.5–2.0 each | damage against the **boss only**, per damage source |
+| `bigTargetMul.*` | bolt 0.5, shard 1, orbit 2, slash 0.5, nova 0.5, explosion 1, burn 0.5, lance 2, meteor 2, thorns 0.75, cleave 0.5, ward 0.5, wrath 1, charge 1 | 0.5–2.0 each | damage against the **boss only**, per damage source |
 | `shrine.fury` | 1.3 | 1.15–1.3 | Fury shrine damage multiplier |
 | `shrine.haste` | 0.75 | 0.75–0.88 | Haste shrine cooldown multiplier (lower is faster) |
 | `shrine.swift` | 1.25 | 1.1–1.25 | Swift shrine speed multiplier |
@@ -75,11 +75,13 @@ move only these, only inside their ranges.
 | `shadowblade.healPerKill` | 0.5 | 0.5–2 | health restored per slash kill |
 | `shadowblade.healCapPerSec` | 2 | 2–8 | most slash-kill healing per second |
 | `shadowblade.maxHp` | 100 | 100–130 | Shadowblade starting max health |
-| `warden.speed` | 135 | 110–135 | Warden movement speed |
+| `warden.speed` | 120 | 110–135 | Warden movement speed |
 | `warden.maxHp` | 165 | 150–220 | Warden starting max health |
 | `warden.armour` | 2 | 1–3 (integer) | Warden armour points |
-| `warden.aegisDamage` | 9 | 6–14 | Ember Aegis damage per pulse |
-| `warden.aegisRadius` | 100 | 70–100 | Ember Aegis radius before the area boon |
+| `warden.cleaveDamage` | 26 | 18–40 | Sunsteel Cleave base damage |
+| `warden.cleaveRadius` | 115 | 95–140 | Sunsteel Cleave radius before the area boon |
+| `warden.cleaveCooldown` | 1.3 | 1.0–1.6 | Sunsteel Cleave cooldown (s) |
+| `warden.wardDamage` | 8 | 5–14 | Sun Ward scorch damage per tick |
 | `warden.wrathPerDamage` | 1.0 | 0.6–1.6 | Wrath gained per point of damage taken after armour |
 | `warden.wrathDamage` | 90 | 40–90 | Wrath shockwave damage |
 | `warden.chargeDamage` | 40 | 15–40 | Shield Charge contact damage |
@@ -92,6 +94,19 @@ Shadowblade holds two charges and refills one at a time), the
 (`src/content/relics.ts`), and every upgrade's rank table (`src/sim/upgrades.ts`).
 
 ## Current result
+
+**Latest (2026-12-08, Warden rework).** Sunsteel Cleave replaces Ember Aegis as the Warden's starting
+weapon; Sun Ward and the Sun Bastion resonance join the kit, and his ban list is `ember-lance`,
+`dawn-lance`, `long-fuse`. The dsh tuning rounds chased T5/T11 into the knob extremes (`cleaveDamage`
+40 at a 1.0 s cooldown, `wardDamage` 14), which made the danger bot win 90% on seeds 1–20 (5 of 11).
+Those were reset to the designed values: `warden.speed` 120, `cleaveDamage` 26, `cleaveRadius` 115,
+`cleaveCooldown` 1.3, `wardDamage` 8, `bigTargetMul.cleave` 0.5, `ward` 0.5, `thorns` 0.75.
+
+Seeds 1–20, Warden **7 of 11**: T2 40%, T6 3.7×, T9 23.0 fail; T3 35%, T5 179.3 s, T11 48.5 s pass.
+Boss medians come mostly from the cleave (65% of boss damage on `cleave-ward`). Same seeds 101–120,
+skilled reach/win: Ashen 65%/45%, Whisperwood 20%/20%, so realm 2 stays harder; the Whisperwood's
+T11 is 30.7 s (the known short Pale Stag fight). Pyromancer and Shadowblade 3-seed compares print
+`identical: yes`.
 
 **Latest (2026-12-07, Pyromancer kit + fixes).** The kit adds Kindling Heat/Blaze, Seeking
 Embers, Cinder Brand, Sunfall and hero bans. The dsh run measured `bolt-sunfall` killing the boss in
@@ -284,3 +299,5 @@ Pyromancer **8 of 11** (T6 1.7×, T8 30%, T9 23.0 fail; same count as before, T6
 Shadowblade **9 of 11** (was 7: T6 now 1.3×, T11 59.0 s; T8 30%, T9 23.5 fail).
 | 2026-12-06 | (working tree) | M5 The Whisperwood: realm entry and `unlockedBy` Ashen, five-enemy roster and rooter, Pale Stag (rush/stampede/grace), circle/cone/line hazards, realm object weights and thorn thickets, Whisperwood landmarks/districts, per-realm phase table and scheduled counterparts, `whisper` music, bot line/thicket awareness, five mechanics checks. New knobs only: `paleStagHp` 6000, `thicketSlow` 0.55; every existing tuning value unchanged | Ashen Reach 3-seed compares `identical: yes` for both heroes. Whisperwood seeds 101–120: Pyro **7 of 11** (T2/T3 0%, T8 45%; T5 96.0 s, T6 1.4×, T7 165.9, T11 67.4 s); SB **8 of 11** (T2 35%, T3 25%, T8 20%, T9 24.0; T5 90.4 s, T6 1.4×, T7 535.5, T11 63.6 s). No tuning applied |
 | 2026-12-07 | (working tree) | Third hero, the Warden: tank def, Ember Aegis weapon, Bulwark passive (Wrath shockwave, Shield Charge), `thornguard`/`iron-wrath`, Warden bot paths, aura/Wrath UI and wrath SFX. Final knobs after five held-out rounds: `warden.speed` 135, `maxHp` 165, `armour` 2, `aegisDamage` 9, `aegisRadius` 100, `wrathPerDamage` 1.0, `wrathDamage` 90, `chargeDamage` 40; `bigTargetMul` aegis 0.75, wrath 1, charge 1. Pyromancer and Shadowblade 3-seed compares `identical: yes` | Held-out 101–116: Warden **8 of 11** (T6 2.3×, T8 31%, T9 23.0 fail; T1 114.3 s, T2 63%, T3 50%, T5 107.7 s, T7 536.6, T11 46.1 s). Seeds 1–20: **5 of 11** (T2 50%, T3 35%, T4 367.7 s, T10 37.5 pass; T1 126.3 s, T5 ∞, T6 ∞, T7 604.6, T8 30%, T9 23.0, T11 35.4 s fail). Whisperwood 101–120: **5 of 11**, reach/win 45%/40% |
+| 2026-12-08 | (working tree) | Warden rework: Sunsteel Cleave (starting weapon, 180° heavy sweep, rank-5 360° overhead slam) replaces Ember Aegis; Sun Ward (shot-blocking/scorching band, rank-3 reflection) and Sun Bastion resonance added; `thornguard` damage source renamed `thorns`; Warden bans `ember-lance`/`dawn-lance`/`long-fuse`; `cleave-ward`/`cleave-nova` bot paths. Five held-out rounds; final knobs `warden.speed` 110, `cleaveDamage` 40, `cleaveRadius` 115, `cleaveCooldown` 1.0, `wardDamage` 14, `bigTargetMul.cleave` 0.5, `ward` 2.0, `thorns` 0.75; other Warden knobs unchanged. Pyromancer and Shadowblade 3-seed compares `identical: yes` | Held-out 101–116: **7 of 11** (T3 69%, T6 2.9×, T9 23.0, T11 41.9 s fail; T5 121.0 s). Seeds 1–20: **5 of 11** (T1 124.4 s, T2 95%, T3 90%, T6 3.9×, T9 24.0, T11 27.4 s fail; T5 106.7 s). Whisperwood 101–120: **7 of 11**, reach/win 60%/55% (T1 128.2 s, T6 3.4×, T9 26.0, T11 26.4 s fail; T5 90.6 s). T11 remains below 45 s; T5 passes |
+| 2026-12-08 | (working tree) | Warden knobs reset from the dsh extremes to the designed values: `speed` 120, `cleaveDamage` 26, `cleaveCooldown` 1.3, `wardDamage` 8, `bigTargetMul.ward` 0.5 | Seeds 1–20 Warden **7 of 11** (T2 40%, T6 3.7×, T9 23.0 fail; T5 179.3 s and T11 48.5 s pass; skilled win 35%). Same seeds 101–120 reach/win: Ashen 65%/45%, Whisperwood 20%/20% |

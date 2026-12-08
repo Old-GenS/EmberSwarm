@@ -45,22 +45,31 @@ export const NOVA = {
   push: 40,
 };
 
-export const AEGIS = {
-  interval: 0.5,
-  fastInterval: 0.4,
+export const CLEAVE = {
   damageBonus: 1.3,
-  radiusBonus: 20,
-  pulseTime: 0.12,
-  push: 20,
-  burnTime: 3,
-  burnDps: 4,
+  radiusBonus: 25,
+  cooldownMul: 0.8,
+  arc: Math.PI,
+  slamEvery: 3,
+  slamDamage: 1.3,
+  reachBonus: 30,
+  knockback: 60,
 };
 
-/** Ember Aegis radius after ranks and the area boon. */
-export function aegisRadius(w: World): number {
-  const r = w.ranks['ember-aegis'] ?? 0;
-  return (TUNING.warden.aegisRadius + (r >= 3 ? AEGIS.radiusBonus : 0)) * w.stats.areaMul;
-}
+export const WARD = {
+  inner: 40,
+  outer: 78,
+  wideOuter: 90,
+  arc: (110 * Math.PI) / 180,
+  wideArc: (150 * Math.PI) / 180,
+  interval: 0.5,
+  fastInterval: 0.35,
+  damageBonus: 1.4,
+  shotSpeed: 320,
+  shardLife: 1.0,
+  shardDamageMul: 2,
+  bastionPush: 90,
+};
 
 export const LANCE = {
   cooldown: 2.2,
@@ -412,32 +421,142 @@ function fireShadeArc(w: World): void {
   });
 }
 
-/** Ember Aegis: a close-range pulse that scorches everything around the Warden. */
-function fireAegis(w: World): void {
-  const rank = w.ranks['ember-aegis'] ?? 0;
+/** Sun Ward geometry at the current rank: centred on the player's aim direction. */
+export function wardGeometry(w: World): { dir: number; inner: number; outer: number; arc: number } {
+  const rank = w.ranks['sun-ward'] ?? 0;
+  return {
+    dir: Math.atan2(w.aimY, w.aimX),
+    inner: WARD.inner,
+    outer: rank >= 5 ? WARD.wideOuter : WARD.outer,
+    arc: rank >= 5 ? WARD.wideArc : WARD.arc,
+  };
+}
+
+/** Is a point inside the Sun Ward band? (World-space point, e.g. an enemy body.) */
+function inWardBand(w: World, x: number, y: number, geo: { dir: number; inner: number; outer: number; arc: number }): boolean {
+  const dx = x - w.px;
+  const dy = y - w.py;
+  const d2 = dx * dx + dy * dy;
+  if (d2 < geo.inner * geo.inner || d2 > geo.outer * geo.outer) return false;
+  const delta = Math.atan2(Math.sin(Math.atan2(dy, dx) - geo.dir), Math.cos(Math.atan2(dy, dx) - geo.dir));
+  return Math.abs(delta) <= geo.arc / 2;
+}
+
+/** Damage one Sun Ward scorch tick (rank 2 raises it). */
+function wardTick(w: World, i: number): void {
+  const rank = w.ranks['sun-ward'] ?? 0;
+  const dmg = TUNING.warden.wardDamage * (rank >= 2 ? WARD.damageBonus : 1) * w.stats.damageMul;
+  w.damageEnemy(i, dmg, 0, 0, 'ward');
+}
+
+/** Slots standing in the ward band right now (Sun Bastion samples before the cleave shoves them). */
+function wardBandTargets(w: World): number[] {
+  if ((w.ranks['sun-bastion'] ?? 0) <= 0) return [];
+  const geo = wardGeometry(w);
+  const out: number[] = [];
+  for (let k = w.aliveList.length - 1; k >= 0; k--) {
+    const i = w.aliveList[k];
+    if (!w.ealive[i]) continue;
+    if (inWardBand(w, w.ex[i], w.ey[i] - 10, geo)) out.push(i);
+  }
+  return out;
+}
+
+/** Sun Bastion: a cleave sends a ward pulse outward, scorching and shoving the band. */
+function sunBastionPulse(w: World, targets: number[]): void {
+  for (const i of targets) {
+    if (!w.ealive[i]) continue;
+    wardTick(w, i);
+    if (!w.ealive[i]) continue;
+    const dx = w.ex[i] - w.px;
+    const dy = w.ey[i] - w.py;
+    const d = Math.sqrt(dx * dx + dy * dy) || 1;
+    const push = WARD.bastionPush / w.emass[i];
+    w.ex[i] += (dx / d) * push;
+    w.ey[i] += (dy / d) * push;
+  }
+}
+
+/** Sunsteel Cleave: a heavy 180° sweep, or an overhead 360° slam every third swing at rank 5. */
+function fireCleave(w: World): void {
+  const rank = w.ranks['sunsteel-cleave'] ?? 0;
   if (rank <= 0) return;
-  const radius = aegisRadius(w);
-  const dmg = TUNING.warden.aegisDamage * (rank >= 2 ? AEGIS.damageBonus : 1) * (rank >= 5 ? AEGIS.damageBonus : 1) * w.stats.damageMul;
-  w.aegisPulse = AEGIS.pulseTime;
+  const target = w.nearestEnemy(TUNING.warden.cleaveRadius + CLEAVE.reachBonus);
+  const dir = target >= 0 ? Math.atan2(w.ey[target] - w.py, w.ex[target] - w.px) : Math.atan2(w.aimY, w.aimX);
+  const radius = (TUNING.warden.cleaveRadius + (rank >= 3 ? CLEAVE.radiusBonus : 0)) * w.stats.areaMul;
+  w.cleaveSwings++;
+  const slam = rank >= 5 && w.cleaveSwings % CLEAVE.slamEvery === 0;
+  const arc = slam ? Math.PI * 2 : CLEAVE.arc;
+  const dmg =
+    TUNING.warden.cleaveDamage *
+    (rank >= 2 ? CLEAVE.damageBonus : 1) *
+    (slam ? CLEAVE.slamDamage : 1) *
+    w.stats.damageMul;
+  w.events.slashes.push(w.px, w.py, dir, radius, arc);
+  const bastionTargets = wardBandTargets(w);
+  const cos = Math.cos(dir);
+  const sin = Math.sin(dir);
+  let hitCount = 0;
   w.forEachNear(w.px, w.py, radius, (i) => {
     if (!w.ealive[i]) return;
     const dx = w.ex[i] - w.px;
     const dy = w.ey[i] - w.py;
-    const d2 = dx * dx + dy * dy;
-    if (d2 >= radius * radius) return;
-    w.damageEnemy(i, dmg, 0, 0, 'aegis');
-    if (!w.ealive[i]) return;
-    if (rank >= 5) {
-      w.eburn[i] = Math.max(w.eburn[i], AEGIS.burnTime);
-      w.eburnDps[i] = Math.max(w.eburnDps[i], AEGIS.burnDps);
+    if (dx * dx + dy * dy >= radius * radius) return;
+    if (!slam) {
+      const a = Math.atan2(dy, dx);
+      const delta = Math.atan2(Math.sin(a - dir), Math.cos(a - dir));
+      if (Math.abs(delta) > arc / 2) return;
     }
-    const d = Math.sqrt(d2);
-    if (d > 0.001) {
-      const push = AEGIS.push / w.emass[i];
-      w.ex[i] += (dx / d) * push;
-      w.ey[i] += (dy / d) * push;
+    hitCount++;
+    w.damageEnemy(i, dmg, 0, 0, 'cleave');
+    if (w.ealive[i]) {
+      const push = CLEAVE.knockback / w.emass[i];
+      w.ex[i] += cos * push;
+      w.ey[i] += sin * push;
     }
   });
+  if (hitCount > 0) {
+    w.events.cleaves++;
+    w.events.cleaveHits += hitCount;
+    if (bastionTargets.length > 0) sunBastionPulse(w, bastionTargets);
+  }
+}
+
+/** Sun Ward: block shots in the band and scorch foes on a fixed tick. */
+function updateWard(w: World, dt: number): void {
+  const rank = w.ranks['sun-ward'] ?? 0;
+  if (rank <= 0) {
+    w.wardActive = false;
+    return;
+  }
+  const geo = wardGeometry(w);
+  w.wardActive = true;
+  w.wardAngle = geo.dir;
+  w.wardInner = geo.inner;
+  w.wardOuter = geo.outer;
+  w.wardArc = geo.arc;
+  for (let s = 0; s < w.salive.length; s++) {
+    if (!w.salive[s]) continue;
+    if (!inWardBand(w, w.sx[s], w.sy[s], geo)) continue;
+    const vx = w.svx[s];
+    const vy = w.svy[s];
+    w.destroyEnemyShot(s);
+    w.events.wardBlocks++;
+    if (rank >= 3) {
+      const len = Math.hypot(vx, vy) || 1;
+      const dmg = TUNING.warden.wardDamage * WARD.shardDamageMul * w.stats.damageMul;
+      w.spawnBullet(w.sx[s], w.sy[s], (-vx / len) * WARD.shotSpeed, (-vy / len) * WARD.shotSpeed, dmg, 0, WARD.shardLife, 1);
+    }
+  }
+  w.wardCooldown -= dt;
+  if (w.wardCooldown > 0) return;
+  w.wardCooldown = rank >= 4 ? WARD.fastInterval : WARD.interval;
+  for (let k = w.aliveList.length - 1; k >= 0; k--) {
+    const i = w.aliveList[k];
+    if (!w.ealive[i]) continue;
+    if (!inWardBand(w, w.ex[i], w.ey[i] - 10, geo)) continue;
+    wardTick(w, i);
+  }
 }
 
 /** One fixed step of all weapon behaviour. No-ops entirely when weapons are off. */
@@ -449,14 +568,15 @@ export function updateWeapons(w: World, dt: number): void {
   for (let k = 0; k < w.aliveList.length; k++) { const i = w.aliveList[k]; if (w.ehitCd[i] > 0) w.ehitCd[i] -= wdt; }
   for (let k = 0; k < w.orbitCd.length; k++) if (w.orbitCd[k] > 0) w.orbitCd[k] -= wdt;
 
-  w.aegisCooldown -= wdt;
-  if (w.aegisCooldown <= 0) {
-    const ar = w.ranks['ember-aegis'] ?? 0;
-    if (ar > 0) {
-      w.aegisCooldown = (ar >= 4 ? AEGIS.fastInterval : AEGIS.interval) * w.stats.cooldownMul;
-      fireAegis(w);
+  w.cleaveCooldown -= wdt;
+  if (w.cleaveCooldown <= 0) {
+    const cr = w.ranks['sunsteel-cleave'] ?? 0;
+    if (cr > 0) {
+      w.cleaveCooldown = TUNING.warden.cleaveCooldown * (cr >= 4 ? CLEAVE.cooldownMul : 1) * w.stats.cooldownMul;
+      fireCleave(w);
     }
   }
+  updateWard(w, dt);
   w.slashCooldown -= wdt;
   if (w.slashCooldown <= 0) {
     const sr = w.ranks['shade-arc'] ?? 0;

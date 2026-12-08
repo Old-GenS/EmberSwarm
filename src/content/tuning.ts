@@ -42,7 +42,9 @@ export const TUNING = {
     lance: 2,
     meteor: 2,
     slash: 0.5,
-    aegis: 0.75,
+    thorns: 0.75,
+    cleave: 0.5,
+    ward: 0.5,
     wrath: 1,
     charge: 1,
   },
@@ -92,15 +94,19 @@ export const TUNING = {
   /** Warden tank knobs. Each allowed range is enforced by review, not code. */
   warden: {
     /** Movement speed in world units/s. allowed range 110–135. */
-    speed: 135,
+    speed: 120,
     /** Starting max health. allowed range 150–220. */
     maxHp: 165,
     /** Armour points (damage reduction). allowed range 1–3, integer. */
     armour: 2,
-    /** Ember Aegis damage per pulse. allowed range 6–14. */
-    aegisDamage: 9,
-    /** Ember Aegis radius in world units. allowed range 70–100. */
-    aegisRadius: 100,
+    /** Sunsteel Cleave base damage. allowed range 18–40. */
+    cleaveDamage: 26,
+    /** Sunsteel Cleave radius in world units. allowed range 95–140. */
+    cleaveRadius: 115,
+    /** Sunsteel Cleave cooldown in seconds. allowed range 1.0–1.6. */
+    cleaveCooldown: 1.3,
+    /** Sun Ward scorch damage per tick. allowed range 5–14. */
+    wardDamage: 8,
     /** Wrath gained per point of damage taken, after armour. allowed range 0.6–1.6. */
     wrathPerDamage: 1.0,
     /** Wrath shockwave damage. allowed range 40–90. */

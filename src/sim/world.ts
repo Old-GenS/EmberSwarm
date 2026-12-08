@@ -59,7 +59,9 @@ export type DamageSource =
   | 'lance'
   | 'meteor'
   | 'slash'
-  | 'aegis'
+  | 'thorns'
+  | 'cleave'
+  | 'ward'
   | 'wrath'
   | 'charge';
 export type HazardKind = 'circle' | 'cone' | 'line';
@@ -135,6 +137,9 @@ export interface SimEvents {
   wraths: number; // Warden Wrath shockwaves released this frame
   shrinesCharged: number; // shrines fully charged this frame
   blazes: number; // Pyromancer Blazes started this frame
+  cleaves: number; // Sunsteel Cleaves that hit at least one foe this frame
+  cleaveHits: number; // total foes hit by cleaves this frame (camera shake threshold)
+  wardBlocks: number; // enemy shots blocked by Sun Ward this frame
 }
 
 export class World {
@@ -199,8 +204,16 @@ export class World {
   blaze = 0;
   /** Sunfall: Ember Bolt kills since the last meteor. */
   sunfallKills = 0;
-  /** Seconds of extra brightness left on the Ember Aegis ring after a pulse (render hint). */
-  aegisPulse = 0;
+  /** Sunsteel Cleave swings so far, for the rank-5 every-third-swing slam. */
+  cleaveSwings = 0;
+  /** Sun Ward state, public read-only for the renderer. */
+  wardActive = false;
+  wardAngle = 0;
+  wardInner = 40;
+  wardOuter = 78;
+  wardArc = (110 * Math.PI) / 180;
+  /** Seconds until the next Sun Ward scorch tick. */
+  wardCooldown = 0;
   level = 1;
   xp = 0;
   xpNext = xpForLevel(1);
@@ -251,7 +264,7 @@ export class World {
   novaCooldown = 0;
   lanceCooldown = 0;
   bellCooldown = 0;
-  aegisCooldown = 0;
+  cleaveCooldown = 0;
 
   // Enemies
   ex = new Float32Array(MAX_ENEMIES);
@@ -440,6 +453,9 @@ export class World {
     wraths: 0,
     shrinesCharged: 0,
     blazes: 0,
+    cleaves: 0,
+    cleaveHits: 0,
+    wardBlocks: 0,
   };
 
   constructor(seed = 1, heroId = 'pyromancer', pacts: string[] = [], realmId = 'ashen-reach') {
@@ -513,8 +529,8 @@ export class World {
     const dt = STEP;
     this.time += dt;
     this.explosionsThisStep = 0;
-    if (this.aegisPulse > 0) this.aegisPulse = Math.max(0, this.aegisPulse - dt);
     if (this.blaze > 0) this.blaze = Math.max(0, this.blaze - dt);
+    this.wardActive = false;
     // Headless runs never consume events; keep the flat arrays bounded.
     if (this.events.kills.length > 8192 || this.events.damage.length > 8192) this.clearEvents();
 
@@ -574,6 +590,9 @@ export class World {
     e.wraths = 0;
     e.shrinesCharged = 0;
     e.blazes = 0;
+    e.cleaves = 0;
+    e.cleaveHits = 0;
+    e.wardBlocks = 0;
   }
 
   /**
@@ -724,7 +743,8 @@ export class World {
   private addWrath(dmg: number): void {
     if (this.hero.passive !== 'bulwark') return;
     const iron = this.ranks['iron-wrath'] ?? 0;
-    const gain = [1, 1.25, 1.5, 1.75][iron] ?? 1;
+    const bastion = (this.ranks['sun-bastion'] ?? 0) > 0 ? 1.25 : 1;
+    const gain = ([1, 1.25, 1.5, 1.75][iron] ?? 1) * bastion;
     this.wrath += dmg * TUNING.warden.wrathPerDamage * gain;
     if (this.wrath < 100) return;
     this.wrath = 0;
@@ -1282,7 +1302,7 @@ export class World {
       if (this.hasRelic('thorned-crown')) this.damageEnemy(hit, 30, 0, 0, 'bolt', -1, true);
       const thorns = this.ranks.thornguard ?? 0;
       if (thorns > 0) {
-        this.damageEnemy(hit, ([8, 14, 20][thorns - 1] ?? 8) * this.stats.damageMul, 0, 0, 'aegis');
+        this.damageEnemy(hit, ([8, 14, 20][thorns - 1] ?? 8) * this.stats.damageMul, 0, 0, 'thorns');
       }
       this.triggerMartyrNova();
     }
@@ -1643,6 +1663,11 @@ export class World {
     this.salive[i] = 0;
     this.sFree.push(i);
     this.shotCount--;
+  }
+
+  /** Remove an enemy shot that was blocked or eaten without hitting the player. */
+  destroyEnemyShot(i: number): void {
+    if (this.salive[i]) this.freeShot(i);
   }
 
   private updateEnemyShots(dt: number): void {

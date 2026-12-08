@@ -96,7 +96,7 @@ function saveDevOptions(options: DevOptions): void {
 const HERO_SUMMARIES: Record<string, string> = {
   pyromancer: 'Bolts of ember from afar; kills stoke a Blaze.',
   shadowblade: 'Close-range arcs; a double dash that cuts.',
-  warden: 'A burning aura up close; wrath when struck.',
+  warden: 'A heavy cleaving sword and a warding shield; wrath when struck.',
 };
 
 /** Read the hero picked on the start screen; unknown/missing storage means Pyromancer. */

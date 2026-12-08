@@ -36,7 +36,9 @@ export class SfxRouter {
     if (ev.wraths > 0) this.audio.sfx('wrath');
     if (ev.blazes > 0) this.audio.sfx('blaze');
     if (ev.novas.length > 0) this.audio.sfx('nova');
-    if (ev.slashes.length > 0) this.audio.sfx('slash');
+    if (ev.cleaves > 0) this.audio.sfx('cleave');
+    else if (ev.slashes.length > 0) this.audio.sfx('slash');
+    if (ev.wardBlocks > 0) this.audio.sfx('ward');
     if (ev.explosions.length > 0) this.audio.sfx('explode');
     if (ev.lances > 0) this.audio.sfx('lance');
     if (ev.bells > 0) this.audio.sfx('bell');

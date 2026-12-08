@@ -69,12 +69,12 @@ async function scenario(name, viewport, opts = {}) {
   const page = await ctx.newPage();
   page.on('pageerror', (e) => errors.push(`${name}: ${e.message}`));
   page.on('console', (m) => m.type() === 'error' && errors.push(`${name}: ${m.text()}`));
-  await page.goto(`${base}?debug=1&seed=1${REALM_PARAM}${opts.bot ? '&bot=1' : ''}${opts.dmg ? `&dmg=${opts.dmg}` : ''}`);
+  await page.goto(`${base}?debug=1&seed=1${REALM_PARAM}${opts.hero ? `&hero=${opts.hero}` : ''}${opts.god ? '&god=1' : ''}${opts.bot ? '&bot=1' : ''}${opts.dmg ? `&dmg=${opts.dmg}` : ''}`);
   await page.waitForFunction(() => !!window.__game, null, { timeout: 20000 });
   if (CSS) await page.addStyleTag({ content: CSS });
   if (opts.stress) await page.evaluate((n) => window.__game.stress(n), ENEMIES);
   if (opts.stress) {
-    await page.evaluate(() => {
+    await page.evaluate((warden) => {
       const g = window.__game;
       for (const [id, ranks] of [
         ['ember-bolt', 5],
@@ -97,7 +97,11 @@ async function scenario(name, viewport, opts = {}) {
       ]) {
         g.grant(id, ranks);
       }
-    });
+      if (warden) {
+        g.grant('sunsteel-cleave', 5);
+        g.grant('sun-ward', 3);
+      }
+    }, !!opts.warden);
   }
   if (opts.boss) await page.evaluate(() => window.__game.boss());
   // Headless frames are slow: a 1 s warm is only a few frames and still inside JIT
@@ -186,6 +190,7 @@ try {
   await scenario('desktop-stress-dmg', { width: 1280, height: 720 }, { stress: true, dmg: 'all' });
   await scenario(`phone-stress-${ENEMIES}`, { width: 390, height: 844 }, { stress: true, touch: true });
   await scenario('desktop-boss', { width: 1280, height: 720 }, { boss: true, warm: 2500 });
+  await scenario('desktop-warden', { width: 1280, height: 720 }, { stress: true, hero: 'warden', god: true, bot: true, warden: true });
   await speedScenario();
 } finally {
   await browser.close();

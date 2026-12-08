@@ -26,6 +26,19 @@ sfx slash
   vary pitch=7 vol=10
   limit voices=3 gap=0.04
 
+# Warden Sunsteel Cleave: a low heavy whoosh with a thud, quieter than hit.
+sfx cleave
+  noise bandpass 260>85 dur=0.28 vol=0.10 q=0.8 verb=0.1
+  tone sine 85>46 dur=0.24 vol=0.10 verb=0.15
+  noise lowpass 220>70 dur=0.12 at=0.02 vol=0.05
+  limit voices=2 gap=0.15
+
+# Sun Ward blocking a shot: a very soft low tick.
+sfx ward
+  noise lowpass 300>120 dur=0.06 vol=0.035
+  tone sine 150>105 dur=0.08 vol=0.022 verb=0.2
+  limit voices=1 gap=0.25
+
 sfx dash
   noise bandpass 620>170 dur=0.2 vol=0.055 q=1.1
   tone sine 70>36 dur=0.18 vol=0.055 verb=0.15

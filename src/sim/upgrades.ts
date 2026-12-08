@@ -55,21 +55,38 @@ export const UPGRADES: UpgradeDef[] = [
               : 'Every 0.8 s, a shadow arc cuts the foes in front of you.',
   },
   {
-    id: 'ember-aegis',
-    name: 'Ember Aegis',
+    id: 'sunsteel-cleave',
+    name: 'Sunsteel Cleave',
     kind: 'weapon',
     maxRank: 5,
     hero: 'warden',
     desc: (r) =>
       r === 2
-        ? 'Aegis damage +30%.'
+        ? 'Cleave damage +30%.'
         : r === 3
-          ? 'The aegis reaches 20 farther.'
+          ? 'The sweep reaches 25 farther.'
           : r === 4
-            ? 'The aegis pulses every 0.4 s.'
+            ? 'Cleave cooldown ×0.8.'
             : r === 5
-              ? 'Aegis damage +30%; its pulse sets foes burning.'
-              : 'Every 0.5 s, every foe close to you burns in your aura.',
+              ? 'Every third sweep is an overhead slam that hits all around you.'
+              : 'Every 1.3 s, a heavy sunsteel sweep cleaves everything before you.',
+  },
+  {
+    id: 'sun-ward',
+    name: 'Sun Ward',
+    kind: 'weapon',
+    maxRank: 5,
+    hero: 'warden',
+    desc: (r) =>
+      r === 2
+        ? 'Ward damage +40%.'
+        : r === 3
+          ? 'Blocked shots fly back at your foes.'
+          : r === 4
+            ? 'The ward scorches every 0.35 s.'
+            : r === 5
+              ? 'The ward widens and reaches farther.'
+              : 'Your shield casts a ward before you that stops enemy shots and scorches foes.',
   },
   {
     id: 'cinder-orbit',
@@ -341,6 +358,18 @@ export const UPGRADES: UpgradeDef[] = [
       ['forked-flame', 2],
     ],
     desc: () => 'Lances split into three forking bolts at the tip as they fade.',
+  },
+  {
+    id: 'sun-bastion',
+    name: 'Sun Bastion',
+    kind: 'resonance',
+    maxRank: 1,
+    hero: 'warden',
+    requires: [
+      ['sunsteel-cleave', 3],
+      ['sun-ward', 2],
+    ],
+    desc: () => 'Each cleave sends a ward pulse outward; Wrath fills 25% faster.',
   },
 ];
 
