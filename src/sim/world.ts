@@ -1943,7 +1943,9 @@ export class World {
           inside = Math.abs(da) < h.arc / 2;
         }
         if (inside) {
-          const dmg = this.armourDamage(h.damage * TUNING.enemyDamageMul * this.damageTakenMul);
+          // Bulwark: the Warden braces against ground hazards (root bursts, boss circles) and takes half.
+          const braced = this.hero.passive === 'bulwark' ? 0.5 : 1;
+          const dmg = this.armourDamage(h.damage * braced * TUNING.enemyDamageMul * this.damageTakenMul);
           this.hp -= dmg;
           this.damageTaken += dmg;
           this.lastHurtBy = 'hazard';

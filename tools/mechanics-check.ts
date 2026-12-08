@@ -1319,7 +1319,8 @@ function wrath(): string | null {
   w.hp = 10000;
   const imp = put(w, 0, 100, 60, 0);
   const hp0 = w.ehp[imp];
-  w.addHazard('circle', w.px, w.py, 100, 0, 0, 0, 200);
+  // 400: the Warden braces against ground hazards (half damage), and one hit must still fill Wrath.
+  w.addHazard('circle', w.px, w.py, 100, 0, 0, 0, 400);
   w.step(STILL);
   if (w.events.wraths !== 1) return `${w.events.wraths} Wrath shockwaves, expected 1`;
   if (w.wrath !== 0) return `Wrath is ${w.wrath} after the shockwave, expected 0`;

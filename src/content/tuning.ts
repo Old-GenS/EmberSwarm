@@ -128,7 +128,7 @@ export const TUNING = {
     /** Armour points (damage reduction). allowed range 1–3, integer. */
     armour: 3,
     /** Sunsteel Cleave base damage. allowed range 18–40. */
-    cleaveDamage: 32,
+    cleaveDamage: 30,
     /** Sunsteel Cleave radius in world units. allowed range 95–140. */
     cleaveRadius: 115,
     /** Sunsteel Cleave cooldown in seconds. allowed range 1.0–1.6. */

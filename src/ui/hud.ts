@@ -195,7 +195,7 @@ const HERO_PASSIVES: Record<string, string> = {
   'umbral-step':
     'Umbral Step — two dash charges (press Space twice); dash cooldown ×0.6; dashing through foes cuts them; the cut grows with level',
   bulwark:
-    'Bulwark — taking damage fills Wrath; at full, a shockwave blasts foes away. Dash is a Shield Charge that hits and shoves foes aside',
+    'Bulwark — taking damage fills Wrath; at full, a shockwave blasts foes away. Dash is a Shield Charge that hits and shoves foes aside; ground hazards deal him half damage',
 };
 
 /** Keys pressed this soon after a level-up or chest opens are ignored (they were meant for movement). */
