@@ -1,6 +1,7 @@
 # Emberswarm: notes for coding agents
 
-"Emberswarm" is a placeholder name (repo `Old-GenS/Emberswarm`, folder `~/code/emberswarm`).
+The game is called **EmberSwarm** (owner's decision, 2026-12-08; repo `Old-GenS/Emberswarm`, folder
+`~/code/emberswarm`, live at https://emberswarm.ogsapps.cc and https://uncleruckus19.itch.io/emberswarm).
 This file is the brief: what the game is, why, what to reuse, and what was learned the hard way on
 the sister project, Emberfall. The scaffold is built (see "Project layout" below).
 
@@ -42,7 +43,7 @@ specific mechanics wholesale.
   `src/render/renderer.ts`).
 - **Build path:** the owner's agent scaffolds; gameplay chunks go to dsh via the `handoff` skill
   with runnable Acceptance.
-- **Name:** still a placeholder. Ask the owner; do not pick one.
+- **Name:** EmberSwarm, capital E and S, in the game title, page titles and docs.
 
 ### Playtest decisions (owner, 2026-11-30)
 

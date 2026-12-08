@@ -1,8 +1,8 @@
-# Emberswarm
+# EmberSwarm
 
 *The first fire is going out. Hold the dark back for as long as you can...*
 
-Emberswarm is a gothic bullet heaven. You move, and your hero fights on their own. The swarm grows
+EmberSwarm is a gothic bullet heaven. You move, and your hero fights on their own. The swarm grows
 until the screen is full of fire and teeth. Dodge, grab the embers, pick your upgrades, and build
 something that breaks the game before it breaks you. Every run ends at a realm boss.
 
