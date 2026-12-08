@@ -89,7 +89,9 @@ the Ashen Reach for her (see `docs/BALANCE.md`).
 - **Web, TypeScript, Vite**, deployed by **Cloudflare Workers** (static assets; Cloudflare is merging
   Pages into Workers) connected to the GitHub repo (build `npm run build`, output `dist`) on push to
   `main`, live at
-  https://emberswarm.ogsapps.cc. GitHub Pages was retired on 2026-12-08. Vite `base: './'` keeps
+  https://emberswarm.ogsapps.cc. GitHub Pages was retired on 2026-12-08. `.github/workflows/itch.yml` also uploads
+  the build to itch.io (`uncleruckus19/emberswarm:html5`, via butler) on every push when the
+  `BUTLER_API_KEY` repo secret is set. Vite `base: './'` keeps
   asset paths relative.
   Emberfall is also a PWA (`vite-plugin-pwa`), worth copying later.
 - **Rendering: PixiJS (WebGL)**, recommended. A bullet heaven needs hundreds of enemies and

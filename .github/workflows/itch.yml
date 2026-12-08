@@ -1,0 +1,43 @@
+# Uploads the web build to itch.io on every push to main (Cloudflare serves emberswarm.ogsapps.cc
+# separately). Needs the repository secret BUTLER_API_KEY (itch.io → Settings → API keys); without
+# it the upload step is skipped, so the workflow never fails just because the key is missing.
+name: itch.io
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: itch
+  cancel-in-progress: true
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    env:
+      BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
+      ITCH_TARGET: uncleruckus19/emberswarm:html5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install
+        run: npm ci
+      - name: Build
+        run: npm run build
+      - name: Install butler
+        if: env.BUTLER_API_KEY != ''
+        run: |
+          curl -fsSL -o butler.zip https://broth.itch.zone/butler/linux-amd64/LATEST/archive/default
+          unzip -q butler.zip -d "$HOME/butler"
+          chmod +x "$HOME/butler/butler"
+          "$HOME/butler/butler" -V
+      - name: Upload to itch.io
+        if: env.BUTLER_API_KEY != ''
+        run: '"$HOME/butler/butler" push dist "$ITCH_TARGET" --userversion "$(git rev-parse --short HEAD)"'
+      - name: Skip note
+        if: env.BUTLER_API_KEY == ''
+        run: echo "BUTLER_API_KEY is not set; skipping the itch.io upload."
