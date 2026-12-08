@@ -44,6 +44,9 @@ specific mechanics wholesale.
 - **Build path:** the owner's agent scaffolds; gameplay chunks go to dsh via the `handoff` skill
   with runnable Acceptance.
 - **Name:** EmberSwarm, capital E and S, in the game title, page titles and docs.
+- **License (2026-12-08):** code MIT (`LICENSE`); art, music and sound all rights reserved
+  (`LICENSE-ASSETS.md`); bundled fonts SIL OFL 1.1 (`public/assets/fonts/OFL.txt`). Copyright stansz.
+  New fonts or third-party code need their license added there and a line in README "Credits".
 
 ### Playtest decisions (owner, 2026-11-30)
 

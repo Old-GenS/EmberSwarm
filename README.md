@@ -50,9 +50,6 @@ In active development. New heroes, realms and balance passes land often; every p
 updates both the website and the itch.io build. Feedback is welcome in the
 [issues](https://github.com/Old-GenS/Emberswarm/issues) or the itch.io comments.
 
-Music and sound effects are synthesized from text scores by our own engine,
-[Toneweft](https://github.com/Old-GenS/toneweft). The world and its painted heroes come from the
-sister project [Emberfall](https://github.com/Old-GenS/Emberfall).
 
 ## Develop
 
@@ -72,3 +69,28 @@ every push to `main`, and a GitHub Action uploads the same build to itch.io.
 - [docs/BALANCE.md](docs/BALANCE.md): balance targets, knobs and history.
 - [AGENTS.md](AGENTS.md): the brief, decisions, project layout and lessons for contributors
   (human or agent).
+
+## Credits and thanks
+
+- **Design and direction:** stansz ([itch.io](https://uncleruckus19.itch.io/emberswarm)).
+- **World and heroes:** from the sister project [Emberfall](https://github.com/Old-GenS/Emberfall),
+  whose painted units, portraits and realms EmberSwarm reuses.
+- **Music and sound:** synthesized at runtime from text scores by our own engine,
+  [Toneweft](https://github.com/Old-GenS/toneweft) (MIT).
+- **Rendering:** [PixiJS](https://pixijs.com) (MIT). Built with [Vite](https://vite.dev) and
+  [TypeScript](https://www.typescriptlang.org).
+- **Fonts:** [Cinzel](https://github.com/NDISCOVER/Cinzel) by Natanael Gama,
+  [Cormorant Garamond](https://github.com/CatharsisFonts/Cormorant) by Christian Thalmann and
+  [Inter](https://github.com/rsms/inter) by Rasmus Andersson, all under the SIL Open Font License
+  1.1 ([OFL.txt](public/assets/fonts/OFL.txt)).
+- **AI assistance:** code, graphics, sounds and text were made with AI assistance (art generated
+  with [Krea](https://www.krea.ai); development assisted by Claude and DeepSeek).
+- **Inspired by** the bullet-heaven and roguelite games that showed the way: Vampire Survivors,
+  Brotato, Death Must Die, Halls of Torment and Hades.
+- **Thanks** to everyone who plays and leaves feedback on itch.io and in the issues.
+
+## License
+
+- **Code:** MIT, see [LICENSE](LICENSE).
+- **Art, music and sound:** all rights reserved, see [LICENSE-ASSETS.md](LICENSE-ASSETS.md).
+- **Fonts:** SIL Open Font License 1.1, see [OFL.txt](public/assets/fonts/OFL.txt).
