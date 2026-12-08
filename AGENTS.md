@@ -86,8 +86,9 @@ the Ashen Reach for her (see `docs/BALANCE.md`).
 
 ## Tech
 
-- **Web, TypeScript, Vite**, deployed by **Cloudflare Pages** (connected to the GitHub repo; build
-  `npm run build`, output `dist`, `NODE_VERSION` 22) on push to `main`, live at
+- **Web, TypeScript, Vite**, deployed by **Cloudflare Workers** (static assets; Cloudflare is merging
+  Pages into Workers) connected to the GitHub repo (build `npm run build`, output `dist`) on push to
+  `main`, live at
   https://emberswarm.ogsapps.cc. GitHub Pages was retired on 2026-12-08. Vite `base: './'` keeps
   asset paths relative.
   Emberfall is also a PWA (`vite-plugin-pwa`), worth copying later.
