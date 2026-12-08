@@ -6,7 +6,7 @@ telegraphed attacks escalate while your build snowballs, until the realm boss ri
 Reach ends at the Molten Warden; clearing it unlocks The Whisperwood, a listening forest that ends
 at the Pale Stag.
 
-**Play:** https://old-gens.github.io/Emberswarm/ (desktop and phone)
+**Play:** https://emberswarm.ogsapps.cc (desktop and phone)
 
 ## Controls
 
@@ -66,7 +66,7 @@ npm run check:perf       # browser perf check
 npm run check:audio      # browser audio check
 ```
 
-Web, TypeScript, Vite and PixiJS; deployed to GitHub Pages on every push to `main`. Work is tracked
+Web, TypeScript, Vite and PixiJS; deployed to Cloudflare Pages (https://emberswarm.ogsapps.cc) on every push to `main`. Work is tracked
 in [GitHub issues](https://github.com/Old-GenS/Emberswarm/issues). The brief, decisions, project
 layout and lessons for contributors (human or agent) are in [AGENTS.md](AGENTS.md); balance
 targets, knobs and history are in [docs/BALANCE.md](docs/BALANCE.md).

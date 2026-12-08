@@ -86,8 +86,10 @@ the Ashen Reach for her (see `docs/BALANCE.md`).
 
 ## Tech
 
-- **Web, TypeScript, Vite**, deployed to **GitHub Pages** on push to `main` (copy Emberfall's
-  `.github/workflows/deploy.yml`; Vite `base: './'` so renames and Pages paths don't break assets).
+- **Web, TypeScript, Vite**, deployed by **Cloudflare Pages** (connected to the GitHub repo; build
+  `npm run build`, output `dist`, `NODE_VERSION` 22) on push to `main`, live at
+  https://emberswarm.ogsapps.cc. GitHub Pages was retired on 2026-12-08. Vite `base: './'` keeps
+  asset paths relative.
   Emberfall is also a PWA (`vite-plugin-pwa`), worth copying later.
 - **Rendering: PixiJS (WebGL)**, recommended. A bullet heaven needs hundreds of enemies and
   projectiles at 60 fps, including on phones. Emberfall's Canvas 2D renderer struggled with ~5 lit
