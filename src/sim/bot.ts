@@ -52,6 +52,21 @@ export function chestPick(w: World): void {
   w.takeChestLevel();
 }
 
+/**
+ * Opt-in relic policy for the balance harness: take `relicId` when an open chest
+ * offers it, otherwise take the level-up. Returns whether the relic was taken.
+ */
+export function chestRelicPick(w: World, relicId: string): boolean {
+  if (w.state !== 'chest') return false;
+  const index = w.relicChoices.indexOf(relicId);
+  if (index >= 0) {
+    w.takeRelic(index);
+    return true;
+  }
+  w.takeChestLevel();
+  return false;
+}
+
 /** Steer away from nearby enemies (inverse-square), toward the nearest gem, with a slow orbit. */
 export function botInput(w: World): Input {
   let fx = 0;

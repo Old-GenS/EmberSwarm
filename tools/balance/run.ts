@@ -1,6 +1,6 @@
 // One headless run -> RunStats. No wall-clock timings: results are identical on
 // every machine and at every --jobs count.
-import { BOTS, chestPick, pickBy, type BotId, type PickId } from '../../src/sim/bot';
+import { BOTS, chestPick, chestRelicPick, pickBy, type BotId, type PickId } from '../../src/sim/bot';
 import { STEP, World } from '../../src/sim/world';
 
 export interface RunConfig {
@@ -12,6 +12,10 @@ export interface RunConfig {
   /** Realm id the run takes place in. */
   realm?: string;
   maxMinutes?: number;
+  /** Opt-in relic measurement: take this relic whenever a chest offers it. */
+  relic?: string;
+  /** Opt-in pact measurement: swear this single pact before the run. */
+  pact?: string;
 }
 
 export interface MinuteStats {
@@ -38,6 +42,8 @@ export interface RunStats {
   minutes: MinuteStats[];
   resonanceOffered: Record<string, number>;
   resonanceTaken: Record<string, number>;
+  /** Only present in relic-measurement runs: the target relic was offered by a chest. */
+  relicOffered?: boolean;
 }
 
 interface Bucket {
@@ -52,7 +58,7 @@ interface Bucket {
 }
 
 export function runOne(cfg: RunConfig): RunStats {
-  const w = new World(cfg.seed, cfg.hero, [], cfg.realm ?? 'ashen-reach');
+  const w = new World(cfg.seed, cfg.hero, cfg.pact ? [cfg.pact] : [], cfg.realm ?? 'ashen-reach');
   w.invulnerable = cfg.god;
   const maxMinutes = cfg.maxMinutes ?? 15;
   const maxSteps = Math.round((maxMinutes * 60) / STEP);
@@ -65,11 +71,19 @@ export function runOne(cfg: RunConfig): RunStats {
   const buckets = new Map<number, Bucket>();
   const resonanceOffered: Record<string, number> = {};
   const resonanceTaken: Record<string, number> = {};
+  let relicOffered = false;
 
   for (let s = 0; s < maxSteps; s++) {
     if (w.state === 'dead' || w.state === 'won') break;
     // Resolve every queued chest/level-up before stepping again.
-    if (w.state === 'chest') chestPick(w);
+    if (w.state === 'chest') {
+      if (cfg.relic) {
+        if (w.relicChoices.includes(cfg.relic)) relicOffered = true;
+        chestRelicPick(w, cfg.relic);
+      } else {
+        chestPick(w);
+      }
+    }
     while (w.state === 'levelup') {
       for (const u of w.choices) {
         if (u.kind === 'resonance' && resonanceOffered[u.id] === undefined) {
@@ -142,6 +156,7 @@ export function runOne(cfg: RunConfig): RunStats {
     minutes,
     resonanceOffered,
     resonanceTaken,
+    ...(cfg.relic ? { relicOffered } : {}),
   };
 }
 

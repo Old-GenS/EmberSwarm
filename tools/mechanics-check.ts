@@ -2,7 +2,7 @@
 // `ok   <name>` or `FAIL <name>: <detail>` line per scenario and exits 1 on failure.
 import { applyUpgrade, requirementsMet, rollChoices, UPGRADES } from '../src/sim/upgrades';
 import { spawnBoss } from '../src/sim/boss';
-import { BOTS, botInput, botPick, chestPick } from '../src/sim/bot';
+import { BOTS, botInput, botPick, chestPick, chestRelicPick } from '../src/sim/bot';
 import { MAX_ENEMIES, MAX_GEMS, World, type Hazard, type Input } from '../src/sim/world';
 import { TUNING } from '../src/content/tuning';
 import { EMBER_BOLT } from '../src/sim/weapons';
@@ -862,6 +862,25 @@ function chestChoice(): string | null {
   w.takeChestLevel();
   if (w.pendingLevels !== 1) return `${w.pendingLevels} pending levels, expected 1`;
   if ((w.state as string) !== 'levelup') return `state ${w.state} after taking the level, expected levelup`;
+  return null;
+}
+
+function relicPolicy(): string | null {
+  const offered = make();
+  offered.state = 'chest';
+  offered.relicChoices = ['glass-ember', 'hollow-crown'];
+  const took = chestRelicPick(offered, 'glass-ember');
+  if (!took) return 'helper declined an offered relic';
+  if (!offered.hasRelic('glass-ember')) return `relics [${offered.relics.join(',')}], expected glass-ember`;
+  if ((offered.state as string) !== 'playing') return `state ${offered.state} after taking the relic, expected playing`;
+
+  const missing = make();
+  missing.state = 'chest';
+  missing.relicChoices = ['hollow-crown', 'wick-of-haste'];
+  const tookMissing = chestRelicPick(missing, 'glass-ember');
+  if (tookMissing) return 'helper took a relic the chest did not offer';
+  if (missing.pendingLevels !== 1) return `${missing.pendingLevels} pending levels, expected 1`;
+  if ((missing.state as string) !== 'levelup') return `state ${missing.state} after the level-up, expected levelup`;
   return null;
 }
 
@@ -2004,6 +2023,7 @@ const SCENARIOS: [string, () => string | null][] = [  ['chain', chain],
   ['skip', skip],
   ['chest-reroll', chestReroll],
   ['chest-choice', chestChoice],
+  ['relic-policy', relicPolicy],
   ['glass-ember', glassEmber],
   ['hollow-crown', hollowCrown],
   ['wick-of-haste', wickOfHaste],

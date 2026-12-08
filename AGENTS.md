@@ -220,21 +220,25 @@ Commands:
   resonance offers, the wave schedule, boss telegraphs, boss win, imp spit, lance, lance-once, bell, echo,
   cinderfall, last-rite, dawn-lance, big-target on the boss, elite health, dash movement, dash
   invulnerability, dash cooldown, charger, caster, bomber, crawler, clot, the four elite affixes,
-  reroll, banish, skip, chest rerolls and chest choice, plus Glass Ember, Hollow Crown, Wick of
+  reroll, banish, skip, chest rerolls and chest choice, relic-policy, plus Glass Ember, Hollow Crown, Wick of
   Haste, Martyr's Bell and Thorned Crown, the five pacts' burdens and boons, shade-arc,
   umbral-step, shadowblade-heal, afterimage, crescent, eclipse, umbral-scale, shadowblade-bans, cleave, cleave-slam, sun-ward-block, sun-ward-reflect,
   sun-bastion, warden-bans, wrath, shield-charge, thornguard, warden-identity,
   hero offer weights, Pyromancer parity, kindling-heat, seeking-embers, cinder-brand, sunfall,
   hero bans, gem merging, object placement, districts,
   blocker/player/enemy/shot collisions, formations, shrine buffs, realm defaults/unlocks, the rooter,
-  line hazards, thicket slow, the Pale Stag, a Whisperwood run and the dev helpers; prints 88 lines.
+  line hazards, thicket slow, the Pale Stag, a Whisperwood run and the dev helpers; prints 89 lines.
 - `npm test` = `npm run sim && npm run check:mechanics`.
 - `npm run balance`: headless balance harness. Flags `--seeds N` (default 20), `--seed-start N`
   (default 1; seeds are `N .. N+seeds-1`), `--jobs N` (default `min(4, cpus)`), `--hero ID`
   (default `pyromancer`), `--realm ID` (default `ashen-reach`), `--out FILE`
   (default `balance-report/latest.json`; HTML beside it),
   `--compare FILE` (previous JSON: per-target deltas + `identical`), `--strict` (exit 1 on any
-  failing target). Matrix: danger (`still`/`kiter`/`skilled`, `focused` picks, god off) and build
+  failing target), `--relics` and `--pacts` (opt-in single-choice measurement: one relic per run
+  with the bot taking it at a chest that offers it, or one pact sworn, plus a baseline; defaults to
+  `balance-report/relics.json` / `balance-report/pacts.json`; same `--seeds`/`--seed-start`/`--jobs`/
+  `--hero`/`--realm`/`--out`, table + JSON, no targets). Matrix: danger
+  (`still`/`kiter`/`skilled`, `focused` picks, god off) and build
   power (`skilled`, `orbit-chain`/`nova-burn`/`splinter-pyre`/`stats`/`lance-bell`/`bolt-sunfall`,
   god on). Reports T1–T11
   PASS/FAIL with survival, swarm, boss-duration, levelling-pace and resonance charts. T9/T10 check

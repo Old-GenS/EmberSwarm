@@ -1,6 +1,8 @@
 // JSON + self-contained HTML report. Charts are inline SVG: no external requests.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
+import { PACTS } from '../../src/content/pacts';
+import { RELICS } from '../../src/content/relics';
 import type { RunConfig, RunResult, RunStats } from './run';
 import type { TargetResult } from './targets';
 import { quantile } from './targets';
@@ -306,6 +308,96 @@ td.num, td.range { white-space: nowrap; }
 ${targetsTable(data.targets)}
 </main></body></html>
 `;
+}
+
+// ------------------------------------------------------- relic/pact measurement
+
+export type BalanceMode = 'relics' | 'pacts';
+
+export interface ModeRow {
+  id: string;
+  name: string;
+  runs: number;
+  /** Share of runs where a chest offered the relic; null for the baseline and for pacts. */
+  offered: number | null;
+  medianEnd: number;
+  /** Share of runs that reached the boss. */
+  reach: number;
+  /** Share of runs that won. */
+  win: number;
+}
+
+export interface ModeReport {
+  version: 1;
+  mode: BalanceMode;
+  hero: string;
+  realm: string;
+  seeds: number;
+  seedStart: number;
+  rows: ModeRow[];
+}
+
+function modeRow(id: string, name: string, runs: RunStats[], measuredRelic: boolean): ModeRow {
+  const ends = runs.map((s) => s.endTime);
+  return {
+    id,
+    name,
+    runs: runs.length,
+    offered: measuredRelic && runs.length > 0 ? runs.filter((s) => s.relicOffered === true).length / runs.length : null,
+    medianEnd: quantile(ends, 0.5),
+    reach: runs.length > 0 ? runs.filter((s) => s.bossSpawnTime !== null).length / runs.length : 0,
+    win: runs.length > 0 ? runs.filter((s) => s.outcome === 'won').length / runs.length : 0,
+  };
+}
+
+export function buildModeReport(
+  mode: BalanceMode,
+  runs: RunResult[],
+  hero: string,
+  realm: string,
+  seeds: number,
+  seedStart: number,
+): ModeReport {
+  const defs = mode === 'relics' ? RELICS : PACTS;
+  const field = mode === 'relics' ? 'relic' : 'pact';
+  const rows = defs.map((d) => modeRow(d.id, d.name, runs.filter((r) => r.cfg[field] === d.id).map((r) => r.stats), mode === 'relics'));
+  rows.push(modeRow('baseline', 'Baseline (no relic / no pact)', runs.filter((r) => !r.cfg[field]).map((r) => r.stats), false));
+  return { version: 1, mode, hero, realm, seeds, seedStart, rows };
+}
+
+function pct(v: number): string {
+  return `${(v * 100).toFixed(0)}%`;
+}
+
+function secs(v: number): string {
+  return Number.isFinite(v) ? `${v.toFixed(1)}s` : '∞';
+}
+
+export function printModeReport(data: ModeReport): void {
+  const offered = data.mode === 'relics';
+  console.log(
+    `${data.mode === 'relics' ? 'relic mode' : 'pact mode'}: ${data.rows.length - 1} ${data.mode === 'relics' ? 'relics' : 'pacts'} + baseline, ${data.seeds} seeds (${data.seedStart}–${data.seedStart + data.seeds - 1}), hero ${data.hero}, realm ${data.realm}`,
+  );
+  const head = `${'id'.padEnd(18)} ${'name'.padEnd(28)} ${'runs'.padStart(4)} ${offered ? 'offered'.padStart(8) : ''} ${'end p50'.padStart(8)} ${'boss'.padStart(5)} ${'win'.padStart(5)}`;
+  console.log(head.trimEnd());
+  for (const row of data.rows) {
+    const cells = [
+      row.id.padEnd(18),
+      row.name.padEnd(28),
+      String(row.runs).padStart(4),
+      offered ? (row.offered === null ? '—' : pct(row.offered)).padStart(8) : '',
+      secs(row.medianEnd).padStart(8),
+      pct(row.reach).padStart(5),
+      pct(row.win).padStart(5),
+    ];
+    console.log(cells.join(' ').trimEnd());
+  }
+}
+
+export function writeModeReport(outPath: string, data: ModeReport): string {
+  mkdirSync(dirname(outPath), { recursive: true });
+  writeFileSync(outPath, JSON.stringify(data, null, 2) + '\n');
+  return outPath;
 }
 
 export function writeReportFiles(outPath: string, data: ReportData): { jsonPath: string; htmlPath: string } {

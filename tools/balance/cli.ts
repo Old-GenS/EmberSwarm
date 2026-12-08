@@ -4,8 +4,18 @@
 import { readFileSync } from 'node:fs';
 import { cpus } from 'node:os';
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
+import { PACTS } from '../../src/content/pacts';
+import { RELICS } from '../../src/content/relics';
 import type { BotId, PickId } from '../../src/sim/bot';
-import { runsIdentical, writeReportFiles, type ReportData } from './report';
+import {
+  buildModeReport,
+  printModeReport,
+  runsIdentical,
+  writeModeReport,
+  writeReportFiles,
+  type BalanceMode,
+  type ReportData,
+} from './report';
 import { runOne, type RunConfig, type RunResult, type RunStats } from './run';
 import { buildsFor, evaluateTargets, quantile } from './targets';
 
@@ -87,11 +97,49 @@ async function main(): Promise<void> {
   const seeds = Math.max(1, Math.floor(Number(value('seeds', '20')) || 20));
   const seedStart = Math.floor(Number(value('seed-start', '1')) || 1);
   const jobs = Math.max(1, Math.floor(Number(value('jobs', String(Math.min(4, cpus().length)))) || 1));
-  const out = value('out', 'balance-report/latest.json');
+  const relics = args.includes('--relics');
+  const pacts = args.includes('--pacts');
+  if (relics && pacts) {
+    console.error('choose one of --relics and --pacts, not both');
+    process.exit(1);
+  }
+  const mode: BalanceMode | null = relics ? 'relics' : pacts ? 'pacts' : null;
+  const out = value(
+    'out',
+    mode === 'relics' ? 'balance-report/relics.json' : mode === 'pacts' ? 'balance-report/pacts.json' : 'balance-report/latest.json',
+  );
   const hero = value('hero', 'pyromancer');
   const realm = value('realm', 'ashen-reach');
   const comparePath = args.includes('--compare') ? value('compare', '') : '';
   const strict = args.includes('--strict');
+
+  if (mode) {
+    const defs = mode === 'relics' ? RELICS : PACTS;
+    const configs: RunConfig[] = [{ bot: 'skilled', pick: 'focused', god: false, hero, realm }];
+    for (const def of defs) {
+      const extra: Partial<RunConfig> = mode === 'relics' ? { relic: def.id } : { pact: def.id };
+      configs.push({ bot: 'skilled', pick: 'focused', god: false, hero, realm, ...extra });
+    }
+    const tasks: Task[] = [];
+    for (let c = 0; c < configs.length; c++) {
+      for (let seed = seedStart; seed < seedStart + seeds; seed++) {
+        tasks.push({ index: tasks.length, cfg: { ...configs[c], seed } });
+      }
+    }
+    let results: { index: number; stats: RunStats }[];
+    if (jobs === 1) {
+      results = tasks.map((t) => ({ index: t.index, stats: runOne(t.cfg) }));
+    } else {
+      results = await runWithWorkers(tasks, jobs);
+    }
+    results.sort((a, b) => a.index - b.index);
+    const runs: RunResult[] = results.map((r) => ({ cfg: tasks[r.index].cfg, stats: r.stats }));
+    const data = buildModeReport(mode, runs, hero, realm, seeds, seedStart);
+    printModeReport(data);
+    console.log('');
+    console.log(`wrote ${writeModeReport(out, data)}`);
+    return;
+  }
 
   const configs = buildConfigs(hero, realm);
   const tasks: Task[] = [];

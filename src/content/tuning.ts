@@ -18,8 +18,8 @@ export const TUNING = {
   hpMulScale: 0.6,
   /** Molten Warden hp. allowed range 2500–6000. */
   bossHp: 6000,
-  /** The Pale Stag hp. allowed range 2500–8000. */
-  paleStagHp: 6000,
+  /** The Pale Stag hp. allowed range 2500–10000. */
+  paleStagHp: 7700,
   /** Speed multiplier for player and enemies standing in a Whisperwood thicket. allowed range 0.4–0.75. */
   thicketSlow: 0.55,
   /** Multiplier on all damage the player takes (contact, shots, hazards, ground patches). allowed range 0.7–1.0. */

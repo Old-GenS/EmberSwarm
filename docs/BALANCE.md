@@ -52,7 +52,7 @@ move only these, only inside their ranges.
 | `rateMul` | 0.6 | 0.6–1.0 | spawn rate in the phases from 3:00 to 9:30 |
 | `hpMulScale` | 0.6 | 0.6–1.0 | enemy health growth from 3:00 on |
 | `bossHp` | 6000 | 2500–6000 | Molten Warden health |
-| `paleStagHp` | 6000 | 2500–8000 | Pale Stag health |
+| `paleStagHp` | 7700 | 2500–10000 | Pale Stag health |
 | `thicketSlow` | 0.55 | 0.4–0.75 | movement multiplier inside a Whisperwood thicket |
 | `enemyDamageMul` | 0.8 | 0.7–1.0 | all damage the player takes |
 | `lanceLength` | 360 | 280–440 | Ember Lance thrust reach in world units before the range upgrade |
@@ -173,7 +173,7 @@ over-safe T2/T3 and T11; T7 is close to its 600 ceiling. T8 is bottlenecked by a
 Wheel of Cinders (offered by 6:00 in 4 of 20 seeds; arc-nova's Funeral Pyre made it in 15 of 20).
 T9 remains one level over.
 
-**Not measured:** relics (bots always take the chest's level-up) and pacts (bots play without pacts).
+**Not measured by the default matrix:** relics (bots take the chest's level-up unless `--relics` is passed) and pacts (bots play without pacts unless `--pacts` is passed); see [Relics and pacts](#relics-and-pacts).
 
 ### Verification on seeds 1–20 (2026-12-04, after the tuning pass)
 
@@ -232,6 +232,87 @@ roster; the forest fights harder than the Ashen Reach before its first tuning pa
 God-mode boss-kill medians: arc-nova 88.7 s, arc-orbit 90.4 s, stats 63.6 s. He reaches the boss in
 35% of danger runs, wins 25%, and T7 (535.5) sits under its 600 ceiling; T8 and T9 are the same
 offer-path and pacing misses as on the Ashen Reach.
+
+## Relics and pacts
+
+Opt-in measurement added for issue #28 (same 20 seeds per hero, 101–120, Ashen Reach, skilled bot, focused picks, god off). `--relics` has the bot take a named relic whenever a chest offers it and the level-up otherwise; `--pacts` swears one pact for the whole run. The baseline is today's behaviour (chest level-up, no pact). Offer % is the share of runs whose chests offered that relic; end is the median run end time. These are findings; no relic or pact was changed.
+
+### Pyromancer
+
+| Relic | Offered | End p50 | Boss reach | Win |
+|---|---|---|---|---|
+| Glass Ember | 35% | 621.7 s | 50% | 45% |
+| Ashen Pact | 25% | 637.3 s | 50% | 40% |
+| Hollow Crown | 15% | 510.9 s | 45% | 45% |
+| Wick of Haste | 20% | 637.3 s | 50% | 40% |
+| Cinder Heart | 20% | 637.7 s | 50% | 45% |
+| Grave Lantern | 25% | 647.5 s | 50% | 40% |
+| Martyr's Bell | 30% | 482.9 s | 40% | 35% |
+| Molten Shell | 30% | 668.7 s | 55% | 50% |
+| Thorned Crown | 20% | 611.0 s | 50% | 40% |
+| Ember Tithe | 35% | 493.8 s | 45% | 40% |
+| Baseline (no relic / no pact) | — | 637.3 s | 50% | 40% |
+
+| Pact | End p50 | Boss reach | Win |
+|---|---|---|---|
+| Pact of Embers | 647.8 s | 50% | 50% |
+| Pact of Haste | 362.5 s | 35% | 35% |
+| Pact of Teeth | 647.5 s | 50% | 45% |
+| Pact of the Horde | 663.5 s | 85% | 85% |
+| Pact of Ash | 662.6 s | 75% | 70% |
+| Baseline (no relic / no pact) | 637.3 s | 50% | 40% |
+
+### Shadowblade
+
+| Relic | Offered | End p50 | Boss reach | Win |
+|---|---|---|---|---|
+| Glass Ember | 35% | 688.5 s | 70% | 65% |
+| Ashen Pact | 50% | 690.4 s | 75% | 65% |
+| Hollow Crown | 30% | 691.9 s | 65% | 60% |
+| Wick of Haste | 20% | 684.2 s | 70% | 65% |
+| Cinder Heart | 25% | 703.4 s | 65% | 60% |
+| Grave Lantern | 30% | 669.3 s | 75% | 75% |
+| Martyr's Bell | 45% | 661.2 s | 55% | 55% |
+| Molten Shell | 35% | 736.9 s | 80% | 65% |
+| Thorned Crown | 25% | 701.1 s | 70% | 60% |
+| Ember Tithe | 50% | 691.9 s | 75% | 65% |
+| Baseline (no relic / no pact) | — | 688.5 s | 70% | 65% |
+
+| Pact | End p50 | Boss reach | Win |
+|---|---|---|---|
+| Pact of Embers | 672.2 s | 65% | 50% |
+| Pact of Haste | 680.3 s | 70% | 70% |
+| Pact of Teeth | 706.5 s | 85% | 80% |
+| Pact of the Horde | 702.0 s | 100% | 90% |
+| Pact of Ash | 673.2 s | 75% | 70% |
+| Baseline (no relic / no pact) | 688.5 s | 70% | 65% |
+
+### Warden
+
+| Relic | Offered | End p50 | Boss reach | Win |
+|---|---|---|---|---|
+| Glass Ember | 50% | 669.9 s | 60% | 45% |
+| Ashen Pact | 45% | 518.4 s | 45% | 35% |
+| Hollow Crown | 20% | 688.0 s | 60% | 35% |
+| Wick of Haste | 35% | 688.5 s | 70% | 45% |
+| Cinder Heart | 25% | 702.8 s | 70% | 45% |
+| Grave Lantern | 30% | 682.1 s | 65% | 50% |
+| Martyr's Bell | 40% | 682.1 s | 60% | 40% |
+| Molten Shell | 40% | 682.1 s | 55% | 35% |
+| Thorned Crown | 35% | 607.6 s | 55% | 35% |
+| Ember Tithe | 65% | 584.0 s | 45% | 40% |
+| Baseline (no relic / no pact) | — | 700.6 s | 65% | 45% |
+
+| Pact | End p50 | Boss reach | Win |
+|---|---|---|---|
+| Pact of Embers | 501.8 s | 30% | 30% |
+| Pact of Haste | 452.2 s | 20% | 20% |
+| Pact of Teeth | 714.2 s | 60% | 40% |
+| Pact of the Horde | 671.2 s | 60% | 55% |
+| Pact of Ash | 682.8 s | 85% | 80% |
+| Baseline (no relic / no pact) | 700.6 s | 65% | 45% |
+
+**Finding:** Pact of the Horde (Pyromancer win +45 points over baseline) and Pact of Ash (Pyromancer +30, Warden +35) differ by more than 25 points; no relic does. The Horde is a large positive on the Pyromancer but only +10 on the Warden and exactly +25 on the Shadowblade; Ash is positive on two heroes. These are unmodified observations, not tuning.
 
 ## History
 
@@ -331,3 +412,4 @@ Shadowblade **9 of 11** (was 7: T6 now 1.3×, T11 59.0 s; T8 30%, T9 23.5 fail).
 | 2026-12-07 | (working tree) | Third hero, the Warden: tank def, Ember Aegis weapon, Bulwark passive (Wrath shockwave, Shield Charge), `thornguard`/`iron-wrath`, Warden bot paths, aura/Wrath UI and wrath SFX. Final knobs after five held-out rounds: `warden.speed` 135, `maxHp` 165, `armour` 2, `aegisDamage` 9, `aegisRadius` 100, `wrathPerDamage` 1.0, `wrathDamage` 90, `chargeDamage` 40; `bigTargetMul` aegis 0.75, wrath 1, charge 1. Pyromancer and Shadowblade 3-seed compares `identical: yes` | Held-out 101–116: Warden **8 of 11** (T6 2.3×, T8 31%, T9 23.0 fail; T1 114.3 s, T2 63%, T3 50%, T5 107.7 s, T7 536.6, T11 46.1 s). Seeds 1–20: **5 of 11** (T2 50%, T3 35%, T4 367.7 s, T10 37.5 pass; T1 126.3 s, T5 ∞, T6 ∞, T7 604.6, T8 30%, T9 23.0, T11 35.4 s fail). Whisperwood 101–120: **5 of 11**, reach/win 45%/40% |
 | 2026-12-08 | (working tree) | Warden rework: Sunsteel Cleave (starting weapon, 180° heavy sweep, rank-5 360° overhead slam) replaces Ember Aegis; Sun Ward (shot-blocking/scorching band, rank-3 reflection) and Sun Bastion resonance added; `thornguard` damage source renamed `thorns`; Warden bans `ember-lance`/`dawn-lance`/`long-fuse`; `cleave-ward`/`cleave-nova` bot paths. Five held-out rounds; final knobs `warden.speed` 110, `cleaveDamage` 40, `cleaveRadius` 115, `cleaveCooldown` 1.0, `wardDamage` 14, `bigTargetMul.cleave` 0.5, `ward` 2.0, `thorns` 0.75; other Warden knobs unchanged. Pyromancer and Shadowblade 3-seed compares `identical: yes` | Held-out 101–116: **7 of 11** (T3 69%, T6 2.9×, T9 23.0, T11 41.9 s fail; T5 121.0 s). Seeds 1–20: **5 of 11** (T1 124.4 s, T2 95%, T3 90%, T6 3.9×, T9 24.0, T11 27.4 s fail; T5 106.7 s). Whisperwood 101–120: **7 of 11**, reach/win 60%/55% (T1 128.2 s, T6 3.4×, T9 26.0, T11 26.4 s fail; T5 90.6 s). T11 remains below 45 s; T5 passes |
 | 2026-12-08 | (working tree) | Warden knobs reset from the dsh extremes to the designed values: `speed` 120, `cleaveDamage` 26, `cleaveCooldown` 1.3, `wardDamage` 8, `bigTargetMul.ward` 0.5 | Seeds 1–20 Warden **7 of 11** (T2 40%, T6 3.7×, T9 23.0 fail; T5 179.3 s and T11 48.5 s pass; skilled win 35%). Same seeds 101–120 reach/win: Ashen 65%/45%, Whisperwood 20%/20% |
+| 2026-12-08 | (working tree) | Pale Stag fight length (#26): `paleStagHp` 6000 → 7700, allowed range extended 2500–8000 → 2500–10000. Held-out seeds 121–136 (16 seeds, Whisperwood) tried 8800 (all T11 pass, Warden T5 196.7 s fails) then 7700, where all three heroes pass T5 and T11 (Pyro T5 115.6 s / T11 51.7 s; SB 79.0 / 45.8 s; Warden 179.8 / 51.9 s). Verification seeds 101–120: Pyro T5 103.1 s pass, T11 41.6 s fail; SB 91.4 s / 45.2 s pass; Warden 187.1 s / 37.3 s fail (no single HP can pass both T5 and T11 for the Warden on these seeds). Also #28: opt-in `--relics`/`--pacts` balance modes and the `relic-policy` mechanics check; no relic or pact changed. Ashen 3-seed references `identical: yes` for all three heroes | Held-out 121–136: all three heroes pass T5 and T11 at 7700. Seeds 101–120 Whisperwood: Pyro T5 pass / T11 fail, SB both pass, Warden both fail. Relic/pact tables above |
