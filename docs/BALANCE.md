@@ -106,9 +106,9 @@ seeds 101–116 ended at `dashCutLevelScale` 0.005 (0–0.06), with `afterimageD
 `crescentDamage` 12 and `eclipseMul` 1.6 designed. dsh also lowered `maxHp` to 100; that was put
 back to 115, the owner's playtest value. Seeds 1–20 with `maxHp` 115: **7 of 11** (T6 1.8×, T7
 640.7, T8 20%, T9 23.0 fail; T2 75%, T3 60%, T5 131.3 s, T11 74.4 s pass).
-Seeds 101–120 reach/win: Ashen 65%/60%, Whisperwood 90%/85% — the Whisperwood is still easier for
-him, which this kit did not fix (realm tuning is out of scope). Pyromancer and Warden 3-seed
-compares print `identical: yes`.
+dsh's realm comparison (seeds 101–120, measured with `maxHp` 100, so not the shipped build) read
+Ashen 65%/60% and Whisperwood 90%/85% reach/win; unconfirmed, see the Whisperwood note under Open
+findings. Pyromancer and Warden 3-seed compares print `identical: yes`.
 
 **Latest (2026-12-08, Warden rework).** Sunsteel Cleave replaces Ember Aegis as the Warden's starting
 weapon; Sun Ward and the Sun Bastion resonance join the kit, and his ban list is `ember-lance`,
@@ -139,8 +139,8 @@ splinter-pyre 102.8 s, stats 74.9 s, lance-bell 100.3 s, bolt-sunfall 45.5 s.
 
 Realm comparison on the same seeds 101–120, skilled bot reach/win: before the kit Ashen 60%/60%,
 Whisperwood 30%/30%; after the kit Ashen 50%/40%, Whisperwood 55%/55% (Whisperwood 101–120: 7 of 11;
-T6 2.6×, T9 24.0, T11 32.8 s fail). The Whisperwood no longer measures harder for the Pyromancer;
-that is the next balance finding. Shadowblade and Warden 3-seed compares print `identical: yes`.
+T6 2.6×, T9 24.0, T11 32.8 s fail). These 20-seed bot comparisons are too noisy to call
+the Whisperwood easier; see Open findings. Shadowblade and Warden 3-seed compares print `identical: yes`.
 
 **Latest (2026-12-07, Ember Lance thrust).** Held-out 101–116: Pyromancer 8 of 11 (T3 69%, T6 1.6×,
 T8 44% fail; lance-bell boss 93.3 s). Seeds 1–20: Pyromancer 9 of 11 (T2 45%, T8 45% fail; unchanged
@@ -274,10 +274,12 @@ against the previous `main` printed `identical: yes`.
 
 ## Open findings
 
-- **The Whisperwood no longer measures harder for the Pyromancer** after her kit (same seeds
-  101–120: Whisperwood 55%/55% reach/win vs Ashen 50%/40%; before the kit 30% vs 60%), and the
-  Whisperwood's fastest Pyromancer boss kill is 32.8 s (T11). Needs a Whisperwood tuning pass that
-  keeps realm 2 harder.
+- **Whisperwood difficulty after the hero kits is unconfirmed.** 20-seed bot runs suggested it got
+  easier for the Pyromancer and Shadowblade (and harder for the Warden), but those numbers swing by
+  about ±20 points from luck and the bot's build choice, and some mixed game versions. The owner's
+  playtests find the Whisperwood harder; no change was made (2026-12-08). Before any realm tuning,
+  measure every hero in both realms on the same commit with 40+ seeds. The fast Pale Stag kills
+  (T11 26–38 s on some build paths) are the clearer finding.
 - **T3 is the Pyromancer's remaining miss** (65% against a 30–60% range) and **T9 the Shadowblade's**
   (23.0 against 15–22); the Shadowblade also misses T8 (20%). The old shared T9/T3 overshoot is gone.
 - **T8's arc-orbit bottleneck is the offer path, not the shrine or XP.** Wheel of Cinders needs
