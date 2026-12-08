@@ -100,9 +100,9 @@ export const TUNING = {
     /** Umbral Step dash cut damage × (1 + level × this). allowed range 0–0.06. */
     dashCutLevelScale: 0.005,
     /** Afterimage cut damage before the global damage multiplier. allowed range 10–30. */
-    afterimageDamage: 18,
+    afterimageDamage: 14,
     /** Crescent wave base damage before rank and global multipliers. allowed range 6–20. */
-    crescentDamage: 12,
+    crescentDamage: 9,
     /** Cinder Orbit damage multiplier while Eclipse is owned. allowed range 1.2–2.0. */
     eclipseMul: 1.6,
   },
@@ -124,11 +124,11 @@ export const TUNING = {
     /** Movement speed in world units/s. allowed range 110–135. */
     speed: 120,
     /** Starting max health. allowed range 150–220. */
-    maxHp: 165,
+    maxHp: 170,
     /** Armour points (damage reduction). allowed range 1–3, integer. */
-    armour: 2,
+    armour: 3,
     /** Sunsteel Cleave base damage. allowed range 18–40. */
-    cleaveDamage: 26,
+    cleaveDamage: 32,
     /** Sunsteel Cleave radius in world units. allowed range 95–140. */
     cleaveRadius: 115,
     /** Sunsteel Cleave cooldown in seconds. allowed range 1.0–1.6. */

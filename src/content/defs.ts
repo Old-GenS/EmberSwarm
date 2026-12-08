@@ -46,6 +46,8 @@ export interface EnemyDef {
   behaviour?: EnemyBehaviour;
   /** This type's caster fan also chills the player (Frostveil frost wraith). */
   chill?: boolean;
+  /** Fires a ring of shards when it dies (Frostveil ice golem), on top of its behaviour. */
+  shatter?: boolean;
 }
 
 export const HEROES: Record<string, HeroDef> = {
@@ -136,8 +138,8 @@ export const ENEMIES: EnemyDef[] = [
   { id: 'ash-bomber', name: 'Ash Bomber', sprite: 'spore-wisp', tint: 0xff7a3a, height: 34, radius: 10, speed: 95, hp: 14, damage: 0, xp: 2, mass: 0.8, behaviour: 'bomber' },
   { id: 'smoulder-crawler', name: 'Smoulder Crawler', sprite: 'bramble-stalker', tint: 0xff8a5a, height: 40, radius: 13, speed: 55, hp: 40, damage: 8, xp: 3, mass: 1.8, behaviour: 'crawler' },
   { id: 'magma-clot', name: 'Magma Clot', sprite: 'ice-golem', tint: 0xff6a3a, height: 56, radius: 17, speed: 48, hp: 70, damage: 12, xp: 5, mass: 4, behaviour: 'clot' },
-  { id: 'spore-mote', name: 'Spore Mote', sprite: 'spore-wisp', height: 30, radius: 9, speed: 82, hp: 9, damage: 6, xp: 1, mass: 1 },
-  { id: 'grey-wolf', name: 'Grey Wolf', sprite: 'spirit-wolf', tint: 0xb8c8c0, height: 40, radius: 12, speed: 108, hp: 15, damage: 8, xp: 3, mass: 1.4 },
+  { id: 'spore-mote', name: 'Spore Mote', sprite: 'spore-wisp', height: 30, radius: 9, speed: 82, hp: 14, damage: 6, xp: 1, mass: 1 },
+  { id: 'grey-wolf', name: 'Grey Wolf', sprite: 'spirit-wolf', tint: 0xb8c8c0, height: 40, radius: 12, speed: 108, hp: 20, damage: 8, xp: 3, mass: 1.4 },
   { id: 'thornspitter', name: 'Thornspitter', sprite: 'bramble-stalker', height: 42, radius: 12, speed: 60, hp: 24, damage: 6, xp: 3, mass: 1.2, behaviour: 'caster' },
   { id: 'hollow-treant', name: 'Hollow Treant', sprite: 'hollow-treant', height: 66, radius: 20, speed: 46, hp: 100, damage: 15, xp: 6, mass: 5, behaviour: 'rooter' },
   { id: 'spore-bloater', name: 'Spore Bloater', sprite: 'spore-wisp', tint: 0xd8ffb0, height: 40, radius: 12, speed: 90, hp: 16, damage: 0, xp: 2, mass: 0.8, behaviour: 'bomber' },
@@ -146,7 +148,7 @@ export const ENEMIES: EnemyDef[] = [
   { id: 'rime-imp', name: 'Rime Imp', sprite: 'cinder-imp', tint: 0x9fd8ff, height: 38, radius: 10, speed: 82, hp: 10, damage: 6, xp: 1, mass: 1 },
   { id: 'rime-wolf', name: 'Rime Wolf', sprite: 'rime-wolf', height: 42, radius: 13, speed: 112, hp: 16, damage: 8, xp: 3, mass: 1.4 },
   { id: 'frost-wraith', name: 'Frost Wraith', sprite: 'frost-wraith', height: 46, radius: 12, speed: 60, hp: 24, damage: 6, xp: 3, mass: 1.2, behaviour: 'caster', chill: true },
-  { id: 'ice-golem', name: 'Ice Golem', sprite: 'ice-golem', height: 64, radius: 19, speed: 52, hp: 90, damage: 15, xp: 6, mass: 5, behaviour: 'shatter' },
+  { id: 'ice-golem', name: 'Ice Golem', sprite: 'ice-golem', height: 64, radius: 19, speed: 52, hp: 90, damage: 15, xp: 6, mass: 5, behaviour: 'rooter', shatter: true },
   { id: 'frost-bomber', name: 'Frost Bomber', sprite: 'spore-wisp', tint: 0xbfe8ff, height: 40, radius: 12, speed: 90, hp: 16, damage: 0, xp: 2, mass: 0.8, behaviour: 'bomber' },
   { id: 'winters-herald', name: "The Winter's Herald", sprite: 'winters-herald', height: 110, radius: 30, speed: 52, hp: TUNING.heraldHp, damage: 25, xp: 0, mass: 50 },
 ];
@@ -222,7 +224,7 @@ export const ROOTER = {
   firstMin: 2,
   firstMax: 5,
   radius: 55,
-  telegraph: 1.0,
+  telegraph: 1.3,
   damage: 12,
 };
 

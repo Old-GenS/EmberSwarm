@@ -1048,7 +1048,7 @@ export class World {
         this.spawnEnemy(0, hpMul, x + Math.cos(a) * CLOT.offset, y + Math.sin(a) * CLOT.offset);
       }
     }
-    if (def.behaviour === 'shatter') {
+    if (def.behaviour === 'shatter' || def.shatter) {
       this.events.shatters++;
       for (let k = 0; k < SHATTER.shots; k++) {
         const a = (k / SHATTER.shots) * Math.PI * 2;
