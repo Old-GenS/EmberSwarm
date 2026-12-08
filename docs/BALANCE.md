@@ -277,9 +277,20 @@ against the previous `main` printed `identical: yes`.
 - **Whisperwood difficulty after the hero kits is unconfirmed.** 20-seed bot runs suggested it got
   easier for the Pyromancer and Shadowblade (and harder for the Warden), but those numbers swing by
   about ±20 points from luck and the bot's build choice, and some mixed game versions. The owner's
-  playtests find the Whisperwood harder; no change was made (2026-12-08). Before any realm tuning,
-  measure every hero in both realms on the same commit with 40+ seeds. The fast Pale Stag kills
+  playtests find the Whisperwood harder; no change was made (2026-12-08). The fast Pale Stag kills
   (T11 26–38 s on some build paths) are the clearer finding.
+
+  Clean measurement (commit `e1d80a2`, seeds 101–140, skilled bot, focused picks, reach/win):
+
+  | Hero | Ashen Reach | Whisperwood |
+  |---|---|---|
+  | Pyromancer | 50% / 45% | 45% / 45% |
+  | Shadowblade | 75% / 65% | 88% / 85% |
+  | Warden | 55% / 40% | 20% / 15% |
+
+  The realm is not uniformly easier: about even for the Pyromancer, easier for the Shadowblade,
+  much harder for the Warden. Realm difficulty is left as is (owner playtests); the Shadowblade's
+  Whisperwood edge and the Warden's Whisperwood struggle are hero findings, not realm ones.
 - **T3 is the Pyromancer's remaining miss** (65% against a 30–60% range) and **T9 the Shadowblade's**
   (23.0 against 15–22); the Shadowblade also misses T8 (20%). The old shared T9/T3 overshoot is gone.
 - **T8's arc-orbit bottleneck is the offer path, not the shrine or XP.** Wheel of Cinders needs
