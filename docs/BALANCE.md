@@ -64,7 +64,7 @@ move only these, only inside their ranges.
 | `pyromancer.blazeTime` | 3 | 3–6 | seconds of Blaze at full heat (s) |
 | `pyromancer.blazeCooldownMul` | 0.85 | 0.6–0.85 | weapon cooldown-timer multiplier during Blaze |
 | `pyromancer.brandBonus` | 0.05 / 0.1 / 0.15 | 0.05–0.4 each, increasing | extra damage taken by branded foes per Cinder Brand rank |
-| `bigTargetMul.*` | bolt 0.5, shard 1, orbit 2, slash 0.5, shade 0.5, nova 0.5, explosion 1, burn 0.5, lance 2, meteor 2, thorns 0.75, cleave 0.5, ward 0.5, wrath 1, charge 1 | 0.5–2.0 each | damage against the **boss only**, per damage source |
+| `bigTargetMul.*` | bolt 0.5, shard 1.5, orbit 2, slash 0.5, shade 1.0, nova 0.5, explosion 2.0, burn 0.5, lance 2, meteor 1.2, thorns 2.0, cleave 0.5, ward 0.5, wrath 2.0, charge 1 | 0.5–2.0 each | damage against the **boss only**, per damage source |
 | `shrine.fury` | 1.3 | 1.15–1.3 | Fury shrine damage multiplier |
 | `shrine.haste` | 0.75 | 0.75–0.88 | Haste shrine cooldown multiplier (lower is faster) |
 | `shrine.swift` | 1.25 | 1.1–1.25 | Swift shrine speed multiplier |
@@ -97,7 +97,9 @@ Balance-relevant design constants (not knobs; changing them is a design decision
 (`ELITE_MIN_SPEED`), the dash (110 units in 0.15 s, 0.25 s invulnerable, 2.5 s cooldown; the
 Shadowblade holds two charges and refills one at a time), the
 700 regular-enemy cap, pact burdens and boons (`src/content/pacts.ts`), relic boons and costs
-(`src/content/relics.ts`), and every upgrade's rank table (`src/sim/upgrades.ts`).
+(`src/content/relics.ts`), and every upgrade's rank table (`src/sim/upgrades.ts`; Funeral Pyre, Wheel of
+Cinders, Cascading Ruin and Dawn Lance now require rank 1 of each prerequisite, lowered from 2
+for the 2026-12-08 T8 pass).
 
 ## Current result
 
@@ -416,6 +418,7 @@ against the previous `main` printed `identical: yes`.
 | 2026-12-07 | (working tree) | Pyromancer kit fixes: Seeking Embers skips the last-hit foe and the boss; `bolt-sunfall` core leaves out the starting Ember Bolt. No knob changes | Seeds 1–20 Pyro **8 of 11** (T2 35%, T6 2.8×, T8 40% fail; T11 45.5 s passes). Same seeds 101–120 reach/win: Ashen 50%/40%, Whisperwood 55%/55% (before the kit 60%/60% and 30%/30%) |
 | 2026-12-08 | (working tree) | Shadowblade kit: level-scaling Umbral Step cut, Afterimage, Crescent, Eclipse, bans `long-fuse`/`splinter`/`dawn-lance`, `arc-eclipse` bot path and one more balance build. New knobs `dashCutLevelScale` 0.005 (0–0.06), `afterimageDamage` 18 (10–30), `crescentDamage` 12 (6–20), `eclipseMul` 1.6 (1.2–2.0); `bigTargetMul.shade` 0.5 (0.5–2.0); `maxHp` 115→100 (100–130). Four held-out rounds (101–116): designed 7 of 11 (T11 31.1 fail), then 8 of 11 at scale 0 (T3 69), 7 of 11 at 0.01 (T11 43.7), final 8 of 11 at 0.005/maxHp 100 (T3 63, T6 1.9×, T8 19%, T9 24.0). Seeds 1–20 **7 of 11**; 101–120 reach/win Ashen 65%/60%, Whisperwood 90%/85% |
 | 2026-12-08 | (working tree) | Shadowblade `maxHp` restored 100 → 115 (owner's playtest value; dsh had lowered it while tuning) | Seeds 1–20 Shadowblade **7 of 11** (T2 75%, T3 60%, T5 131.3 s, T11 74.4 s pass; T6 1.8×, T7 640.7, T8 20%, T9 23.0 fail) |
+| 2026-12-08 | (working tree) | #27 build spread and resonance timing (dsh, 3 held-out rounds; the VM timed out before its report, so results were re-measured here): `bigTargetMul` shard 1→1.5, shade 0.5→1.0, explosion 1→2.0, meteor 2→1.2, thorns 0.75→2.0, wrath 1→2.0; Funeral Pyre, Wheel of Cinders, Cascading Ruin and Dawn Lance need rank 1 of each part (was 2). dsh also lowered `ownedWeight` 3→2; that dropped the Warden to 6 of 11 and broke the Frostveil god-mode run, so it stays at 3 | Seeds 1–20: Pyro **9 of 11** (was 8; T2 40%, T6 2.2× fail; T8 55% passes), SB **9 of 11** (was 7; T7 633.1, T9 23.0 fail; T6 1.2×, T8 50% pass), Warden **8 of 11** (was 7; T2 40%, T6 2.9×, T9 23.0 fail; T8 85% passes). 97 mechanics lines ok |
 
 
 ## Open findings

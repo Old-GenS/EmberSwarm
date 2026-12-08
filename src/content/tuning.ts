@@ -38,20 +38,20 @@ export const TUNING = {
    */
   bigTargetMul: {
     bolt: 0.5,
-    shard: 1,
+    shard: 1.5,
     orbit: 2,
     nova: 0.5,
-    explosion: 1.0,
+    explosion: 2.0,
     burn: 0.5,
     lance: 2,
-    meteor: 2,
+    meteor: 1.2,
     slash: 0.5,
     /** Afterimage and Crescent wave damage against the boss. allowed range 0.5–2.0. */
-    shade: 0.5,
-    thorns: 0.75,
+    shade: 1.0,
+    thorns: 2.0,
     cleave: 0.5,
     ward: 0.5,
-    wrath: 1,
+    wrath: 2.0,
     charge: 1,
   },
   /** Shrine buff values. Each allowed range is enforced by review, not code. */

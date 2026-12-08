@@ -127,15 +127,15 @@ function splinter(): string | null {
 
 function resonance(): string | null {
   const w = make();
-  w.ranks['cinder-orbit'] = 2;
-  w.ranks['forked-flame'] = 2;
-  for (let k = 0; k < 20; k++) {
-    if (!rollChoices(w).some((u) => u.id === 'wheel-of-cinders')) return 'wheel-of-cinders missing at rank 2 requirements';
-  }
   w.ranks['cinder-orbit'] = 1;
   w.ranks['forked-flame'] = 1;
   for (let k = 0; k < 20; k++) {
-    if (rollChoices(w).some((u) => u.id === 'wheel-of-cinders')) return 'wheel-of-cinders offered below rank 2';
+    if (!rollChoices(w).some((u) => u.id === 'wheel-of-cinders')) return 'wheel-of-cinders missing at rank 1 requirements';
+  }
+  w.ranks['cinder-orbit'] = 0;
+  w.ranks['forked-flame'] = 0;
+  for (let k = 0; k < 20; k++) {
+    if (rollChoices(w).some((u) => u.id === 'wheel-of-cinders')) return 'wheel-of-cinders offered below rank 1';
   }
   return null;
 }
