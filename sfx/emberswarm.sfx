@@ -49,6 +49,12 @@ sfx hurt
   tone sawtooth 110>45 dur=0.25 vol=0.25 verb=0.2
   limit voices=1 gap=0.2
 
+# Pyromancer Blaze: a short low whoosh-roar, dark and under hurt.
+sfx blaze
+  noise bandpass 200>900 dur=0.55 vol=0.09 q=0.8 verb=0.2
+  tone sine 70>48 dur=0.5 vol=0.06 verb=0.2
+  limit voices=1 gap=0.5
+
 # Low-health heartbeat: two soft low thumps, quiet enough to sit under every combat sound.
 sfx heartbeat
   tone sine 70>45 dur=0.12 vol=0.10 verb=0.2

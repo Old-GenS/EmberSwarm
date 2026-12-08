@@ -5,6 +5,7 @@ import { spawnBoss } from '../src/sim/boss';
 import { BOTS, botInput, botPick, chestPick } from '../src/sim/bot';
 import { MAX_ENEMIES, MAX_GEMS, World, type Hazard, type Input } from '../src/sim/world';
 import { TUNING } from '../src/content/tuning';
+import { EMBER_BOLT } from '../src/sim/weapons';
 import { AFFIXES, AFFIX_ORDER, DASH, ELITE_HP_MUL, ENEMIES, HEROES, ROOTER } from '../src/content/defs';
 import { REALMS, isRealmUnlocked, realmById, type RealmDef } from '../src/content/realms';
 import { hpMulAt } from '../src/content/waves';
@@ -1174,6 +1175,127 @@ function wardenIdentity(): string | null {
   return null;
 }
 
+function kindlingHeat(): string | null {
+  const w = make();
+  w.weaponsEnabled = false;
+  const perKill = TUNING.pyromancer.heatPerKill * (1 + w.level * TUNING.pyromancer.heatLevelScale);
+  w.heat = 100 - perKill * 0.5;
+  const victim = put(w, 0, 100, 80, 0);
+  w.damageEnemy(victim, 99999, 0, 0, 'bolt');
+  if (w.blaze <= 0) return `a kill at full heat left blaze ${w.blaze}`;
+  if (Math.abs(w.blaze - TUNING.pyromancer.blazeTime) > 1e-9) return `blaze ${w.blaze}, expected ${TUNING.pyromancer.blazeTime}`;
+  if (w.heat !== 0) return `heat ${w.heat} after Blaze started, expected 0`;
+  if (w.events.blazes !== 1) return `${w.events.blazes} blaze events, expected 1`;
+
+  // Firing rate over 2 s: Blaze must make Ember Bolt fire more often.
+  const hot = make();
+  const cold = make();
+  hot.blaze = TUNING.pyromancer.blazeTime;
+  const targetHot = put(hot, 0, 10000, 300, 0);
+  const targetHotHp = hot.ehp[targetHot];
+  put(cold, 0, 10000, 300, 0);
+  // A kill during Blaze must not add heat.
+  const during = put(hot, 0, 0.1, 80, 0);
+  hot.damageEnemy(during, 999, 0, 0, 'bolt');
+  if (hot.heat !== 0) return `heat ${hot.heat} built during Blaze`;
+  let hotShots = 0;
+  let coldShots = 0;
+  for (let s = 0; s < 120; s++) {
+    hot.step(STILL);
+    cold.step(STILL);
+    hotShots += hot.events.shots;
+    coldShots += cold.events.shots;
+    hot.clearEvents();
+    cold.clearEvents();
+  }
+  if (hotShots <= coldShots) return `Blaze fired ${hotShots} bolts in 2 s, no-Blaze ${coldShots}`;
+  if (!(hot.ehp[targetHot] < targetHotHp)) return 'the Blaze target took no damage';
+  return null;
+}
+
+function seekingEmbers(): string | null {
+  const w = make();
+  w.weaponsEnabled = false;
+  applyUpgrade(w, 'seeking-embers');
+  const imp = put(w, 0, 100, 300, 40);
+  const hp0 = w.ehp[imp];
+  const b = w.spawnBullet(w.px, w.py - 18, EMBER_BOLT.speed, 0, 12, 0, 1.4, 0, 0, 6);
+  if (b < 0) return 'no bullet slot';
+  w.bember[b] = 1;
+  for (let s = 0; s < 120; s++) {
+    w.step(STILL);
+    w.clearEvents();
+    if (w.ehp[imp] < hp0) return null;
+  }
+  return 'the bolt flew past the off-line imp instead of seeking it';
+}
+
+function cinderBrand(): string | null {
+  const w = make();
+  w.weaponsEnabled = false;
+  applyUpgrade(w, 'cinder-brand');
+  const branded = put(w, 0, 1000, 300, 0);
+  const plain = put(w, 0, 1000, 500, 0);
+  const b = w.spawnBullet(w.px, w.py - 18, EMBER_BOLT.speed, 0, 12, 0, 1.4, 0, 0, 6);
+  if (b < 0) return 'no bullet slot';
+  w.bember[b] = 1;
+  for (let s = 0; s < 90 && w.ebrand[branded] <= 0; s++) {
+    w.step(STILL);
+    w.clearEvents();
+  }
+  if (w.ebrand[branded] <= 0) return 'the Ember Bolt did not brand its target';
+  const brandedHp = w.ehp[branded];
+  const plainHp = w.ehp[plain];
+  w.damageEnemy(branded, 100, 0, 0, 'nova');
+  w.damageEnemy(plain, 100, 0, 0, 'nova');
+  const brandedLoss = brandedHp - w.ehp[branded];
+  const plainLoss = plainHp - w.ehp[plain];
+  const expected = 100 * (1 + TUNING.pyromancer.brandBonus[0]);
+  if (Math.abs(brandedLoss - expected) > 1e-6) return `branded imp took ${brandedLoss}, expected ${expected}`;
+  if (Math.abs(plainLoss - 100) > 1e-6) return `unbranded imp took ${plainLoss}, expected 100`;
+  return null;
+}
+
+function sunfall(): string | null {
+  const w = make();
+  w.weaponsEnabled = false;
+  applyUpgrade(w, 'sunfall');
+  const b = w.spawnBullet(w.px, w.py, 1, 0, 1, 0, 5, 0, 0, 6);
+  if (b < 0) return 'no bullet slot';
+  w.bember[b] = 1;
+  for (let k = 0; k < 4; k++) {
+    const i = put(w, 0, 0.1, 60 + k * 25, 0);
+    w.damageEnemy(i, 999, 0, 0, 'bolt', b);
+  }
+  let meteors = 0;
+  for (let i = 0; i < w.malive.length; i++) if (w.malive[i]) meteors++;
+  if (meteors !== 0) return `${meteors} meteors after 4 Ember Bolt kills, expected 0`;
+  const fifth = put(w, 0, 0.1, 160, 0);
+  w.damageEnemy(fifth, 999, 0, 0, 'bolt', b);
+  meteors = 0;
+  for (let i = 0; i < w.malive.length; i++) if (w.malive[i]) meteors++;
+  if (meteors !== 1) return `${meteors} meteors after the 5th Ember Bolt kill, expected 1`;
+  if (w.sunfallKills !== 0) return `Sunfall counter ${w.sunfallKills} after the meteor, expected 0`;
+  return null;
+}
+
+function heroBans(): string | null {
+  const banned = 'kindling';
+  const hero = HEROES.pyromancer;
+  hero.bannedUpgrades.push(banned);
+  try {
+    const w = make();
+    for (let k = 0; k < 200; k++) {
+      for (const u of rollChoices(w)) {
+        if (u.id === banned) return `${banned} was offered despite the hero ban`;
+      }
+    }
+  } finally {
+    hero.bannedUpgrades.pop();
+  }
+  return null;
+}
+
 function offerWeights(): string | null {
   const w = new World(3, 'shadowblade');
   w.directorEnabled = false;
@@ -1194,7 +1316,7 @@ function legacyRoll(w: World): string {
   const pool = UPGRADES.filter(
     (u) =>
       (!u.hero || u.hero === w.hero.id) &&
-      (w.ranks[u.id] ?? 0) < u.maxRank && requirementsMet(w, u) && !w.banished.includes(u.id),
+      (w.ranks[u.id] ?? 0) < u.maxRank && requirementsMet(w, u) && !w.banished.includes(u.id) && !w.hero.bannedUpgrades.includes(u.id),
   );
   const picks: string[] = [];
   const resonances = pool.filter((u) => u.kind === 'resonance');
@@ -1720,6 +1842,11 @@ const SCENARIOS: [string, () => string | null][] = [  ['chain', chain],
   ['shield-charge', shieldCharge],
   ['thornguard', thornguard],
   ['warden-identity', wardenIdentity],
+  ['kindling-heat', kindlingHeat],
+  ['seeking-embers', seekingEmbers],
+  ['cinder-brand', cinderBrand],
+  ['sunfall', sunfall],
+  ['hero-bans', heroBans],
   ['offer-weights', offerWeights],
   ['pyromancer-same', pyromancerSame],
   ['gem-merge', gemMerge],

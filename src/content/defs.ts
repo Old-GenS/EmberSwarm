@@ -19,6 +19,8 @@ export interface HeroDef {
   startRanks: Record<string, number>;
   /** Named hero passive the sim implements by id, or null. */
   passive: string | null;
+  /** Upgrade ids this hero is never offered (on top of hero-only filtering). */
+  bannedUpgrades: string[];
   /** Dash charges the hero can hold; one refills at a time on the dash cooldown. */
   dashCharges: number;
   /** Multiplier on each upgrade's offer weight; unlisted ids weigh 1. */
@@ -57,7 +59,8 @@ export const HEROES: Record<string, HeroDef> = {
     maxHp: 100,
     armour: 0,
     startRanks: { 'ember-bolt': 1 },
-    passive: null,
+    passive: 'kindling-heat',
+    bannedUpgrades: [],
     dashCharges: 1,
     offerWeights: {},
   },
@@ -74,6 +77,7 @@ export const HEROES: Record<string, HeroDef> = {
     armour: TUNING.shadowblade.armour,
     startRanks: { 'shade-arc': 1 },
     passive: 'umbral-step',
+    bannedUpgrades: [],
     dashCharges: 2,
     offerWeights: {
       'forked-flame': 0.4,
@@ -105,6 +109,7 @@ export const HEROES: Record<string, HeroDef> = {
     armour: TUNING.warden.armour,
     startRanks: { 'ember-aegis': 1 },
     passive: 'bulwark',
+    bannedUpgrades: [],
     dashCharges: 1,
     offerWeights: {
       'forked-flame': 0.4,

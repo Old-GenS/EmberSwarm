@@ -15,7 +15,7 @@ measured separately (the agreed fun: *dodge a screen full of danger while the bu
   telegraphs early, avoids crowds and dashes out of danger. All three draft with the `focused` pick
   policy (commit to the build path with the most ranks).
 - **Build power:** the `skilled` bot in god mode (cannot die), forced down one build path each:
-  `orbit-chain`, `nova-burn`, `splinter-pyre`, `stats`, `lance-bell`.
+  `orbit-chain`, `nova-burn`, `splinter-pyre`, `stats`, `lance-bell`, `bolt-sunfall`.
 
 Flags: `--seeds N`, `--seed-start N`, `--jobs N`, `--hero ID`, `--out FILE`, `--compare FILE`,
 `--strict`. The harness measures; it never tunes.
@@ -57,6 +57,11 @@ move only these, only inside their ranges.
 | `enemyDamageMul` | 0.8 | 0.7–1.0 | all damage the player takes |
 | `lanceLength` | 360 | 280–440 | Ember Lance thrust reach in world units before the range upgrade |
 | `lanceDamage` | 22 | 16–34 | Ember Lance base damage per thrust |
+| `pyromancer.heatPerKill` | 0.5 | 0.5–2 | Kindling Heat added per kill at level 1 |
+| `pyromancer.heatLevelScale` | 0.02 | 0–0.06 | heat per kill × (1 + level × this) |
+| `pyromancer.blazeTime` | 3 | 3–6 | seconds of Blaze at full heat (s) |
+| `pyromancer.blazeCooldownMul` | 0.85 | 0.6–0.85 | weapon cooldown-timer multiplier during Blaze |
+| `pyromancer.brandBonus` | 0.05 / 0.1 / 0.15 | 0.05–0.4 each, increasing | extra damage taken by branded foes per Cinder Brand rank |
 | `bigTargetMul.*` | bolt 0.5, shard 1, orbit 2, slash 0.5, nova 0.5, explosion 1, burn 0.5, lance 2, meteor 2, aegis 0.75, wrath 1, charge 1 | 0.5–2.0 each | damage against the **boss only**, per damage source |
 | `shrine.fury` | 1.3 | 1.15–1.3 | Fury shrine damage multiplier |
 | `shrine.haste` | 0.75 | 0.75–0.88 | Haste shrine cooldown multiplier (lower is faster) |
@@ -87,6 +92,25 @@ Shadowblade holds two charges and refills one at a time), the
 (`src/content/relics.ts`), and every upgrade's rank table (`src/sim/upgrades.ts`).
 
 ## Current result
+
+**Latest (2026-12-07, Pyromancer kit + fixes).** The kit adds Kindling Heat/Blaze, Seeking
+Embers, Cinder Brand, Sunfall and hero bans. The dsh run measured `bolt-sunfall` killing the boss in
+26–27 s; two causes were found and fixed afterwards: (1) Seeking Embers steered a piercing bolt back
+at the foe it had just hit, so it looped through the boss; homing now skips the last-hit foe and the
+boss (median boss kill on seeds 1–6: 20.7 s → 49.2 s); (2) the path's core counted the starting
+Ember Bolt rank, so the focused danger bot committed to it in every run; the core now leaves Ember
+Bolt out. Knobs stay where dsh left them (`heatPerKill` 0.5, `heatLevelScale` 0.02, `blazeTime` 3,
+`blazeCooldownMul` 0.85, `brandBonus` 0.05/0.1/0.15); they were pushed to the slow end while the
+homing bug inflated the path and can be raised again in the next Pyromancer/Whisperwood pass.
+
+Seeds 1–20, Pyromancer **8 of 11** (before the kit: 9 of 11): T2 35%, T6 2.8×, T8 40% fail; T3 35%,
+T5 127.7 s, T9 22.0, T11 45.5 s pass. Boss medians: orbit-chain 127.7 s, nova-burn 124.6 s,
+splinter-pyre 102.8 s, stats 74.9 s, lance-bell 100.3 s, bolt-sunfall 45.5 s.
+
+Realm comparison on the same seeds 101–120, skilled bot reach/win: before the kit Ashen 60%/60%,
+Whisperwood 30%/30%; after the kit Ashen 50%/40%, Whisperwood 55%/55% (Whisperwood 101–120: 7 of 11;
+T6 2.6×, T9 24.0, T11 32.8 s fail). The Whisperwood no longer measures harder for the Pyromancer;
+that is the next balance finding. Shadowblade and Warden 3-seed compares print `identical: yes`.
 
 **Latest (2026-12-07, Ember Lance thrust).** Held-out 101–116: Pyromancer 8 of 11 (T3 69%, T6 1.6×,
 T8 44% fail; lance-bell boss 93.3 s). Seeds 1–20: Pyromancer 9 of 11 (T2 45%, T8 45% fail; unchanged
@@ -212,8 +236,16 @@ against the previous `main` printed `identical: yes`.
 | 2026-12-05 | (playtest) | Owner found the Shadowblade too hard after the tuning pass and double dash: `shadowblade.maxHp` 100 → 115 (range 100–130) | Seeds 1–20 Shadowblade: 8 of 11 (T2 80% and T3 60%, both at the top of their bands; T6 1.6×, T8 25%, T9 23.0 fail). Pyromancer unchanged |
 | 2026-12-07 | (working tree) | Ember Lance becomes a thrust: a fixed-origin beam extends in 0.15 s, holds to 0.35 s, fades in place and hits each enemy at most once per thrust (no travelling projectile). New knobs `lanceLength` 360 (allowed 280–440) and `lanceDamage` 22 (allowed 16–34); no other knob, target or range changed. The bleed vignette and heartbeat are UI/audio only | Held-out 101–116: Pyro **8 of 11** (T3 69%, T6 1.6×, T8 44% fail; lance-bell boss 93.3 s vs 116.2 s with the old projectile on the same seeds). Seeds 1–20: Pyro **9 of 11** (T2 45%, T8 45%; same count and fails as before), SB **9 of 11** (T8 25%, T9 23.0; was 8 of 11). Whisperwood 101–120 Pyro **7 of 11**, reach/win 30%/30% (unchanged; still harder than Ashen 45%/45%) |
 
+| 2026-12-07 | (working tree) | Pyromancer kit: Kindling Heat/Blaze passive, Seeking Embers and Cinder Brand modifiers, Sunfall resonance, `bannedUpgrades`, heat bar/Blaze glow/brand marks, blaze SFX, `bolt-sunfall` bot path and balance build. New knobs only: `pyromancer.heatPerKill` 0.5 (0.5–2), `heatLevelScale` 0.02 (0–0.06), `blazeTime` 3 (3–6), `blazeCooldownMul` 0.85 (0.6–0.85), `brandBonus` 0.05/0.1/0.15 (0.05–0.4 each, increasing). Everything else frozen. Shadowblade and Warden 3-seed compares `identical: yes` | Held-out 101–116: Pyro **7 of 11** (was 8; T3 63%, T6 5.2×, T8 44%, T11 27.0 s fail; T2 63% passes, T9 22.0). `bolt-sunfall` boss 27.0 s vs 100.4–141.0 s for the other paths. Seeds 1–20: **7 of 11** (was 9; T3 65%, T6 4.9×, T8 40%, T11 26.2 s). Whisperwood 101–120: **7 of 11**, reach/win 75%/75% (was 30%/30%; now above Ashen 65%/65%, so not harder). Four rounds exhausted the allowed heat/brand range; the spread is the mandated `bolt-sunfall` build, not a knob |
+| 2026-12-07 | (working tree) | Pyromancer kit fixes: Seeking Embers skips the last-hit foe and the boss; `bolt-sunfall` core leaves out the starting Ember Bolt. No knob changes | Seeds 1–20 Pyro **8 of 11** (T2 35%, T6 2.8×, T8 40% fail; T11 45.5 s passes). Same seeds 101–120 reach/win: Ashen 50%/40%, Whisperwood 55%/55% (before the kit 60%/60% and 30%/30%) |
+
+
 ## Open findings
 
+- **The Whisperwood no longer measures harder for the Pyromancer** after her kit (same seeds
+  101–120: Whisperwood 55%/55% reach/win vs Ashen 50%/40%; before the kit 30% vs 60%), and the
+  Whisperwood's fastest Pyromancer boss kill is 32.8 s (T11). Needs a Whisperwood tuning pass that
+  keeps realm 2 harder.
 - **T3 is the Pyromancer's remaining miss** (65% against a 30–60% range) and **T9 the Shadowblade's**
   (23.0 against 15–22); the Shadowblade also misses T8 (20%). The old shared T9/T3 overshoot is gone.
 - **T8's arc-orbit bottleneck is the offer path, not the shrine or XP.** Wheel of Cinders needs

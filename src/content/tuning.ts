@@ -76,6 +76,19 @@ export const TUNING = {
     /** Shadowblade starting max health. allowed range 100–130. */
     maxHp: 115,
   },
+  /** Pyromancer Kindling Heat / Cinder Brand knobs. Each allowed range is enforced by review, not code. */
+  pyromancer: {
+    /** Heat per kill at level 1. allowed range 0.5–2. */
+    heatPerKill: 0.5,
+    /** Heat per kill × (1 + level × this). allowed range 0–0.06. */
+    heatLevelScale: 0.02,
+    /** Seconds of Blaze at full heat. allowed range 3–6. */
+    blazeTime: 3,
+    /** Multiplier on every weapon cooldown timer during Blaze (lower is faster). allowed range 0.6–0.85. */
+    blazeCooldownMul: 0.85,
+    /** Extra damage taken by branded foes per Cinder Brand rank. allowed range 0.05–0.4 each, increasing. */
+    brandBonus: [0.05, 0.1, 0.15],
+  },
   /** Warden tank knobs. Each allowed range is enforced by review, not code. */
   warden: {
     /** Movement speed in world units/s. allowed range 110–135. */

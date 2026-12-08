@@ -4,6 +4,7 @@ import { DASH, ENEMIES, HEROES } from '../content/defs';
 import { REALMS, isRealmUnlocked, realmById } from '../content/realms';
 import { relicById } from '../content/relics';
 import { PACTS, pactById } from '../content/pacts';
+import { TUNING } from '../content/tuning';
 import { audio } from '../audio/audio';
 import { UPGRADES } from '../sim/upgrades';
 import type { UpgradeDef } from '../sim/upgrades';
@@ -93,7 +94,7 @@ function saveDevOptions(options: DevOptions): void {
 }
 
 const HERO_SUMMARIES: Record<string, string> = {
-  pyromancer: 'Bolts of ember from afar.',
+  pyromancer: 'Bolts of ember from afar; kills stoke a Blaze.',
   shadowblade: 'Close-range arcs; a double dash that cuts.',
   warden: 'A burning aura up close; wrath when struck.',
 };
@@ -189,6 +190,8 @@ const BUILD_GROUPS: { kind: UpgradeDef['kind']; label: string }[] = [
 
 /** Named hero passives, written for the build screen. */
 const HERO_PASSIVES: Record<string, string> = {
+  'kindling-heat':
+    'Kindling Heat — kills build heat (faster as you level); at full heat, Blaze: weapons fire faster for a few seconds',
   'umbral-step': 'Umbral Step — two dash charges (press Space twice); dash cooldown ×0.6; dashing through foes cuts them',
   bulwark:
     'Bulwark — taking damage fills Wrath; at full, a shockwave blasts foes away. Dash is a Shield Charge that hits and shoves foes aside',
@@ -203,6 +206,9 @@ export class Hud {
   private wrathBar = $('#wrath-bar');
   private wrathFill = $('#wrath-fill');
   private wrathGlowUntil = 0;
+  private heatBar = $('#heat-bar');
+  private heatFill = $('#heat-fill');
+  private heatGlowUntil = 0;
   private xpFill = $('#xp-fill');
   private timer = $('#timer');
   private speedBadge = $('#speed-badge');
@@ -929,6 +935,7 @@ export class Hud {
     ];
     if (w.stats.armour > 0) stats.push(['Armour', `${w.stats.armour}`]);
     if (w.hero.passive === 'bulwark') stats.push(['Wrath', `${Math.round(w.wrath)}%`]);
+    if (w.hero.passive === 'kindling-heat') stats.push(['Heat', `${Math.round(w.heat)}%`]);
     stats.push(
       ['Pickup radius', `${Math.round(w.stats.magnet)}`],
       ['Rerolls left', `${w.rerolls}`],
@@ -1022,6 +1029,18 @@ export class Hud {
       this.wrathBar.classList.toggle('release', performance.now() < this.wrathGlowUntil);
     } else {
       this.wrathBar.classList.remove('release');
+    }
+    const heatOn = w.hero.passive === 'kindling-heat';
+    this.heatBar.hidden = !heatOn;
+    if (heatOn) {
+      const blazing = w.blaze > 0;
+      if (w.events.blazes > 0) this.heatGlowUntil = performance.now() + 500;
+      // While Blaze burns, the bar shows its remaining time draining; otherwise it shows heat.
+      const fill = blazing ? w.blaze / TUNING.pyromancer.blazeTime : w.heat / 100;
+      this.heatFill.style.transform = `scaleX(${Math.max(0, Math.min(1, fill))})`;
+      this.heatBar.classList.toggle('blaze', blazing || performance.now() < this.heatGlowUntil);
+    } else {
+      this.heatBar.classList.remove('blaze');
     }
     const relicKey = w.relics.join('|');
     if (relicKey !== this.shownRelics) {

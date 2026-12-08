@@ -42,6 +42,7 @@ export function buildsFor(hero: string): BuildDef[] {
     { pick: 'splinter-pyre', resonance: 'cascading-ruin' },
     { pick: 'stats', resonance: '' },
     { pick: 'lance-bell', resonance: 'dawn-lance' },
+    { pick: 'bolt-sunfall', resonance: 'sunfall' },
   ];
 }
 

@@ -556,7 +556,8 @@ export type PickId =
   | 'arc-nova'
   | 'arc-orbit'
   | 'aegis-nova'
-  | 'aegis-orbit';
+  | 'aegis-orbit'
+  | 'bolt-sunfall';
 
 type PathId = Exclude<PickId, 'default' | 'focused'>;
 type FocusedPath = Exclude<PathId, 'stats'>;
@@ -659,6 +660,19 @@ const PATH_PRIORITY: Record<PathId, string[]> = {
     'ember-heart',
     'ashwalker',
   ],
+  'bolt-sunfall': [
+    'sunfall',
+    'ember-bolt',
+    'cinder-brand',
+    'seeking-embers',
+    'brimstone-bell',
+    'forked-flame',
+    'kindling',
+    'quickflame',
+    'searing',
+    'ember-heart',
+    'wide-ash',
+  ],
   stats: [
     'kindling',
     'quickflame',
@@ -673,7 +687,7 @@ const PATH_PRIORITY: Record<PathId, string[]> = {
 };
 
 /** The focused policy commits to one build path, the way a player drafts. */
-const PYRO_FOCUSED_PATHS: FocusedPath[] = ['orbit-chain', 'nova-burn', 'splinter-pyre', 'lance-bell'];
+const PYRO_FOCUSED_PATHS: FocusedPath[] = ['orbit-chain', 'nova-burn', 'splinter-pyre', 'lance-bell', 'bolt-sunfall'];
 const SHADOWBLADE_FOCUSED_PATHS: FocusedPath[] = ['arc-nova', 'arc-orbit'];
 const WARDEN_FOCUSED_PATHS: FocusedPath[] = ['aegis-nova', 'aegis-orbit'];
 
@@ -696,6 +710,9 @@ const PATH_CORE: Record<FocusedPath, string[]> = {
   'arc-orbit': ['shade-arc', 'cinder-orbit', 'forked-flame', 'wheel-of-cinders'],
   'aegis-nova': ['ember-aegis', 'ash-nova', 'kindled-wounds', 'funeral-pyre'],
   'aegis-orbit': ['ember-aegis', 'cinder-orbit', 'forked-flame', 'wheel-of-cinders'],
+  // The starting Ember Bolt is left out of the core so the focused draft does not commit to this
+  // path from level 1 just because the hero spawns with a rank in it.
+  'bolt-sunfall': ['seeking-embers', 'cinder-brand', 'brimstone-bell', 'sunfall'],
 };
 
 const FOCUSED_FALLBACK: string[] = [

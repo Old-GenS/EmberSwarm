@@ -143,6 +143,24 @@ export const UPGRADES: UpgradeDef[] = [
     desc: (r) => `Bolts leap to ${r} more ${r === 1 ? 'foe' : 'foes'}.`,
   },
   {
+    id: 'seeking-embers',
+    name: 'Seeking Embers',
+    kind: 'modifier',
+    maxRank: 2,
+    hero: 'pyromancer',
+    desc: (r) =>
+      r === 1 ? 'Ember Bolts curve toward the nearest foe.' : 'Bolts seek harder and deal 20% more damage.',
+  },
+  {
+    id: 'cinder-brand',
+    name: 'Cinder Brand',
+    kind: 'modifier',
+    maxRank: 3,
+    hero: 'pyromancer',
+    desc: (r) =>
+      `Ember Bolt hits brand foes for 4 s; branded foes take ${Math.round(TUNING.pyromancer.brandBonus[r - 1] * 100)}% more damage.`,
+  },
+  {
     id: 'splinter',
     name: 'Splinter',
     kind: 'modifier',
@@ -302,6 +320,18 @@ export const UPGRADES: UpgradeDef[] = [
     desc: () => 'Meteor kills always erupt; the bell calls one more meteor.',
   },
   {
+    id: 'sunfall',
+    name: 'Sunfall',
+    kind: 'resonance',
+    maxRank: 1,
+    hero: 'pyromancer',
+    requires: [
+      ['ember-bolt', 3],
+      ['brimstone-bell', 2],
+    ],
+    desc: () => 'Every 5th Ember Bolt kill calls a Brimstone meteor on the spot.',
+  },
+  {
     id: 'dawn-lance',
     name: 'Dawn Lance',
     kind: 'resonance',
@@ -374,7 +404,10 @@ export function rollChoices(w: World): UpgradeDef[] {
   const pool = UPGRADES.filter(
     (u) =>
       (!u.hero || u.hero === w.hero.id) &&
-      (w.ranks[u.id] ?? 0) < u.maxRank && requirementsMet(w, u) && !w.banished.includes(u.id),
+      (w.ranks[u.id] ?? 0) < u.maxRank &&
+      requirementsMet(w, u) &&
+      !w.banished.includes(u.id) &&
+      !w.hero.bannedUpgrades.includes(u.id),
   );
   const picks: UpgradeDef[] = [];
   const resonances = pool.filter((u) => u.kind === 'resonance');

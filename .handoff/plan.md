@@ -1,156 +1,146 @@
-# Emberswarm: third hero, the Warden (tank)
+# Emberswarm: Pyromancer hero kit (passive, two hero modifiers, hero resonance, hero bans)
 
 ## Goal
 
-Add a third playable hero, **the Warden**, a tank who wades into the swarm instead of running from
-it. Slow, heavily armoured, high health. He kills by standing in the crowd (a burning aura), gets
-stronger from being hit (Wrath), and his single dash is a Shield Charge that knocks foes aside.
-Follow how the Shadowblade was added (hero def, hero-only upgrades, tuning group, bot paths,
-balance build paths, hero card, Build screen). Read `AGENTS.md` first (Balance workflow, Playtest
-decisions) and `docs/BALANCE.md`.
+Every hero gets the same kit shape on top of the shared upgrade pool: a passive, a signature
+weapon, two hero-only modifiers that change how the signature behaves, one hero resonance, and a
+per-hero ban list. The Pyromancer has no hero-only content today. Build her kit:
 
-The Pyromancer and the Shadowblade must play byte-identically to before.
+- **Passive, Kindling Heat** (scales with level): kills build heat; at full heat she enters
+  **Blaze** for a few seconds and her weapons fire faster.
+- **Signature weapon:** Ember Bolt (stays in the shared pool; no change to its own code paths for
+  other heroes).
+- **Seeking Embers** (Pyromancer modifier): Ember Bolts curve toward foes.
+- **Cinder Brand** (Pyromancer modifier): Ember Bolt hits brand foes, and branded foes take more
+  damage from every source.
+- **Sunfall** (Pyromancer resonance): Ember Bolt + Brimstone Bell; every 5th Ember Bolt kill calls a
+  Brimstone meteor on the spot.
+- **Hero bans:** a `bannedUpgrades` field on heroes (offers never include those ids). The
+  Pyromancer's list is empty for now; the Shadowblade and Warden lists come in their own runs.
+
+The Shadowblade and the Warden must play byte-identically to before. Read `AGENTS.md` first
+(Balance workflow) and `docs/BALANCE.md`.
 
 ## Files to touch
 
-- `src/content/defs.ts` (`HEROES.warden`), `src/content/tuning.ts` (`warden` group, bigTargetMul keys)
-- `src/sim/upgrades.ts` (Warden-only upgrades), `src/sim/weapons.ts` (Ember Aegis),
-  `src/sim/world.ts` (Wrath, Shield Charge, thorns, damage sources, events)
-- `src/sim/bot.ts` (Warden build paths and melee engagement)
-- `tools/balance/targets.ts` (`buildsFor('warden')`)
-- `src/render/renderer.ts` (aura, shockwave, charge visuals), `src/ui/hud.ts`, `src/style.css`,
-  `index.html` (hero card, Wrath meter, Build screen rows)
-- `src/audio/sfx-router.ts`, `sfx/emberswarm.sfx` (wrath, charge sounds)
-- `public/assets/portraits/warden.jpg` (copy from `~/code/emberfall` is not available in the VM;
-  see Step 1)
+- `src/content/defs.ts` (`HeroDef.bannedUpgrades`, `pyromancer.passive`)
+- `src/content/tuning.ts` (`pyromancer` group, `bigTargetMul` unchanged unless noted)
+- `src/sim/upgrades.ts` (three upgrades; offers skip banned ids)
+- `src/sim/weapons.ts` (homing, brand on hit, Sunfall counter)
+- `src/sim/world.ts` (heat/Blaze, brand array and damage multiplier, events)
+- `src/sim/bot.ts`, `tools/balance/targets.ts` (Pyromancer kit build path)
+- `src/render/renderer.ts` (Blaze glow, brand marks), `src/ui/hud.ts`, `index.html`,
+  `src/style.css` (heat bar, Build screen rows, hero passive text)
+- `src/audio/sfx-router.ts`, `sfx/emberswarm.sfx` (blaze sound)
 - `tools/mechanics-check.ts`, `docs/BALANCE.md`, `AGENTS.md`
 
 ## Steps
 
-1. `npm ci`. The Warden sprite already exists (`public/assets/units/warden.webp`, in
-   `manifest.json`). The portrait `public/assets/portraits/warden.jpg` is already committed in the
-   repo by the time you run (check it exists; if missing, use `assets/units/warden.webp` as the
-   portrait and say so in the report).
+1. `npm ci`.
 2. **Identity references first** (before any code change; append a line to
    `.handoff/progress.log` before each balance run):
-   `npm run balance -- --seeds 3 --jobs 3 --out /tmp/ref-p.json` and
-   `npm run balance -- --seeds 3 --jobs 3 --hero shadowblade --out /tmp/ref-s.json`.
-3. **Tuning group** in `src/content/tuning.ts`, each with an `allowed range` comment like the
-   `shadowblade` group:
-   - `warden.speed: 120` (allowed range 110–135)
-   - `warden.maxHp: 180` (allowed range 150–220)
-   - `warden.armour: 2` (allowed range 1–3, integer)
-   - `warden.aegisDamage: 9` (allowed range 6–14) — damage per pulse
-   - `warden.aegisRadius: 80` (allowed range 70–100)
-   - `warden.wrathPerDamage: 1.0` (allowed range 0.6–1.6) — Wrath gained per point of damage taken
-     (after armour)
-   - `warden.wrathDamage: 60` (allowed range 40–90) — shockwave damage
-   - `warden.chargeDamage: 25` (allowed range 15–40)
-   - `bigTargetMul` gains `aegis: 0.5`, `wrath: 1`, `charge: 0.5` (allowed range 0.5–2.0 each, as
-     the existing comment says). Add `'aegis' | 'wrath' | 'charge'` to `DamageSource`.
-4. **Hero def** (`HEROES.warden` in `defs.ts`): name `Warden`, title `The last wall of the
-   reach`, portrait `assets/portraits/warden.jpg`, sprite `warden`, height 62, radius 14, speed /
-   maxHp / armour from `TUNING.warden`, `startRanks: { 'ember-aegis': 1 }`, `passive: 'bulwark'`,
-   `dashCharges: 1`, `offerWeights`: ranged/projectile upgrades lighter (`forked-flame`, `splinter`,
-   `long-fuse`, `ember-lance`, `dawn-lance` 0.4; `ember-bolt` 0.5) and close-range ones heavier
-   (`ash-nova`, `cinder-orbit`, `kindled-wounds`, `cinderfall`, `wide-ash`, `ember-heart` 1.5).
-   No mount (he walks, with the existing idle bob).
-5. **Ember Aegis** (weapon, `hero: 'warden'`, maxRank 5, in `upgrades.ts` + `weapons.ts`): every
-   0.5 s, every enemy within `aegisRadius * stats.areaMul` of the player takes `aegisDamage *
-   stats.damageMul` (source `'aegis'`) with a small push outward (`20 / emass`). Ranks:
-   2 damage +30%; 3 radius +20; 4 pulse every 0.4 s; 5 damage +30% and hits set foes burning
-   (reuse the existing burn with 3 s at 4 dps). Rank text in the style of Shade Arc. Push one
-   `novas`-like render event per pulse only if it is cheap; otherwise the renderer draws the aura
-   from player position and rank alone (preferred: a persistent faint ring that brightens briefly
-   on each pulse, driven by a public `aegisPulse` timer).
-6. **Bulwark passive (`world.ts`)**, only when `hero.passive === 'bulwark'`:
-   - **Wrath**: `wrath` (0–100, public). Every time the player takes damage, add the final damage
-     × `wrathPerDamage`. At 100: release a shockwave (radius 170 × `areaMul`): every enemy inside
-     takes `wrathDamage × damageMul` (source `'wrath'`) and is knocked back (`260 / emass`); enemy
-     shots inside are removed; set `wrath = 0`; push to `events.novas` (so the existing nova
-     visual shows it) and add `events.wraths++` for sound.
-   - **Shield Charge**: the Warden's dash uses the normal dash movement, but every enemy within
-     `radius + erad + 14` of the player during the dash takes `chargeDamage × damageMul` (source
-     `'charge'`) once per dash (reuse `dashHit`) and is pushed sideways out of the path
-     (perpendicular to the dash direction, away from the line, `180 / emass`). Dash cooldown
-     multiplier 1.4 (longer than the others). Follow how `umbralStep` is wired.
-7. **Warden-only upgrades** (`hero: 'warden'`):
-   - `thornguard` (modifier, maxRank 3): an enemy that deals contact damage to the Warden takes
-     `[8, 14, 20][r-1] × damageMul` back (source `'aegis'`).
-   - `iron-wrath` (modifier, maxRank 3): Wrath gain ×`[1.25, 1.5, 1.75][r-1]` and the shockwave
-     radius +`[15, 30, 45][r-1]`.
-   Texts: `Foes that strike you take N damage.` / `Wrath fills N% faster; the shockwave grows.`
-8. **Bot and balance.**
-   - `bot.ts`: `isMeleeHero` also returns true when the hero starts with `ember-aegis` (the only
-     change in that check). Add focused paths `aegis-nova` (`ember-aegis`, `ash-nova`,
-     `kindled-wounds`, `funeral-pyre`) and `aegis-orbit` (`ember-aegis`, `cinder-orbit`,
-     `forked-flame`, `wheel-of-cinders`) with priority lists mirroring `arc-nova`/`arc-orbit`
-     (swap `shade-arc` for `ember-aegis`, add `thornguard` and `iron-wrath` after the core);
-     `focusedPaths` returns the Warden paths when the hero starts with `ember-aegis`.
-   - `tools/balance/targets.ts`: `buildsFor('warden')` = `aegis-nova` (resonance
-     `funeral-pyre`), `aegis-orbit` (`wheel-of-cinders`), `stats`. The `stats` path must work for
-     the Warden too (it may already).
-   - All new bot logic must leave Pyromancer and Shadowblade runs byte-identical.
-9. **UI.**
-   - Hero card: `HERO_SUMMARIES.warden = 'A burning aura up close; wrath when struck.'`. The start
-     screen must fit three hero cards on desktop and phone (portrait 390 px wide): adjust
-     `#hero-cards` width/wrap in `style.css` as needed.
-   - `HERO_PASSIVES.bulwark = 'Bulwark — taking damage fills Wrath; at full, a shockwave blasts foes
-     away. Dash is a Shield Charge that hits and shoves foes aside'`.
-   - Build screen stats: add `Armour` row if not shown, and `Wrath` (current %) for the Warden.
-   - Wrath meter: a thin bar under the HP bar (dark red to ember gold), only for the Warden,
-     glowing briefly when it releases.
-10. **Render.** Aegis: a faint ember ring at `aegisRadius × areaMul` around the Warden (reuse the
-    baked ring texture, additive, alpha ~0.25, up to ~0.6 for 0.12 s after each pulse). Shield
-    Charge: reuse the dash trail. Wrath shockwave: the existing nova effect via `events.novas`,
-    tinted deep red-gold if the nova renderer allows a tint without affecting other heroes'
-    novas. No new image files.
-11. **Sound.** `sfx wrath` (a low boom: sine 60>35 body with low bandpassed noise, a bit louder
-    than `nova` but under `hurt`, in the existing style) and play it on `events.wraths`. The
-    aegis pulse is silent. Keep sounds dark and quiet.
-12. **Mechanics checks** (`tools/mechanics-check.ts`): `aegis` (imps within the radius lose hp
-    within 1 s; one outside does not), `wrath` (deal 100 damage to a Warden through the normal
-    damage path or a test helper; the next step releases a shockwave that damages a nearby imp and
-    resets wrath), `shield-charge` (a dash through an imp damages it once and moves it off the
-    line), `thornguard` (contact damage hurts the attacker), `warden-identity` (a Pyromancer and a
-    Shadowblade World never have nonzero `wrath`). Update the mechanics count and list in
+   `npm run balance -- --seeds 3 --jobs 3 --hero shadowblade --out /tmp/ref-s.json` and
+   `npm run balance -- --seeds 3 --jobs 3 --hero warden --out /tmp/ref-w.json`.
+   Baseline for the Pyromancer on held-out seeds:
+   `npm run balance -- --seeds 16 --seed-start 101 --jobs 3 --out /tmp/base-p.json`.
+3. **Tuning group** `pyromancer` in `src/content/tuning.ts`, each with an `allowed range` comment:
+   - `heatPerKill: 1` (allowed range 0.5–2) — heat per kill at level 1
+   - `heatLevelScale: 0.03` (allowed range 0–0.06) — heat per kill × (1 + level × this)
+   - `blazeTime: 4` (allowed range 3–6) — seconds
+   - `blazeCooldownMul: 0.7` (allowed range 0.6–0.85) — multiplies every weapon cooldown during Blaze
+   - `brandBonus: [0.1, 0.2, 0.3]` (allowed range 0.05–0.4 each, increasing) — extra damage taken by
+     branded foes per Cinder Brand rank
+4. **Hero bans.** `HeroDef.bannedUpgrades: string[]` (all three heroes get `[]` for now). Upgrade
+   offers (`upgrades.ts`, where `u.hero` is checked) also skip ids in `w.hero.bannedUpgrades`.
+   Chest and resonance offers go through the same filter.
+5. **Kindling Heat** (`world.ts`, only when `hero.passive === 'kindling-heat'`; set
+   `HEROES.pyromancer.passive = 'kindling-heat'`):
+   - Public `heat` (0–100) and `blaze` (seconds left). Each enemy kill while `blaze <= 0` adds
+     `heatPerKill × (1 + level × heatLevelScale)`. At 100: `blaze = blazeTime`, `heat = 0`,
+     `events.blazes++`. During Blaze, heat does not build.
+   - During Blaze, every weapon cooldown timer counts down faster: divide `dt` by
+     `blazeCooldownMul` for the weapon cooldown updates in `updateWeapons` (or multiply the
+     cooldowns set while Blaze is active; pick one, document it, keep it deterministic).
+   - Kills by map objects or the boss phase change count like any kill. No RNG.
+6. **Seeking Embers** (modifier, `hero: 'pyromancer'`, maxRank 2,
+   texts `Ember Bolts curve toward the nearest foe.` / `Bolts seek harder and deal 20% more
+   damage.`): each step, a live kind-0 bullet fired by Ember Bolt (mark them, e.g. a per-bullet flag
+   set in the Ember Bolt fire loop; shards, Dawn Lance bolts and other kind-0 bullets are not
+   affected) turns its velocity toward the nearest living enemy within 160 units by at most
+   `[3.5, 7][rank-1]` radians per second, keeping its speed. Rank 2 also multiplies Ember Bolt damage
+   by 1.2 (in `emberBoltDamage`). Use `forEachNear` for the nearest search.
+7. **Cinder Brand** (modifier, `hero: 'pyromancer'`, maxRank 3,
+   texts `Ember Bolt hits brand foes for 4 s; branded foes take N% more damage.`): new
+   `ebrand` Float32Array (seconds left, reset on spawn). An Ember Bolt hit sets `ebrand[i] = 4`. In
+   `damageEnemy`, a branded enemy takes `× (1 + brandBonus[rank-1])` from every source, applied
+   once, before the big-target multiplier. Only in runs where `cinder-brand` rank ≥ 1 (so other
+   heroes never touch `ebrand`).
+8. **Sunfall** (resonance, `hero: 'pyromancer'`, maxRank 1, `requires: [['ember-bolt', 3],
+   ['brimstone-bell', 2]]`, text `Every 5th Ember Bolt kill calls a Brimstone meteor on the spot.`):
+   a counter on the world; each kill with source `'bolt'` whose bullet is an Ember Bolt (the flag
+   from Step 6) adds 1; at 5, `spawnMeteor(x, y)` at the corpse and reset. No RNG.
+9. **Bot and balance.**
+   - Add a focused path `bolt-sunfall` to the Pyromancer's paths with core `['ember-bolt',
+     'seeking-embers', 'cinder-brand', 'brimstone-bell', 'sunfall']` and a priority list:
+     `sunfall`, `ember-bolt`, `cinder-brand`, `seeking-embers`, `brimstone-bell`, `forked-flame`,
+     `kindling`, `quickflame`, `searing`, `ember-heart`, `wide-ash`.
+   - `tools/balance/targets.ts`: add `{ pick: 'bolt-sunfall', resonance: 'sunfall' }` to the
+     Pyromancer's builds. The other heroes' builds are unchanged.
+   - Nothing here may change Shadowblade or Warden runs.
+10. **UI.**
+    - Heat bar: a thin bar under the HP bar like the Warden's Wrath bar (reuse its styles with an
+      ember-orange fill), only for the Pyromancer; it glows during Blaze and shows the Blaze time
+      draining.
+    - `HERO_PASSIVES['kindling-heat'] = 'Kindling Heat — kills build heat (faster as you level); at
+      full heat, Blaze: weapons fire faster for a few seconds'`.
+    - `HERO_SUMMARIES.pyromancer = 'Bolts of ember from afar; kills stoke a Blaze.'`.
+    - Build screen stats: `Heat` (current %) for the Pyromancer.
+11. **Render.** During Blaze, a warm additive glow under the Pyromancer (reuse an existing glow
+    texture, tint `0xff9a3a`, gentle pulse). Branded foes: a small ember mark above them (reuse an
+    existing small texture, pooled; skip off-screen foes like gems do). No new image files.
+12. **Sound.** `sfx blaze`: a short low whoosh-roar (bandpassed noise rising 200>900 Hz with a low
+    sine body), dark and quiet in the existing style, under `hurt`; play on `events.blazes`.
+13. **Mechanics checks:** `kindling-heat` (enough kills fill heat and start Blaze; during Blaze
+    Ember Bolt fires more often over 2 s than without), `seeking-embers` (a bolt fired past an imp
+    off its line turns and hits it), `cinder-brand` (a branded imp takes the bonus from a nova hit),
+    `sunfall` (the 5th Ember Bolt kill spawns a meteor), `hero-bans` (an upgrade put in a test
+    hero's ban list is never offered over 200 offers). Update the mechanics count/list in
     `AGENTS.md`.
-13. **Identity:** `npm run balance -- --seeds 3 --jobs 3 --compare /tmp/ref-p.json --out /tmp/c-p.json`
-    and the same for `--hero shadowblade` against `/tmp/ref-s.json`: both print `identical: yes`.
-14. **Warden balance.** Tune only the `warden.*` knobs and the three new `bigTargetMul` keys
-    within their ranges, on held-out seeds:
-    `npm run balance -- --seeds 16 --seed-start 101 --jobs 3 --hero warden --out /tmp/w<n>.json`.
-    At most 5 rounds. Aim for as many of T1–T11 passing as you can; the designed identity must
-    hold: the Warden is the slowest hero and the tankiest, and his kills come mostly from close
-    range. Then verify: `npm run balance -- --seeds 20 --jobs 3 --hero warden --out /tmp/v-w.json`.
-    Also run the Whisperwood once:
-    `npm run balance -- --seeds 20 --seed-start 101 --jobs 3 --hero warden --realm whisperwood --out /tmp/ww.json`.
+14. **Identity:** `--compare` the 3-seed Shadowblade and Warden references (`/tmp/ref-s.json`,
+    `/tmp/ref-w.json`): both print `identical: yes`.
+15. **Pyromancer balance.** Tune only the `pyromancer.*` knobs within their ranges on held-out seeds
+    (`npm run balance -- --seeds 16 --seed-start 101 --jobs 3 --out /tmp/p<n>.json`), at most 4
+    rounds. Goal: the PASS count is not lower than the Step 2 baseline, and `bolt-sunfall`'s boss
+    kill is within the other paths' spread. Then verify on seeds 1–20
+    (`npm run balance -- --seeds 20 --jobs 3 --out /tmp/v-p.json`; before this change: 9 of 11, T2
+    45% and T8 45% failing) and once on the Whisperwood
+    (`npm run balance -- --seeds 20 --seed-start 101 --jobs 3 --realm whisperwood --out /tmp/w-p.json`;
+    before: 7 of 11, reach/win 30%/30%; it must stay harder than the Ashen Reach).
     Never meet a target by removing, hiding, shrinking or making rare the feature it measures. A
     failing target is an acceptable outcome; a bent game is not.
-15. **Docs.** `docs/BALANCE.md`: knobs table rows for the `warden` group and new bigTargetMul keys,
-    a History row with the final values and the seeds 1–20 and Whisperwood results. `AGENTS.md`:
-    the Warden in Project layout (heroes line, bot paths), a playtest-decision line `The Warden
-    (tank) has one Shield Charge, Ember Aegis and Wrath (2026-12-07)`.
-16. `npm run build`, then a screenshot check with playwright-core (system Chromium at
-    `/usr/lib64/chromium-browser/chromium-browser`) over `dist/` with a tiny static server
-    (script in `/tmp`):
-    - `.handoff/shots/start.png` (1280×720) and `.handoff/shots/start-phone.png` (390×844): the
-      start screen showing all three hero cards.
-    - `.handoff/shots/warden.png`: `?debug=1&seed=1&hero=warden&god=1`, about 40 s in (use
-      `?speed=4`), showing the aura ring and the Wrath bar.
+16. **Docs.** `docs/BALANCE.md` (knob rows, History row with results). `AGENTS.md`: a playtest
+    decision line `Hero kits (2026-12-07): every hero gets a passive, a signature weapon, two
+    behaviour-changing hero modifiers, one hero resonance and a ban list on top of the shared pool;
+    built one hero per run, the others byte-identical.`, and the Pyromancer's kit in Project layout.
+17. `npm run build`, then a screenshot with playwright-core (system Chromium at
+    `/usr/lib64/chromium-browser/chromium-browser`) over `dist/` with a tiny static server (script
+    in `/tmp`): `.handoff/shots/blaze.png` at `?debug=1&seed=1&god=1&bot=1`, after setting
+    `window.__game.world.heat = 99` and letting a kill trigger Blaze, showing the heat bar and the
+    Blaze glow.
 
 ## Acceptance
 
 1. `npm ci` exits 0.
 2. `npm run build` exits 0.
-3. `npm test` exits 0; every mechanics line `ok`, including `aegis`, `wrath`, `shield-charge`,
-   `thornguard`, `warden-identity`.
-4. Step 13 prints `identical: yes` for both the Pyromancer and the Shadowblade.
+3. `npm test` exits 0; every mechanics line `ok`, including `kindling-heat`, `seeking-embers`,
+   `cinder-brand`, `sunfall`, `hero-bans`.
+4. Step 14 prints `identical: yes` for both the Shadowblade and the Warden.
 5. `npm run check:sfx` exits 0.
 6. `npm run check:audio` exits 0.
-7. `/tmp/v-w.json` exists; the report lists the Warden's PASS count on seeds 1–20, each failing
-   target, the final knob values, and the Whisperwood PASS count and reach/win rates.
-8. The three screenshots exist.
+7. `/tmp/v-p.json` and `/tmp/w-p.json` exist; the report lists the Pyromancer's PASS count on seeds
+   1–20 with each failing target, the Whisperwood PASS count and reach/win, and the final knob
+   values.
+8. `.handoff/shots/blaze.png` exists.
 9. `git status --short` lists only files from Files to touch (plus `.handoff/`).
 
 ## Parallel work
@@ -162,17 +152,17 @@ None — do it sequentially.
 - Do not commit, push, or switch branches.
 - A step may touch a file outside Files to touch when it has to; list every such file in the report
   under "outside the plan", one line each saying why.
-- `src/sim` stays DOM-free and deterministic (seeded `Rng` only; no `Math.random` or clock).
-- Do not change any existing knob, target, range, or the Pyromancer/Shadowblade behaviour.
-- The only checks to run are the Acceptance commands, the Step 2/13/14 balance runs and Step 16. If
+- `src/sim` stays DOM-free and deterministic (no `Math.random` or clock; no new `rng` draws).
+- Do not change any existing knob, target, range, or the Shadowblade/Warden behaviour.
+- The only checks to run are the Acceptance commands, the Step 2/14/15 balance runs and Step 17. If
   something outside Acceptance fails, note it in the report and finish.
 
 ## Out of scope
 
-- New art (Krea), a Warden mount, new relics or pacts, resonances, Whisperwood tuning, retuning the
-  other heroes.
+- Shadowblade and Warden kits and ban lists, new art, new relics or pacts, retuning shared
+  upgrades.
 
 ## If blocked
 
-Stop and report what failed, with the command output. If identity (Step 13) fails, find and fix the
-Warden code that leaks into other heroes before anything else; if you cannot, stop and report.
+Stop and report what failed, with the command output. If identity (Step 14) fails, find and fix the
+Pyromancer code that leaks into other heroes before anything else; if you cannot, stop and report.

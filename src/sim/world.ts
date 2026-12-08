@@ -134,6 +134,7 @@ export interface SimEvents {
   rerolls: number; // level-up rerolls spent this frame
   wraths: number; // Warden Wrath shockwaves released this frame
   shrinesCharged: number; // shrines fully charged this frame
+  blazes: number; // Pyromancer Blazes started this frame
 }
 
 export class World {
@@ -192,6 +193,12 @@ export class World {
   dashDirY = 0;
   /** Warden Bulwark: 0–100 Wrath, filled by damage taken. */
   wrath = 0;
+  /** Pyromancer Kindling Heat: 0–100, filled by kills and spent to start a Blaze. */
+  heat = 0;
+  /** Pyromancer Blaze: seconds left of faster weapon cooldowns. */
+  blaze = 0;
+  /** Sunfall: Ember Bolt kills since the last meteor. */
+  sunfallKills = 0;
   /** Seconds of extra brightness left on the Ember Aegis ring after a pulse (render hint). */
   aegisPulse = 0;
   level = 1;
@@ -256,6 +263,7 @@ export class World {
   eflash = new Float32Array(MAX_ENEMIES); // seconds left of hit flash (render hint)
   eburn = new Float32Array(MAX_ENEMIES); // seconds of burn left
   eburnDps = new Float32Array(MAX_ENEMIES);
+  ebrand = new Float32Array(MAX_ENEMIES); // seconds of Cinder Brand left
   eelite = new Uint8Array(MAX_ENEMIES);
   eaffix = new Uint8Array(MAX_ENEMIES); // elite affix bitmask (AFFIXES)
   etrail = new Float32Array(MAX_ENEMIES); // molten-trail seconds until the next patch
@@ -295,6 +303,7 @@ export class World {
   bpierce = new Int16Array(MAX_BULLETS);
   blastHit = new Int32Array(MAX_BULLETS);
   bkind = new Uint8Array(MAX_BULLETS); // 0 bolt, 1 shard
+  bember = new Uint8Array(MAX_BULLETS); // fired by Ember Bolt (Seeking/Cinder Brand/Sunfall)
   bchain = new Int8Array(MAX_BULLETS); // chain jumps left
   bradius = new Float32Array(MAX_BULLETS); // collision radius
   balive = new Uint8Array(MAX_BULLETS);
@@ -430,6 +439,7 @@ export class World {
     rerolls: 0,
     wraths: 0,
     shrinesCharged: 0,
+    blazes: 0,
   };
 
   constructor(seed = 1, heroId = 'pyromancer', pacts: string[] = [], realmId = 'ashen-reach') {
@@ -504,6 +514,7 @@ export class World {
     this.time += dt;
     this.explosionsThisStep = 0;
     if (this.aegisPulse > 0) this.aegisPulse = Math.max(0, this.aegisPulse - dt);
+    if (this.blaze > 0) this.blaze = Math.max(0, this.blaze - dt);
     // Headless runs never consume events; keep the flat arrays bounded.
     if (this.events.kills.length > 8192 || this.events.damage.length > 8192) this.clearEvents();
 
@@ -562,6 +573,7 @@ export class World {
     e.rerolls = 0;
     e.wraths = 0;
     e.shrinesCharged = 0;
+    e.blazes = 0;
   }
 
   /**
@@ -790,6 +802,7 @@ export class World {
     this.eflash[i] = 0;
     this.eburn[i] = 0;
     this.eburnDps[i] = 0;
+    this.ebrand[i] = 0;
     this.eelite[i] = 0;
     this.eaffix[i] = 0;
     this.etrail[i] = AFFIXES.moltenTrail.interval;
@@ -858,6 +871,7 @@ export class World {
     this.eFree.push(i);
     this.kills++;
     this.events.kills.push(x, y, type);
+    this.addHeatForKill();
     if (boss) {
       this.bossSlot = -1;
       this.state = 'won';
@@ -867,6 +881,17 @@ export class World {
       this.spawnChest(x, y);
     } else if (!this.enogem[i]) {
       this.spawnGem(x, y, def.xp);
+    }
+  }
+
+  /** Kindling Heat: every kill while not blazing stokes heat; full heat starts a Blaze. */
+  private addHeatForKill(): void {
+    if (this.hero.passive !== 'kindling-heat' || this.blaze > 0) return;
+    this.heat += TUNING.pyromancer.heatPerKill * (1 + this.level * TUNING.pyromancer.heatLevelScale);
+    if (this.heat >= 100) {
+      this.heat = 0;
+      this.blaze = TUNING.pyromancer.blazeTime;
+      this.events.blazes++;
     }
   }
 
@@ -971,6 +996,7 @@ export class World {
     for (let k = 0; k < this.aliveList.length; k++) {
       const i = this.aliveList[k];
       if (this.eflash[i] > 0) this.eflash[i] -= dt;
+      if (this.ebrand[i] > 0) this.ebrand[i] = Math.max(0, this.ebrand[i] - dt);
       if (i === this.bossSlot && this.bossHold) continue;
       const type = this.etype[i];
       const def = ENEMIES[type];
@@ -1281,6 +1307,9 @@ export class World {
 
   damageEnemy(i: number, dmg: number, kx = 0, ky = 0, source: DamageSource = 'bolt', bullet = -1, ignoreBigTarget = false): void {
     if (!this.ealive[i]) return;
+    // Cinder Brand is a single multiplier before the boss-only big-target one.
+    const brand = this.ranks['cinder-brand'] ?? 0;
+    if (brand > 0 && this.ebrand[i] > 0) dmg *= 1 + TUNING.pyromancer.brandBonus[brand - 1];
     if (!ignoreBigTarget && i === this.bossSlot) dmg *= TUNING.bigTargetMul[source];
     // A nearby warding elite halves damage from every source; multiple wardings do not stack.
     const wardR2 = AFFIXES.warding.radius * AFFIXES.warding.radius;
@@ -1433,6 +1462,7 @@ export class World {
     this.bpierce[i] = pierce;
     this.blastHit[i] = -1;
     this.bkind[i] = kind;
+    this.bember[i] = 0;
     this.bchain[i] = chain;
     this.bradius[i] = radius;
     this.balive[i] = 1;
@@ -1520,6 +1550,34 @@ export class World {
         this.freeBullet(b);
         continue;
       }
+      // Seeking Embers: turn a live Ember Bolt toward the nearest foe, keeping its speed.
+      const seek = this.bember[b] ? (this.ranks['seeking-embers'] ?? 0) : 0;
+      if (seek > 0) {
+        let target = -1;
+        let bestD = 160 * 160;
+        // Never steer back at the foe just hit (a piercing bolt would loop through it again),
+        // and never lock onto the boss: homing is for clearing the swarm.
+        this.forEachNear(this.bx[b], this.by[b], 160, (i) => {
+          if (!this.ealive[i] || i === this.blastHit[b] || i === this.bossSlot) return;
+          const dx = this.ex[i] - this.bx[b];
+          const dy = this.ey[i] - 10 - this.by[b];
+          const d2 = dx * dx + dy * dy;
+          if (d2 < bestD) {
+            bestD = d2;
+            target = i;
+          }
+        });
+        if (target >= 0) {
+          const speed = Math.hypot(this.bvx[b], this.bvy[b]);
+          const current = Math.atan2(this.bvy[b], this.bvx[b]);
+          const wanted = Math.atan2(this.ey[target] - 10 - this.by[b], this.ex[target] - this.bx[b]);
+          const diff = Math.atan2(Math.sin(wanted - current), Math.cos(wanted - current));
+          const maxTurn = ([3.5, 7][seek - 1] ?? 3.5) * dt;
+          const angle = current + Math.max(-maxTurn, Math.min(maxTurn, diff));
+          this.bvx[b] = Math.cos(angle) * speed;
+          this.bvy[b] = Math.sin(angle) * speed;
+        }
+      }
       const x = (this.bx[b] += this.bvx[b] * dt);
       const y = (this.by[b] += this.bvy[b] * dt);
       const radius = this.bradius[b];
@@ -1539,6 +1597,7 @@ export class World {
       if (hit < 0) continue;
       const source: DamageSource = this.bkind[b] === 0 ? 'bolt' : 'shard';
       this.damageEnemy(hit, this.bdmg[b], this.bvx[b], this.bvy[b], source, b);
+      if (this.bember[b] && (this.ranks['cinder-brand'] ?? 0) > 0) this.ebrand[hit] = 4;
       if (this.bkind[b] === 0) onBoltHit(this, b, hit);
       this.blastHit[b] = hit;
       if (this.bpierce[b] > 0) this.bpierce[b]--;

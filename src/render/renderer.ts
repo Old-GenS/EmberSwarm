@@ -63,6 +63,7 @@ const DASH_GHOST_INTERVAL = 0.04;
 const DASH_GHOST_LIFE = 0.2;
 const CHARGER_LINES = 64;
 const THICKET_SPRITES = 32;
+const BRAND_MARKS = 64;
 const DAMAGE_POOL = 40;
 const DAMAGE_LIFE = 0.6;
 const DAMAGE_RISE = 18;
@@ -200,6 +201,8 @@ export class Renderer {
   private player!: Sprite;
   private playerShadow!: Sprite;
   private aegisRing!: Sprite;
+  private blazeGlow!: Sprite;
+  private brandMarks: Sprite[] = [];
   private board!: Sprite;
   private boardTexes: Record<string, Texture> = {};
   private wisps: { sprite: Sprite; life: number }[] = [];
@@ -576,6 +579,23 @@ export class Renderer {
     this.aegisRing.tint = 0xff7a30;
     this.aegisRing.visible = false;
     this.glowLayer.addChild(this.aegisRing);
+    // Pyromancer Blaze: a warm additive glow under the hero, pulsing gently.
+    this.blazeGlow = new Sprite(this.boltTex);
+    this.blazeGlow.anchor.set(0.5);
+    this.blazeGlow.blendMode = 'add';
+    this.blazeGlow.tint = 0xff9a3a;
+    this.blazeGlow.visible = false;
+    this.glowLayer.addChild(this.blazeGlow);
+    // Cinder Brand marks sit above branded foes; pooled and culled with their enemies.
+    for (let i = 0; i < BRAND_MARKS; i++) {
+      const s = new Sprite(this.boltTex);
+      s.anchor.set(0.5);
+      s.blendMode = 'add';
+      s.tint = 0xff8a3a;
+      s.visible = false;
+      this.fxLayer.addChild(s);
+      this.brandMarks.push(s);
+    }
     for (let i = 0; i < WISPS; i++) {
       const s = new Sprite(this.boltTex);
       s.anchor.set(0.5);
@@ -804,8 +824,10 @@ export class Renderer {
     // Enemies
     for (const g of this.eliteGlows) g.visible = false;
     for (const r of this.wardingRings) r.visible = false;
+    for (const m of this.brandMarks) m.visible = false;
     let glowNext = 0;
     let ringNext = 0;
+    let brandNext = 0;
     for (let i = 0; i < MAX_ENEMIES; i++) {
       const s = this.enemySprites[i];
       const shd = this.enemyShadows[i];
@@ -851,6 +873,13 @@ export class Renderer {
         ring.visible = true;
         ring.position.set(w.ex[i], w.ey[i] - 4);
         ring.scale.set((AFFIXES.warding.radius * 2) / 128);
+      }
+      if (w.ebrand[i] > 0 && brandNext < this.brandMarks.length) {
+        const mark = this.brandMarks[brandNext++];
+        mark.visible = true;
+        mark.position.set(w.ex[i], w.ey[i] - def.height * (elite ? 1.15 : 0.92));
+        mark.scale.set(0.42 + 0.06 * Math.sin(t * 8 + i));
+        mark.alpha = 0.55;
       }
     }
 
@@ -1028,6 +1057,13 @@ export class Renderer {
       this.aegisRing.position.set(w.px, w.py);
       this.aegisRing.scale.set((r * 2) / 128);
       this.aegisRing.alpha = 0.22 + 0.38 * k;
+    }
+    const blazing = w.blaze > 0 && w.state !== 'dead';
+    this.blazeGlow.visible = blazing;
+    if (blazing) {
+      this.blazeGlow.position.set(w.px, w.py - 16);
+      this.blazeGlow.scale.set(3 + 0.3 * Math.sin(t * 7));
+      this.blazeGlow.alpha = 0.4 + 0.12 * Math.sin(t * 5.5);
     }
 
     // Dash afterimages: a trail of the baked white silhouette, tinted ember gold.

@@ -96,10 +96,11 @@ export function meteorCount(w: World): number {
   return BELL.count + (r >= 2 ? 1 : 0) + (r >= 5 ? 1 : 0) + ((w.ranks['last-rite'] ?? 0) > 0 ? 1 : 0);
 }
 
-/** Ember Bolt damage after weapon rank and global damage multiplier. */
+/** Ember Bolt damage after weapon rank, Seeking Embers rank 2 and global damage multiplier. */
 export function emberBoltDamage(w: World): number {
   const r = w.ranks['ember-bolt'] ?? 1;
-  return EMBER_BOLT.damage * (r >= 3 ? 1.3 : 1) * w.stats.damageMul;
+  const seeking = (w.ranks['seeking-embers'] ?? 0) >= 2 ? 1.2 : 1;
+  return EMBER_BOLT.damage * (r >= 3 ? 1.3 : 1) * seeking * w.stats.damageMul;
 }
 
 interface OrbitParams {
@@ -241,6 +242,21 @@ export function pyreExplode(w: World, x: number, y: number): void {
 export function onEnemyKilled(w: World, i: number, source: string, bullet: number): void {
   const x = w.ex[i];
   const y = w.ey[i];
+  // Sunfall: every 5th kill by a live Ember Bolt calls a meteor on the corpse.
+  if (
+    source === 'bolt' &&
+    (w.ranks['sunfall'] ?? 0) > 0 &&
+    bullet >= 0 &&
+    w.balive[bullet] &&
+    w.bember[bullet] &&
+    w.bkind[bullet] === 0
+  ) {
+    w.sunfallKills++;
+    if (w.sunfallKills >= 5) {
+      w.sunfallKills = 0;
+      w.spawnMeteor(x, y);
+    }
+  }
   if (source === 'burn') w.spawnBurnPatch(x, y);
   if (source === 'meteor' && (w.ranks['last-rite'] ?? 0) > 0) {
     // Every meteor kill erupts as pyre does, ignoring the pyre chance.
@@ -427,10 +443,13 @@ function fireAegis(w: World): void {
 /** One fixed step of all weapon behaviour. No-ops entirely when weapons are off. */
 export function updateWeapons(w: World, dt: number): void {
   if (!w.weaponsEnabled) return;
-  for (let k = 0; k < w.aliveList.length; k++) { const i = w.aliveList[k]; if (w.ehitCd[i] > 0) w.ehitCd[i] -= dt; }
-  for (let k = 0; k < w.orbitCd.length; k++) if (w.orbitCd[k] > 0) w.orbitCd[k] -= dt;
+  // Blaze speeds every cooldown timer in this function rather than changing the
+  // cooldowns it sets; deterministic and easy to reason about.
+  const wdt = w.blaze > 0 ? dt / TUNING.pyromancer.blazeCooldownMul : dt;
+  for (let k = 0; k < w.aliveList.length; k++) { const i = w.aliveList[k]; if (w.ehitCd[i] > 0) w.ehitCd[i] -= wdt; }
+  for (let k = 0; k < w.orbitCd.length; k++) if (w.orbitCd[k] > 0) w.orbitCd[k] -= wdt;
 
-  w.aegisCooldown -= dt;
+  w.aegisCooldown -= wdt;
   if (w.aegisCooldown <= 0) {
     const ar = w.ranks['ember-aegis'] ?? 0;
     if (ar > 0) {
@@ -438,7 +457,7 @@ export function updateWeapons(w: World, dt: number): void {
       fireAegis(w);
     }
   }
-  w.slashCooldown -= dt;
+  w.slashCooldown -= wdt;
   if (w.slashCooldown <= 0) {
     const sr = w.ranks['shade-arc'] ?? 0;
     if (sr > 0) {
@@ -446,7 +465,7 @@ export function updateWeapons(w: World, dt: number): void {
       fireShadeArc(w);
     }
   }
-  w.lanceCooldown -= dt;
+  w.lanceCooldown -= wdt;
   if (w.lanceCooldown <= 0) {
     const lr = w.ranks['ember-lance'] ?? 0;
     if (lr > 0) {
@@ -454,7 +473,7 @@ export function updateWeapons(w: World, dt: number): void {
       fireLance(w);
     }
   }
-  w.bellCooldown -= dt;
+  w.bellCooldown -= wdt;
   if (w.bellCooldown <= 0) {
     const br = w.ranks['brimstone-bell'] ?? 0;
     if (br > 0) {
@@ -465,7 +484,7 @@ export function updateWeapons(w: World, dt: number): void {
 
   // Only heroes who own Ember Bolt fire it (the Shadowblade starts without it).
   const r = w.ranks['ember-bolt'] ?? 0;
-  w.boltCooldown -= dt;
+  w.boltCooldown -= wdt;
   if (r > 0 && w.boltCooldown <= 0) {
     const target = w.nearestEnemy(EMBER_BOLT.range);
     if (target >= 0) {
@@ -476,7 +495,7 @@ export function updateWeapons(w: World, dt: number): void {
       const fork = w.ranks['forked-flame'] ?? 0;
       for (let k = 0; k < n; k++) {
         const a = base + (k - (n - 1) / 2) * EMBER_BOLT.spread;
-        w.spawnBullet(
+        const b = w.spawnBullet(
           w.px,
           w.py - 18,
           Math.cos(a) * EMBER_BOLT.speed,
@@ -487,11 +506,12 @@ export function updateWeapons(w: World, dt: number): void {
           0,
           fork,
         );
+        if (b >= 0) w.bember[b] = 1;
       }
       w.events.shots += n;
     }
   }
 
   fireOrbit(w);
-  fireNova(w, dt);
+  fireNova(w, wdt);
 }

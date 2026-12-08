@@ -59,6 +59,11 @@ specific mechanics wholesale.
 - The Shadowblade **has two dash charges**: he can dash twice in a row, and one charge refills at a
   time on his normal dash cooldown.
 - The Warden (tank) has one Shield Charge, Ember Aegis and Wrath (2026-12-07).
+- **Hero kits (2026-12-07):** every hero gets a passive, a signature weapon, two behaviour-changing
+  hero modifiers, one hero resonance and a ban list on top of the shared pool; built one hero per
+  run, the others byte-identical. A focused build path's core leaves out the hero's starting weapon
+  (otherwise the focused danger bot commits to that path in every run), and homing never targets the
+  foe it just hit or the boss.
 - A **Build screen** on pause shows the run's choices.
 - **Realm difficulty rises (2026-12-06):** the Whisperwood is meant to be harder than the Ashen
   Reach (owner-approved). Tune each realm to its own, stricter bar; do not flatten realm 2 to
@@ -74,8 +79,9 @@ The first prototype milestone is done and well past it: M1 (harness and tuning),
 enemy behaviours, elite affixes), M3 (reroll/banish/skip, relics, pacts) and M4's hero system with
 the Shadowblade are on `main`, and M5 The Whisperwood (#14) is implemented as realm 2. Open:
 Shadowblade balance and bot paths (#21), bots choosing relics (relic balance is unmeasured), the
-name (#15). Balance on seeds 1–20 for the Pyromancer: 8 of 11 targets; the misses (T3 skilled win
-rate, T6 path spread, T8 resonance timing) sit near their edges and swing with the seed set.
+name (#15). Balance on seeds 1–20 for the Pyromancer after the hero kit: 8 of 11 targets (T2 boss
+reach, T6 path spread and T8 resonance timing miss); the Whisperwood no longer measures harder than
+the Ashen Reach for her (see `docs/BALANCE.md`).
 
 ## Tech
 
@@ -94,8 +100,8 @@ rate, T6 path spread, T8 resonance timing) sit near their edges and swing with t
   dash charges/state and invulnerability, enemies, six enemy behaviours — charger telegraph/dash, caster
   fan, bomber fuse, crawler ground patches, clot split, rooter circle — bullets, enemy shots, circle/
   cone/line hazards, chests,
-  burn, meteors, burning patches, elite affixes (haste, molten trail, warding aura, death nova),
-  XP gems (nearby unpulled embers merge every 0.5 s, preserving value), level-ups (reroll/banish/skip charges and the banished list), chest relic choices
+  burn, meteors, burning patches, Cinder Brand marks, elite affixes (haste, molten trail, warding
+  aura, death nova), Kindling Heat into Blaze and the Sunfall kill counter, XP gems (nearby unpulled embers merge every 0.5 s, preserving value), level-ups (reroll/banish/skip charges and the banished list), chest relic choices
   (`chest` run state, owned `relics`, boon/cost effects), optional pre-run `pacts` with their
   burdens and boons (including the player's `armour` stat), `won`), `weapons.ts` (Ember Bolt, Ember Lance,
   Brimstone Bell, Cinder Orbit, Ash Nova, Shade Arc, Ember Aegis,
@@ -103,11 +109,12 @@ rate, T6 path spread, T8 resonance timing) sit near their edges and swing with t
   `src/content/waves.ts` (per-realm 10-minute phase tables and one shared schedule with
   realm-counterpart enemies, rings/elites with rolled affixes/lull/boss),
   `boss.ts` (Molten Warden cleave/eruption/furnace; Pale Stag rush/stampede/grace), `upgrades.ts` (weapons, modifiers, stat
-  boons, resonances; offers exclude banished ids), `rng.ts` (seeded; the sim never uses `Math.random` or the clock), `bot.ts`
+  boons, resonances; offers exclude banished ids and the hero's `bannedUpgrades`), `rng.ts` (seeded; the sim never uses `Math.random` or the clock), `bot.ts`
   (still/kiter/skilled bots, where the skilled bot engages the boss, avoids line hazards, adds a
   mild thicket cost, routes embers and spends the dash, and closes to melee range and discounts
   crowds when the hero starts with Shade Arc or Ember Aegis; `BOTS`,
-  `BOT_PRIORITY`, per-hero build paths (`arc-nova`/`arc-orbit` for the Shadowblade,
+  `BOT_PRIORITY`, per-hero build paths (`orbit-chain`/`nova-burn`/`splinter-pyre`/`lance-bell`/
+  `bolt-sunfall` for the Pyromancer, `arc-nova`/`arc-orbit` for the Shadowblade,
   `aegis-nova`/`aegis-orbit` for the Warden) and the
   committed `focused` draft used by danger runs; `chestPick` always takes the chest's level-up). `world.ts` also
   carries the read-only run counters `spawned`, `damageTaken` and `lastHurtBy`, plus the
@@ -133,22 +140,27 @@ rate, T6 path spread, T8 resonance timing) sit near their edges and swing with t
   blockers), 1–10-piece blocker formations (cluster, line with a gap, ring with entrances), blocker
   collisions and enemy steering, shrine charging/buffs, and thickets that slow bodies (never block
   them).
-- `src/content/defs.ts` — heroes (Pyromancer, the Shadowblade with its Shade Arc, Umbral Step and
-  offer lean, and the Warden with its Ember Aegis, Bulwark passive and offer lean), enemies with a
+- `src/content/defs.ts` — heroes (the Pyromancer with Ember Bolt, Kindling Heat, Seeking Embers,
+  Cinder Brand and Sunfall; the Shadowblade with its Shade Arc, Umbral Step and offer lean; and the
+  Warden with its Ember Aegis, Bulwark passive and offer lean), each with a `bannedUpgrades` list
+  that offer rolls skip, enemies with a
   `behaviour` field (the Ashen roster plus the Whisperwood's spore
   mote, grey wolf, thornspitter, hollow treant, spore bloater and Pale Stag), dash/imp-spit/charger/
   caster/bomber/crawler/clot/rooter constants, elite affix and elite-health constants (pure data).
 - `src/content/tuning.ts` — the first-pass balance knobs (XP curve, magnet, offer weighting, phase
   rate/hp multipliers, both bosses' hp, player-facing enemy damage multiplier, thicket slow, big-
-  target damage multipliers, the Shadowblade's melee group: arc damage/radius, dash cut,
-  slash-kill healing and max health, and the Warden's tank group: speed, health, armour, aegis,
-  Wrath and Shield Charge), each with its allowed range in a comment.
+  target damage multipliers, the Pyromancer's heat group: heat per kill and level scaling, Blaze
+  time/cooldown and Cinder Brand bonuses, the Shadowblade's melee group: arc damage/radius, dash
+  cut, slash-kill healing and max health, and the Warden's tank group: speed, health, armour,
+  aegis, Wrath and Shield Charge), each with its allowed range in a comment.
 - `src/render/` — PixiJS 8: `bake.ts` bakes every texture once at load (downscaled units, white
   hit-flash silhouettes, shadows, orbs, gem, ring, enemy shot, hazard circle/cone, tileable ground);
   `renderer.ts` mirrors sim slots onto pooled sprites each frame (transforms and texture swaps only)
   including orbit embers, novas, slash arcs, telegraphs, boss, bright relic chests, off-screen edge
   arrows for chests (gold) and live elites (red), charger lines, enemy ground patches, elite affix
-  glows/warding auras, hero mounts (`MOUNTS`: the Shadowblade's blade-board with a violet wisp trail, the Warden's floating sun-sigil dais (`warden-dais.webp`, Krea) with gold embers),
+  glows/warding auras, the Pyromancer's Blaze glow and Cinder Brand marks, hero mounts (`MOUNTS`:
+  the Shadowblade's blade-board with a violet wisp trail, the Warden's floating sun-sigil dais
+  (`warden-dais.webp`, Krea) with gold embers),
   and map-object sprites (blocker formations, shrine altars and their charge rings, a dot arc that fills while charging, a swelling spirit flame and a capture burst). Brimstone Bell meteors use a dedicated falling gold meteor with a trail and an impact burst that the effects budget never fades.
   Ember tiers by value (small ember, gold, glowing white-hot), enemy shots drawn above player fx
   with a dark rim, an effects budget that fades/shrinks player fx above 40 visible, and pooled
@@ -156,7 +168,7 @@ rate, T6 path spread, T8 resonance timing) sit near their edges and swing with t
 - `src/input/input.ts` — keyboard (WASD/arrows, Space/Shift dash) + floating joystick + touch dash
   button. `src/ui/hud.ts` + `index.html` +
   `src/style.css` — DOM HUD, kind-tagged level-up cards (click or 1–3), reroll/banish/skip buttons
-  (R/B/X, Escape cancels banish mode; held keys and keys pressed in the first 0.3 s are ignored), chest relic-choice overlay (click or 1–3), relic pills under
+  (R/B/X, Escape cancels banish mode; held keys and keys pressed in the first 0.3 s are ignored), chest relic-choice overlay (click or 1–3), the Pyromancer's heat/Blaze bar, relic pills under
   the HP bar and the full Build screen on pause (hero, upgrades grouped with rank pips and
   current-rank text, relics, pacts, stats), banners, boss bar, dash
   cooldown ring/pips, pause
@@ -198,9 +210,10 @@ Commands:
   reroll, banish, skip, chest rerolls and chest choice, plus Glass Ember, Hollow Crown, Wick of
   Haste, Martyr's Bell and Thorned Crown, the five pacts' burdens and boons, shade-arc,
   umbral-step, shadowblade-heal, aegis, wrath, shield-charge, thornguard, warden-identity,
-  hero offer weights, Pyromancer parity, gem merging, object placement, districts,
+  hero offer weights, Pyromancer parity, kindling-heat, seeking-embers, cinder-brand, sunfall,
+  hero bans, gem merging, object placement, districts,
   blocker/player/enemy/shot collisions, formations, shrine buffs, realm defaults/unlocks, the rooter,
-  line hazards, thicket slow, the Pale Stag, a Whisperwood run and the dev helpers; prints 73 lines.
+  line hazards, thicket slow, the Pale Stag, a Whisperwood run and the dev helpers; prints 78 lines.
 - `npm test` = `npm run sim && npm run check:mechanics`.
 - `npm run balance`: headless balance harness. Flags `--seeds N` (default 20), `--seed-start N`
   (default 1; seeds are `N .. N+seeds-1`), `--jobs N` (default `min(4, cpus)`), `--hero ID`
@@ -208,7 +221,8 @@ Commands:
   (default `balance-report/latest.json`; HTML beside it),
   `--compare FILE` (previous JSON: per-target deltas + `identical`), `--strict` (exit 1 on any
   failing target). Matrix: danger (`still`/`kiter`/`skilled`, `focused` picks, god off) and build
-  power (`skilled`, `orbit-chain`/`nova-burn`/`splinter-pyre`/`stats`/`lance-bell`, god on). Reports T1–T11
+  power (`skilled`, `orbit-chain`/`nova-burn`/`splinter-pyre`/`stats`/`lance-bell`/`bolt-sunfall`,
+  god on). Reports T1–T11
   PASS/FAIL with survival, swarm, boss-duration, levelling-pace and resonance charts. T9/T10 check
   the god-mode levelling curve at minutes 6 and 10; T11 requires every path's median boss kill ≥ 45 s.
   Failing targets are expected findings, not something to fix by bending the game.
