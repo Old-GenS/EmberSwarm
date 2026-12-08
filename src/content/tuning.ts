@@ -42,6 +42,8 @@ export const TUNING = {
     lance: 2,
     meteor: 2,
     slash: 0.5,
+    /** Afterimage and Crescent wave damage against the boss. allowed range 0.5–2.0. */
+    shade: 0.5,
     thorns: 0.75,
     cleave: 0.5,
     ward: 0.5,
@@ -77,6 +79,14 @@ export const TUNING = {
     healCapPerSec: 2,
     /** Shadowblade starting max health. allowed range 100–130. */
     maxHp: 115,
+    /** Umbral Step dash cut damage × (1 + level × this). allowed range 0–0.06. */
+    dashCutLevelScale: 0.005,
+    /** Afterimage cut damage before the global damage multiplier. allowed range 10–30. */
+    afterimageDamage: 18,
+    /** Crescent wave base damage before rank and global multipliers. allowed range 6–20. */
+    crescentDamage: 12,
+    /** Cinder Orbit damage multiplier while Eclipse is owned. allowed range 1.2–2.0. */
+    eclipseMul: 1.6,
   },
   /** Pyromancer Kindling Heat / Cinder Brand knobs. Each allowed range is enforced by review, not code. */
   pyromancer: {

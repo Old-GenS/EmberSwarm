@@ -192,7 +192,8 @@ const BUILD_GROUPS: { kind: UpgradeDef['kind']; label: string }[] = [
 const HERO_PASSIVES: Record<string, string> = {
   'kindling-heat':
     'Kindling Heat — kills build heat (faster as you level); at full heat, Blaze: weapons fire faster for a few seconds',
-  'umbral-step': 'Umbral Step — two dash charges (press Space twice); dash cooldown ×0.6; dashing through foes cuts them',
+  'umbral-step':
+    'Umbral Step — two dash charges (press Space twice); dash cooldown ×0.6; dashing through foes cuts them; the cut grows with level',
   bulwark:
     'Bulwark — taking damage fills Wrath; at full, a shockwave blasts foes away. Dash is a Shield Charge that hits and shoves foes aside',
 };

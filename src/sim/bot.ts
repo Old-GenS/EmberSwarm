@@ -583,6 +583,7 @@ export type PickId =
   | 'lance-bell'
   | 'arc-nova'
   | 'arc-orbit'
+  | 'arc-eclipse'
   | 'cleave-ward'
   | 'cleave-nova'
   | 'bolt-sunfall';
@@ -641,6 +642,8 @@ const PATH_PRIORITY: Record<PathId, string[]> = {
     'shade-arc',
     'ash-nova',
     'kindled-wounds',
+    'afterimage',
+    'crescent',
     'cinderfall',
     'pyre',
     'kindling',
@@ -653,12 +656,26 @@ const PATH_PRIORITY: Record<PathId, string[]> = {
     'shade-arc',
     'cinder-orbit',
     'forked-flame',
+    'afterimage',
+    'crescent',
     'kindled-wounds',
     'kindling',
     'quickflame',
     'wide-ash',
     'ember-heart',
     'ashwalker',
+  ],
+  'arc-eclipse': [
+    'eclipse',
+    'shade-arc',
+    'crescent',
+    'afterimage',
+    'cinder-orbit',
+    'kindled-wounds',
+    'kindling',
+    'quickflame',
+    'wide-ash',
+    'ember-heart',
   ],
   'cleave-ward': [
     'sun-bastion',
@@ -718,7 +735,7 @@ const PATH_PRIORITY: Record<PathId, string[]> = {
 
 /** The focused policy commits to one build path, the way a player drafts. */
 const PYRO_FOCUSED_PATHS: FocusedPath[] = ['orbit-chain', 'nova-burn', 'splinter-pyre', 'lance-bell', 'bolt-sunfall'];
-const SHADOWBLADE_FOCUSED_PATHS: FocusedPath[] = ['arc-nova', 'arc-orbit'];
+const SHADOWBLADE_FOCUSED_PATHS: FocusedPath[] = ['arc-nova', 'arc-orbit', 'arc-eclipse'];
 const WARDEN_FOCUSED_PATHS: FocusedPath[] = ['cleave-ward', 'cleave-nova'];
 
 /** The hero's start weapon decides the melee build paths (no hero-id checks). */
@@ -736,8 +753,9 @@ const PATH_CORE: Record<FocusedPath, string[]> = {
   'nova-burn': ['ash-nova', 'kindled-wounds', 'funeral-pyre'],
   'splinter-pyre': ['splinter', 'pyre', 'cascading-ruin'],
   'lance-bell': ['ember-lance', 'brimstone-bell', 'dawn-lance', 'last-rite'],
-  'arc-nova': ['shade-arc', 'ash-nova', 'kindled-wounds', 'funeral-pyre'],
-  'arc-orbit': ['shade-arc', 'cinder-orbit', 'forked-flame', 'wheel-of-cinders'],
+  'arc-nova': ['ash-nova', 'kindled-wounds', 'funeral-pyre'],
+  'arc-orbit': ['cinder-orbit', 'forked-flame', 'wheel-of-cinders'],
+  'arc-eclipse': ['afterimage', 'crescent', 'cinder-orbit', 'eclipse'],
   'cleave-ward': ['sun-ward', 'thornguard', 'iron-wrath', 'sun-bastion'],
   'cleave-nova': ['ash-nova', 'kindled-wounds', 'funeral-pyre'],
   // The starting Ember Bolt is left out of the core so the focused draft does not commit to this

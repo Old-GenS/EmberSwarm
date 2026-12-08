@@ -32,6 +32,8 @@ export const STEP = 1 / 60;
 export const MAX_ENEMIES = 1024;
 export const MAX_BULLETS = 512;
 export const MAX_THRUSTS = 16;
+export const MAX_AFTERIMAGES = 8;
+export const MAX_CRESCENTS = 8;
 export const MAX_GEMS = 1024;
 export const MAX_ENEMY_SHOTS = 256;
 export const MAX_HAZARDS = 32;
@@ -59,6 +61,7 @@ export type DamageSource =
   | 'lance'
   | 'meteor'
   | 'slash'
+  | 'shade'
   | 'thorns'
   | 'cleave'
   | 'ward'
@@ -118,6 +121,7 @@ export interface SimEvents {
   novas: number[]; // flat [x, y, r, ...]
   slashes: number[]; // flat [x, y, angle, radius, arc, ...]
   damage: number[]; // flat [enemySlot, amount, ...] per hit
+  shades: number; // Afterimage cuts and Crescent waves
   hazardHits: number[]; // flat [x, y, r, ...]
   meteors: number[]; // flat [x, y, r, ...] per impact
   banners: string[];
@@ -338,6 +342,29 @@ export class World {
   private thitList = new Int32Array(MAX_THRUSTS * 64);
   private tFree: number[] = [];
 
+  // Afterimage shade cuts: recorded at a dash's start, triggered 0.25 s later.
+  aiX = new Float32Array(MAX_AFTERIMAGES);
+  aiY = new Float32Array(MAX_AFTERIMAGES);
+  aiTimer = new Float32Array(MAX_AFTERIMAGES);
+  aiRadius = new Float32Array(MAX_AFTERIMAGES);
+  aiDamage = new Float32Array(MAX_AFTERIMAGES);
+  aiSecond = new Uint8Array(MAX_AFTERIMAGES);
+  aialive = new Uint8Array(MAX_AFTERIMAGES);
+  private aiFree: number[] = [];
+
+  // Crescent waves: travel from the Shade Arc swing, hitting each foe once.
+  cwx = new Float32Array(MAX_CRESCENTS);
+  cwy = new Float32Array(MAX_CRESCENTS);
+  cwdx = new Float32Array(MAX_CRESCENTS);
+  cwdy = new Float32Array(MAX_CRESCENTS);
+  cwlife = new Float32Array(MAX_CRESCENTS);
+  cwmax = new Float32Array(MAX_CRESCENTS);
+  cwdmg = new Float32Array(MAX_CRESCENTS);
+  cwalive = new Uint8Array(MAX_CRESCENTS);
+  private cwHitCount = new Uint8Array(MAX_CRESCENTS);
+  private cwHitList = new Int32Array(MAX_CRESCENTS * 64);
+  private cwFree: number[] = [];
+
   // Brimstone Bell meteors: land at the call-time position after 0.5 s.
   mx = new Float32Array(MAX_METEORS);
   my = new Float32Array(MAX_METEORS);
@@ -434,6 +461,7 @@ export class World {
     novas: [],
     slashes: [],
     damage: [],
+    shades: 0,
     hazardHits: [],
     meteors: [],
     banners: [],
@@ -498,6 +526,8 @@ export class World {
     for (let i = MAX_ENEMIES - 1; i >= 0; i--) this.eFree.push(i);
     for (let i = MAX_BULLETS - 1; i >= 0; i--) this.bFree.push(i);
     for (let i = MAX_THRUSTS - 1; i >= 0; i--) this.tFree.push(i);
+    for (let i = MAX_AFTERIMAGES - 1; i >= 0; i--) this.aiFree.push(i);
+    for (let i = MAX_CRESCENTS - 1; i >= 0; i--) this.cwFree.push(i);
     for (let i = MAX_ENEMY_SHOTS - 1; i >= 0; i--) this.sFree.push(i);
     for (let i = MAX_GEMS - 1; i >= 0; i--) this.gFree.push(i);
     for (let i = MAX_CHESTS - 1; i >= 0; i--) this.cFree.push(i);
@@ -545,6 +575,8 @@ export class World {
     this.updateMeteors(dt);
     this.updatePatches(dt);
     updateWeapons(this, dt);
+    this.updateAfterimages(dt);
+    this.updateCrescentWaves(dt);
     this.moveBullets(dt);
     this.updateThrusts(dt);
     this.updateEnemyShots(dt);
@@ -571,6 +603,7 @@ export class World {
     e.novas.length = 0;
     e.slashes.length = 0;
     e.damage.length = 0;
+    e.shades = 0;
     e.hazardHits.length = 0;
     e.meteors.length = 0;
     e.banners.length = 0;
@@ -656,6 +689,7 @@ export class World {
       if (this.dashCooldown <= 0) this.dashCooldown = DASH.cooldown * this.dashCooldownMul;
       this.dashTrailAcc = 0;
       this.dashHit.clear();
+      this.recordAfterimage();
       this.events.dashes++;
     }
 
@@ -709,7 +743,106 @@ export class World {
       const dy = this.ey[i] - this.py;
       if (dx * dx + dy * dy > 24 * 24) continue;
       this.dashHit.add(i);
-      this.damageEnemy(i, TUNING.shadowblade.dashCutDamage * this.stats.damageMul, 0, 0, 'slash');
+      const cut =
+        TUNING.shadowblade.dashCutDamage *
+        (1 + this.level * TUNING.shadowblade.dashCutLevelScale) *
+        this.stats.damageMul;
+      this.damageEnemy(i, cut, 0, 0, 'slash');
+    }
+  }
+
+  /** Afterimage: lay a shade at the dash start that cuts 0.25 s later (rank 2 twice, wider). */
+  private recordAfterimage(): void {
+    const rank = this.ranks['afterimage'] ?? 0;
+    if (rank <= 0) return;
+    const i = this.aiFree.pop();
+    if (i === undefined) return;
+    this.aiX[i] = this.px;
+    this.aiY[i] = this.py;
+    this.aiTimer[i] = 0.25;
+    this.aiRadius[i] = rank >= 2 ? 90 : 70;
+    this.aiDamage[i] = TUNING.shadowblade.afterimageDamage * this.stats.damageMul;
+    this.aiSecond[i] = rank >= 2 ? 1 : 0;
+    this.aialive[i] = 1;
+  }
+
+  private updateAfterimages(dt: number): void {
+    for (let i = 0; i < MAX_AFTERIMAGES; i++) {
+      if (!this.aialive[i]) continue;
+      this.aiTimer[i] -= dt;
+      if (this.aiTimer[i] > 0) continue;
+      const x = this.aiX[i];
+      const y = this.aiY[i];
+      const r = this.aiRadius[i];
+      const dmg = this.aiDamage[i];
+      this.events.slashes.push(x, y, 0, r, Math.PI * 2);
+      this.events.shades++;
+      this.forEachNear(x, y, r, (j) => {
+        if (!this.ealive[j]) return;
+        const dx = this.ex[j] - x;
+        const dy = this.ey[j] - 10 - y;
+        if (dx * dx + dy * dy < r * r) this.damageEnemy(j, dmg, 0, 0, 'shade');
+      });
+      if (this.aiSecond[i] > 0) {
+        this.aiSecond[i] = 0;
+        this.aiTimer[i] = 0.25;
+      } else {
+        this.aialive[i] = 0;
+        this.aiFree.push(i);
+      }
+    }
+  }
+
+  /** Spawn the Crescent wave from a Shade Arc swing. Returns its slot or -1. */
+  spawnCrescentWave(x: number, y: number, dx: number, dy: number): number {
+    const rank = this.ranks['crescent'] ?? 0;
+    if (rank <= 0) return -1;
+    const i = this.cwFree.pop();
+    if (i === undefined) return -1;
+    this.cwx[i] = x;
+    this.cwy[i] = y;
+    this.cwdx[i] = dx;
+    this.cwdy[i] = dy;
+    this.cwlife[i] = this.cwmax[i] = [0.35, 0.5, 0.5][rank - 1] ?? 0.35;
+    this.cwdmg[i] = TUNING.shadowblade.crescentDamage * ([1, 1, 2][rank - 1] ?? 1) * this.stats.damageMul;
+    this.cwHitCount[i] = 0;
+    this.cwalive[i] = 1;
+    this.events.shades++;
+    return i;
+  }
+
+  private updateCrescentWaves(dt: number): void {
+    const half = 30;
+    for (let i = 0; i < MAX_CRESCENTS; i++) {
+      if (!this.cwalive[i]) continue;
+      const ox = this.cwx[i];
+      const oy = this.cwy[i];
+      const dx = this.cwdx[i];
+      const dy = this.cwdy[i];
+      const step = 420 * dt;
+      const nx = (this.cwx[i] = ox + dx * step);
+      const ny = (this.cwy[i] = oy + dy * step);
+      this.cwlife[i] -= dt;
+      this.forEachNear(nx, ny, half + 40, (j) => {
+        if (!this.ealive[j]) return;
+        const count = this.cwHitCount[i];
+        for (let k = 0; k < count; k++) if (this.cwHitList[i * 64 + k] === j) return;
+        if (count >= 64) return;
+        const bx = this.ex[j] - ox;
+        const by = this.ey[j] - 10 - oy;
+        const proj = Math.max(0, Math.min(step, bx * dx + by * dy));
+        const px = bx - dx * proj;
+        const py = by - dy * proj;
+        const r = half + this.erad[j];
+        if (px * px + py * py >= r * r) return;
+        this.cwHitList[i * 64 + count] = j;
+        this.cwHitCount[i] = count + 1;
+        this.damageEnemy(j, this.cwdmg[i], 0, 0, 'shade');
+      });
+      if (this.cwlife[i] <= 0) {
+        this.cwalive[i] = 0;
+        this.cwFree.push(i);
+      }
     }
   }
 

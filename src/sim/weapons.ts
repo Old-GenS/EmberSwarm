@@ -127,7 +127,11 @@ function orbitParams(w: World): OrbitParams {
   return {
     count,
     radius: (r >= 4 ? ORBIT.wideRadius : ORBIT.radius) * w.stats.areaMul,
-    damage: ORBIT.damage * (r >= 3 ? 1.4 : 1) * w.stats.damageMul,
+    damage:
+      ORBIT.damage *
+      (r >= 3 ? 1.4 : 1) *
+      ((w.ranks['eclipse'] ?? 0) > 0 ? TUNING.shadowblade.eclipseMul : 1) *
+      w.stats.damageMul,
     angular: ORBIT.angular * (r >= 5 ? 1.3 : 1),
     active: true,
   };
@@ -404,6 +408,7 @@ function fireShadeArc(w: World): void {
   w.events.slashes.push(w.px, w.py, dir, radius, arc);
   const cos = Math.cos(dir);
   const sin = Math.sin(dir);
+  w.spawnCrescentWave(w.px, w.py - 12, cos, sin);
   w.forEachNear(w.px, w.py, radius, (i) => {
     if (!w.ealive[i]) return;
     const dx = w.ex[i] - w.px;

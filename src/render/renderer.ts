@@ -8,6 +8,7 @@ import { LANCE, orbitPositions, meteorRadius } from '../sim/weapons';
 import {
   MAX_BULLETS,
   MAX_CHESTS,
+  MAX_CRESCENTS,
   MAX_ENEMIES,
   MAX_ENEMY_PATCHES,
   MAX_ENEMY_SHOTS,
@@ -185,6 +186,7 @@ export class Renderer {
   private chargerLines: Sprite[] = [];
   private orbitSprites: Sprite[] = [];
   private orbitBuf = new Float32Array(ORBIT_SPRITES * 2);
+  private crescentSprites: Sprite[] = [];
   private fx: Fx[] = [];
   private ghosts: Ghost[] = [];
   private ghostNext = 0;
@@ -545,6 +547,15 @@ export class Renderer {
       s.visible = false;
       this.bulletLayer.addChild(s);
       this.orbitSprites.push(s);
+    }
+    for (let i = 0; i < MAX_CRESCENTS; i++) {
+      const s = new Sprite(this.slashTex);
+      s.anchor.set(0.5);
+      s.blendMode = 'add';
+      s.tint = 0x9a5cff;
+      s.visible = false;
+      this.fxLayer.addChild(s);
+      this.crescentSprites.push(s);
     }
     for (let i = 0; i < 8; i++) {
       const s = new Sprite(this.ringTex);
@@ -1124,8 +1135,9 @@ export class Renderer {
       g.sprite.alpha = 0.5 * (g.life / g.max);
     }
 
-    // Orbit embers
+    // Orbit embers; with Eclipse they read as violet shadow blades stretched along their motion.
     const on = orbitPositions(w, this.orbitBuf);
+    const eclipse = (w.ranks['eclipse'] ?? 0) > 0;
     for (let k = 0; k < ORBIT_SPRITES; k++) {
       const s = this.orbitSprites[k];
       if (k >= on) {
@@ -1134,7 +1146,31 @@ export class Renderer {
       }
       s.visible = true;
       s.position.set(this.orbitBuf[k * 2], this.orbitBuf[k * 2 + 1]);
-      s.scale.set(1.1);
+      if (eclipse) {
+        const a = Math.atan2(this.orbitBuf[k * 2 + 1] - (w.py - 18), this.orbitBuf[k * 2] - w.px);
+        s.rotation = a + Math.PI / 2;
+        s.tint = 0x9a5cff;
+        s.scale.set(1.9, 0.65);
+      } else {
+        s.rotation = 0;
+        s.tint = 0xffffff;
+        s.scale.set(1.1);
+      }
+    }
+
+    // Crescent waves: the slash sprite travelling along the swing direction, violet.
+    for (let i = 0; i < MAX_CRESCENTS; i++) {
+      const s = this.crescentSprites[i];
+      if (!w.cwalive[i]) {
+        s.visible = false;
+        continue;
+      }
+      s.visible = true;
+      s.position.set(w.cwx[i], w.cwy[i]);
+      s.rotation = Math.atan2(w.cwdy[i], w.cwdx[i]);
+      const p = w.cwmax[i] > 0 ? w.cwlife[i] / w.cwmax[i] : 0;
+      s.scale.set(1.45, 1.0);
+      s.alpha = Math.min(1, p * 2) * fxAlpha;
     }
 
     // Bullets: stretched along velocity; shards are smaller.

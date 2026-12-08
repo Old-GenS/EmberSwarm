@@ -1069,8 +1069,105 @@ function umbralStep(): string | null {
     w.step(STILL);
     w.clearEvents();
   }
+  const expected = TUNING.shadowblade.dashCutDamage * (1 + w.level * TUNING.shadowblade.dashCutLevelScale);
   const lost = hp0 - w.ehp[imp];
-  return Math.abs(lost - 20) <= 1e-6 ? null : `imp lost ${lost} hp, expected 20 once`;
+  return Math.abs(lost - expected) <= 1e-3 ? null : `imp lost ${lost} hp, expected ${expected} once`;
+}
+
+function afterimage(): string | null {
+  const w = new World(23, 'shadowblade');
+  w.directorEnabled = false;
+  w.invulnerable = true;
+  w.weaponsEnabled = false;
+  applyUpgrade(w, 'afterimage');
+  const imp = put(w, 0, 100, 30, 0);
+  const hp0 = w.ehp[imp];
+  w.step({ mx: -1, my: 0, dash: true });
+  for (let s = 0; s < 20; s++) {
+    w.step({ mx: -1, my: 0 });
+    w.clearEvents();
+  }
+  const lost = hp0 - w.ehp[imp];
+  const expected = TUNING.shadowblade.afterimageDamage;
+  return Math.abs(lost - expected) <= 1e-6 ? null : `imp lost ${lost} hp from the shade, expected ${expected}`;
+}
+
+function crescent(): string | null {
+  const w = new World(29, 'shadowblade');
+  w.directorEnabled = false;
+  w.invulnerable = true;
+  applyUpgrade(w, 'crescent');
+  applyUpgrade(w, 'crescent');
+  const imp = put(w, 0, 100, 200, 0);
+  const hp0 = w.ehp[imp];
+  for (let s = 0; s < 42; s++) {
+    w.step(STILL);
+    w.clearEvents();
+  }
+  const lost = hp0 - w.ehp[imp];
+  const expected = TUNING.shadowblade.crescentDamage;
+  if (lost < expected - 1e-6) return `imp 200 units ahead lost ${lost.toFixed(2)} hp, expected the wave to deal ${expected}`;
+  return null;
+}
+
+function eclipse(): string | null {
+  const run = (withEclipse: boolean): number => {
+    const w = new World(31, 'shadowblade');
+    w.directorEnabled = false;
+    w.invulnerable = true;
+    w.ranks['shade-arc'] = 0;
+    applyUpgrade(w, 'cinder-orbit');
+    if (withEclipse) applyUpgrade(w, 'eclipse');
+    const imp = put(w, 0, 1000, 64, 0);
+    const hp0 = w.ehp[imp];
+    for (let s = 0; s < 60; s++) {
+      w.step(STILL);
+      w.clearEvents();
+    }
+    return hp0 - w.ehp[imp];
+  };
+  const plain = run(false);
+  const eclipsed = run(true);
+  const ratio = plain > 0 ? eclipsed / plain : 0;
+  return Math.abs(ratio - TUNING.shadowblade.eclipseMul) <= 1e-3
+    ? null
+    : `Eclipse orbit dealt ${ratio.toFixed(3)}× the plain orbit, expected ${TUNING.shadowblade.eclipseMul}×`;
+}
+
+function umbralScale(): string | null {
+  const run = (level: number): number => {
+    const w = new World(37, 'shadowblade');
+    w.directorEnabled = false;
+    w.invulnerable = true;
+    w.weaponsEnabled = false;
+    w.level = level;
+    const imp = put(w, 0, 100, 20, 0);
+    const hp0 = w.ehp[imp];
+    w.step({ mx: 1, my: 0, dash: true });
+    w.step(STILL);
+    return hp0 - w.ehp[imp];
+  };
+  const low = run(1);
+  const high = run(10);
+  const expectedLow = TUNING.shadowblade.dashCutDamage * (1 + 1 * TUNING.shadowblade.dashCutLevelScale);
+  const expectedHigh = TUNING.shadowblade.dashCutDamage * (1 + 10 * TUNING.shadowblade.dashCutLevelScale);
+  if (Math.abs(low - expectedLow) > 1e-3) return `level 1 cut ${low}, expected ${expectedLow}`;
+  if (Math.abs(high - expectedHigh) > 1e-3) return `level 10 cut ${high}, expected ${expectedHigh}`;
+  if (!(high > low)) return `level 10 cut ${high} did not exceed level 1 cut ${low}`;
+  return null;
+}
+
+function shadowbladeBans(): string | null {
+  const w = new World(13, 'shadowblade');
+  w.directorEnabled = false;
+  for (let k = 0; k < 200; k++) {
+    for (const u of rollChoices(w)) {
+      if (u.id === 'long-fuse' || u.id === 'splinter' || u.id === 'dawn-lance') {
+        return `${u.id} was offered to the Shadowblade despite the ban`;
+      }
+    }
+  }
+  return null;
 }
 
 function shadowbladeHeal(): string | null {
@@ -1920,6 +2017,11 @@ const SCENARIOS: [string, () => string | null][] = [  ['chain', chain],
   ['shade-arc', shadeArc],
   ['umbral-step', umbralStep],
   ['shadowblade-heal', shadowbladeHeal],
+  ['afterimage', afterimage],
+  ['crescent', crescent],
+  ['eclipse', eclipse],
+  ['umbral-scale', umbralScale],
+  ['shadowblade-bans', shadowbladeBans],
   ['cleave', cleave],
   ['cleave-slam', cleaveSlam],
   ['sun-ward-block', sunWardBlock],

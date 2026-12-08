@@ -26,6 +26,7 @@ export function buildsFor(hero: string): BuildDef[] {
     return [
       { pick: 'arc-nova', resonance: 'funeral-pyre' },
       { pick: 'arc-orbit', resonance: 'wheel-of-cinders' },
+      { pick: 'arc-eclipse', resonance: 'eclipse' },
       { pick: 'stats', resonance: '' },
     ];
   }

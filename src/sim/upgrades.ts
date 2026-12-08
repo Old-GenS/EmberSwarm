@@ -55,6 +55,30 @@ export const UPGRADES: UpgradeDef[] = [
               : 'Every 0.8 s, a shadow arc cuts the foes in front of you.',
   },
   {
+    id: 'afterimage',
+    name: 'Afterimage',
+    kind: 'modifier',
+    maxRank: 2,
+    hero: 'shadowblade',
+    desc: (r) =>
+      r === 2
+        ? 'The shade slashes twice and wider.'
+        : 'Each dash leaves a shade that slashes once where you started.',
+  },
+  {
+    id: 'crescent',
+    name: 'Crescent',
+    kind: 'modifier',
+    maxRank: 3,
+    hero: 'shadowblade',
+    desc: (r) =>
+      r === 2
+        ? 'The wave travels farther.'
+        : r === 3
+          ? 'The wave cuts twice as hard.'
+          : 'Shade Arc sends a crescent wave forward.',
+  },
+  {
     id: 'sunsteel-cleave',
     name: 'Sunsteel Cleave',
     kind: 'weapon',
@@ -358,6 +382,18 @@ export const UPGRADES: UpgradeDef[] = [
       ['forked-flame', 2],
     ],
     desc: () => 'Lances split into three forking bolts at the tip as they fade.',
+  },
+  {
+    id: 'eclipse',
+    name: 'Eclipse',
+    kind: 'resonance',
+    maxRank: 1,
+    hero: 'shadowblade',
+    requires: [
+      ['shade-arc', 3],
+      ['cinder-orbit', 2],
+    ],
+    desc: () => 'Orbiting embers become shadow blades that cut harder.',
   },
   {
     id: 'sun-bastion',

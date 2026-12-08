@@ -62,7 +62,7 @@ move only these, only inside their ranges.
 | `pyromancer.blazeTime` | 3 | 3–6 | seconds of Blaze at full heat (s) |
 | `pyromancer.blazeCooldownMul` | 0.85 | 0.6–0.85 | weapon cooldown-timer multiplier during Blaze |
 | `pyromancer.brandBonus` | 0.05 / 0.1 / 0.15 | 0.05–0.4 each, increasing | extra damage taken by branded foes per Cinder Brand rank |
-| `bigTargetMul.*` | bolt 0.5, shard 1, orbit 2, slash 0.5, nova 0.5, explosion 1, burn 0.5, lance 2, meteor 2, thorns 0.75, cleave 0.5, ward 0.5, wrath 1, charge 1 | 0.5–2.0 each | damage against the **boss only**, per damage source |
+| `bigTargetMul.*` | bolt 0.5, shard 1, orbit 2, slash 0.5, shade 0.5, nova 0.5, explosion 1, burn 0.5, lance 2, meteor 2, thorns 0.75, cleave 0.5, ward 0.5, wrath 1, charge 1 | 0.5–2.0 each | damage against the **boss only**, per damage source |
 | `shrine.fury` | 1.3 | 1.15–1.3 | Fury shrine damage multiplier |
 | `shrine.haste` | 0.75 | 0.75–0.88 | Haste shrine cooldown multiplier (lower is faster) |
 | `shrine.swift` | 1.25 | 1.1–1.25 | Swift shrine speed multiplier |
@@ -74,7 +74,11 @@ move only these, only inside their ranges.
 | `shadowblade.dashCutDamage` | 20 | 20–45 | Umbral Step dash cut damage |
 | `shadowblade.healPerKill` | 0.5 | 0.5–2 | health restored per slash kill |
 | `shadowblade.healCapPerSec` | 2 | 2–8 | most slash-kill healing per second |
-| `shadowblade.maxHp` | 100 | 100–130 | Shadowblade starting max health |
+| `shadowblade.dashCutLevelScale` | 0.005 | 0–0.06 | Umbral Step dash cut damage × (1 + level × this) |
+| `shadowblade.afterimageDamage` | 18 | 10–30 | Afterimage shade cut damage before the global multiplier |
+| `shadowblade.crescentDamage` | 12 | 6–20 | Crescent wave base damage before rank and global multipliers |
+| `shadowblade.eclipseMul` | 1.6 | 1.2–2.0 | Cinder Orbit damage multiplier while Eclipse is owned |
+| `shadowblade.maxHp` | 115 | 100–130 | Shadowblade starting max health |
 | `warden.speed` | 120 | 110–135 | Warden movement speed |
 | `warden.maxHp` | 165 | 150–220 | Warden starting max health |
 | `warden.armour` | 2 | 1–3 (integer) | Warden armour points |
@@ -94,6 +98,17 @@ Shadowblade holds two charges and refills one at a time), the
 (`src/content/relics.ts`), and every upgrade's rank table (`src/sim/upgrades.ts`).
 
 ## Current result
+
+**Latest (2026-12-08, Shadowblade kit).** Afterimage (dash shade cuts), Crescent (travelling Shade
+Arc wave) and Eclipse (violet, harder-hitting orbit blades) complete the kit; Umbral Step's cut now
+scales with level, and the hero bans `long-fuse`, `splinter` and `dawn-lance`. Four held-out rounds on
+seeds 101–116 ended at `dashCutLevelScale` 0.005 (0–0.06), with `afterimageDamage` 18,
+`crescentDamage` 12 and `eclipseMul` 1.6 designed. dsh also lowered `maxHp` to 100; that was put
+back to 115, the owner's playtest value. Seeds 1–20 with `maxHp` 115: **7 of 11** (T6 1.8×, T7
+640.7, T8 20%, T9 23.0 fail; T2 75%, T3 60%, T5 131.3 s, T11 74.4 s pass).
+Seeds 101–120 reach/win: Ashen 65%/60%, Whisperwood 90%/85% — the Whisperwood is still easier for
+him, which this kit did not fix (realm tuning is out of scope). Pyromancer and Warden 3-seed
+compares print `identical: yes`.
 
 **Latest (2026-12-08, Warden rework).** Sunsteel Cleave replaces Ember Aegis as the Warden's starting
 weapon; Sun Ward and the Sun Bastion resonance join the kit, and his ban list is `ember-lance`,
@@ -253,6 +268,8 @@ against the previous `main` printed `identical: yes`.
 
 | 2026-12-07 | (working tree) | Pyromancer kit: Kindling Heat/Blaze passive, Seeking Embers and Cinder Brand modifiers, Sunfall resonance, `bannedUpgrades`, heat bar/Blaze glow/brand marks, blaze SFX, `bolt-sunfall` bot path and balance build. New knobs only: `pyromancer.heatPerKill` 0.5 (0.5–2), `heatLevelScale` 0.02 (0–0.06), `blazeTime` 3 (3–6), `blazeCooldownMul` 0.85 (0.6–0.85), `brandBonus` 0.05/0.1/0.15 (0.05–0.4 each, increasing). Everything else frozen. Shadowblade and Warden 3-seed compares `identical: yes` | Held-out 101–116: Pyro **7 of 11** (was 8; T3 63%, T6 5.2×, T8 44%, T11 27.0 s fail; T2 63% passes, T9 22.0). `bolt-sunfall` boss 27.0 s vs 100.4–141.0 s for the other paths. Seeds 1–20: **7 of 11** (was 9; T3 65%, T6 4.9×, T8 40%, T11 26.2 s). Whisperwood 101–120: **7 of 11**, reach/win 75%/75% (was 30%/30%; now above Ashen 65%/65%, so not harder). Four rounds exhausted the allowed heat/brand range; the spread is the mandated `bolt-sunfall` build, not a knob |
 | 2026-12-07 | (working tree) | Pyromancer kit fixes: Seeking Embers skips the last-hit foe and the boss; `bolt-sunfall` core leaves out the starting Ember Bolt. No knob changes | Seeds 1–20 Pyro **8 of 11** (T2 35%, T6 2.8×, T8 40% fail; T11 45.5 s passes). Same seeds 101–120 reach/win: Ashen 50%/40%, Whisperwood 55%/55% (before the kit 60%/60% and 30%/30%) |
+| 2026-12-08 | (working tree) | Shadowblade kit: level-scaling Umbral Step cut, Afterimage, Crescent, Eclipse, bans `long-fuse`/`splinter`/`dawn-lance`, `arc-eclipse` bot path and one more balance build. New knobs `dashCutLevelScale` 0.005 (0–0.06), `afterimageDamage` 18 (10–30), `crescentDamage` 12 (6–20), `eclipseMul` 1.6 (1.2–2.0); `bigTargetMul.shade` 0.5 (0.5–2.0); `maxHp` 115→100 (100–130). Four held-out rounds (101–116): designed 7 of 11 (T11 31.1 fail), then 8 of 11 at scale 0 (T3 69), 7 of 11 at 0.01 (T11 43.7), final 8 of 11 at 0.005/maxHp 100 (T3 63, T6 1.9×, T8 19%, T9 24.0). Seeds 1–20 **7 of 11**; 101–120 reach/win Ashen 65%/60%, Whisperwood 90%/85% |
+| 2026-12-08 | (working tree) | Shadowblade `maxHp` restored 100 → 115 (owner's playtest value; dsh had lowered it while tuning) | Seeds 1–20 Shadowblade **7 of 11** (T2 75%, T3 60%, T5 131.3 s, T11 74.4 s pass; T6 1.8×, T7 640.7, T8 20%, T9 23.0 fail) |
 
 
 ## Open findings

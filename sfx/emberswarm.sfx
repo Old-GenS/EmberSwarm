@@ -26,6 +26,12 @@ sfx slash
   vary pitch=7 vol=10
   limit voices=3 gap=0.04
 
+# Shadowblade Afterimage cuts and Crescent waves: soft, low and dark, under slash.
+sfx shade
+  noise bandpass 460>160 dur=0.18 vol=0.05 q=1.0 verb=0.1
+  tone sine 105>52 dur=0.2 vol=0.04 verb=0.2
+  limit voices=2 gap=0.12
+
 # Warden Sunsteel Cleave: a low heavy whoosh with a thud, quieter than hit.
 sfx cleave
   noise bandpass 260>85 dur=0.28 vol=0.10 q=0.8 verb=0.1
