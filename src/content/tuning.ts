@@ -20,6 +20,20 @@ export const TUNING = {
   bossHp: 6000,
   /** The Pale Stag hp. allowed range 2500–10000. */
   paleStagHp: 7700,
+  /** The Whisperwood's own difficulty from 3:00 on (realm 2 is harder than the Ashen Reach). */
+  whisperwood: {
+    /** Spawn-rate multiplier on the Whisperwood phases from 180 s to 570 s. allowed range 1.0–1.4. */
+    rateMul: 1.2,
+    /** Enemy health multiplier on the Whisperwood phases from 180 s on. allowed range 1.0–1.6. */
+    hpMul: 1.3,
+  },
+  /** The Frostveil's difficulty on top of the Whisperwood's, from 3:00 on (realm 3 is harder still). */
+  frostveil: {
+    /** Spawn-rate multiplier over the Whisperwood's, 180 s to 570 s. allowed range 1.0–1.4. */
+    rateMul: 1.15,
+    /** Enemy health multiplier over the Whisperwood's, from 180 s on. allowed range 1.0–1.6. */
+    hpMul: 1.2,
+  },
   /** The Winter's Herald hp. allowed range 3000–10000. */
   heraldHp: 6500,
   /** Speed multiplier for player and enemies standing in a Whisperwood thicket. allowed range 0.4–0.75. */

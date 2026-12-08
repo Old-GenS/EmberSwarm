@@ -243,6 +243,8 @@ Commands:
   (default 1; seeds are `N .. N+seeds-1`), `--jobs N` (default `min(4, cpus)`), `--hero ID`
   (default `pyromancer`), `--realm ID` (default `ashen-reach`), `--out FILE`
   (default `balance-report/latest.json`; HTML beside it),
+  `--ladder` (realm ladder: every hero × realm, skilled bot, default 40 seeds from 101; each hero must
+  step down realm by realm inside the bands Ashen 40–60%, Whisperwood 25–45%, Frostveil 15–35% win),
   `--compare FILE` (previous JSON: per-target deltas + `identical`), `--strict` (exit 1 on any
   failing target), `--relics` and `--pacts` (opt-in single-choice measurement: one relic per run
   with the bot taking it at a chest that offers it, or one pact sworn, plus a baseline; defaults to
@@ -284,6 +286,11 @@ same commit as any change that moves balance.
 - In dsh-vm runs, long balance runs write nothing until they finish: have dsh append to
   `.handoff/progress.log` before each run and raise `DSH_VM_STALL_MIN` (30), or the stall watchdog
   stops the VM. Run with `DSH_VM_CPUS=3 DSH_VM_MEMORY=4g`.
+- **dsh runs must never lose work (owner rule, 2026-12-08).** The handoff skill keeps its
+  110-minute VM limit. Every plan writes its balance JSON and other outputs to `.handoff/results/`
+  in the clone (never `/tmp`, which vanishes with the VM) and appends each step's outcome to
+  `.handoff/report.md` as it goes. Size each run to finish in ≤ 80 minutes (a balance run takes
+  6–8 min in the VM): split tuning into one round or one hero per run.
 - A danger bot that runs from everything mis-measures features that need engagement (elites,
   chests); check such features with a targeted simulation, not just the target table.
 

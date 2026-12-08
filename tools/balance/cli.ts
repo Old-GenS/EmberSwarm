@@ -1,11 +1,14 @@
 // Balance harness entry point. Runs the danger and build-power matrices over a
 // worker pool and writes a JSON + self-contained HTML report.
 //   npm run balance -- --seeds 20 --seed-start 1 --jobs 4 [--out FILE] [--compare FILE] [--strict]
-import { readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
 import { cpus } from 'node:os';
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
 import { PACTS } from '../../src/content/pacts';
+import { REALMS } from '../../src/content/realms';
 import { RELICS } from '../../src/content/relics';
+import { HEROES } from '../../src/content/defs';
 import type { BotId, PickId } from '../../src/sim/bot';
 import {
   buildModeReport,
@@ -88,6 +91,59 @@ async function runWithWorkers(tasks: Task[], jobs: number): Promise<{ index: num
   return results;
 }
 
+/**
+ * Realm ladder: realms must get harder for every hero. Win-rate band of the skilled bot (focused
+ * picks, god off) per realm index in REALMS order; each hero must also step down realm by realm.
+ */
+export const LADDER_BANDS: [number, number][] = [
+  [40, 60],
+  [25, 45],
+  [15, 35],
+];
+
+async function runLadder(seeds: number, seedStart: number, jobs: number, out: string, strict: boolean): Promise<void> {
+  const heroes = Object.keys(HEROES);
+  const realms = REALMS.map((r) => r.id);
+  const cells: { hero: string; realm: string; index: number }[] = [];
+  const tasks: Task[] = [];
+  for (const hero of heroes) {
+    for (const realm of realms) {
+      const index = cells.length;
+      cells.push({ hero, realm, index });
+      for (let seed = seedStart; seed < seedStart + seeds; seed++) {
+        tasks.push({ index: tasks.length, cfg: { bot: 'skilled', pick: 'focused', god: false, hero, realm, seed } });
+      }
+    }
+  }
+  const results = jobs === 1 ? tasks.map((t) => ({ index: t.index, stats: runOne(t.cfg) })) : await runWithWorkers(tasks, jobs);
+  const byTask = new Map(results.map((r) => [r.index, r.stats]));
+  const rows: { hero: string; realm: string; reach: number; win: number; band: [number, number]; inBand: boolean }[] = [];
+  let ok = true;
+  console.log(`Realm ladder: skilled bot, focused picks, seeds ${seedStart}-${seedStart + seeds - 1}`);
+  console.log(`${'hero'.padEnd(12)} ${realms.map((r) => r.padEnd(22)).join('')}`);
+  for (const hero of heroes) {
+    let line = hero.padEnd(12) + ' ';
+    let prev = Infinity;
+    realms.forEach((realm, ri) => {
+      const cell = cells.findIndex((c) => c.hero === hero && c.realm === realm);
+      const stats = tasks.filter((t) => Math.floor(t.index / seeds) === cell).map((t) => byTask.get(t.index)!);
+      const reach = (100 * stats.filter((s) => s.bossSpawnTime !== null).length) / stats.length;
+      const win = (100 * stats.filter((s) => s.outcome === 'won').length) / stats.length;
+      const band = LADDER_BANDS[Math.min(ri, LADDER_BANDS.length - 1)];
+      const inBand = win >= band[0] && win <= band[1] && win < prev;
+      if (!inBand) ok = false;
+      prev = win;
+      rows.push({ hero, realm, reach, win, band, inBand });
+      line += `${`${win.toFixed(0)}% win ${inBand ? 'ok ' : 'FAIL'} [${band[0]}-${band[1]}]`.padEnd(22)}`;
+    });
+    console.log(line);
+  }
+  console.log(ok ? 'ladder: PASS' : 'ladder: FAIL (each hero must sit in every band and step down realm by realm)');
+  mkdirSync(dirname(out), { recursive: true });
+  writeFileSync(out, JSON.stringify({ seeds, seedStart, bands: LADDER_BANDS, rows, pass: ok }, null, 2));
+  if (strict && !ok) process.exit(1);
+}
+
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
   const value = (name: string, def: string): string => {
@@ -112,6 +168,11 @@ async function main(): Promise<void> {
   const realm = value('realm', 'ashen-reach');
   const comparePath = args.includes('--compare') ? value('compare', '') : '';
   const strict = args.includes('--strict');
+
+  if (args.includes('--ladder')) {
+    await runLadder(args.includes('--seeds') ? seeds : 40, args.includes('--seed-start') ? seedStart : 101, jobs, value('out', 'balance-report/ladder.json'), strict);
+    return;
+  }
 
   if (mode) {
     const defs = mode === 'relics' ? RELICS : PACTS;
