@@ -1,5 +1,6 @@
 // The Molten Warden: a three-attack boss loop with telegraphed hazards.
-import { BOSS_TYPE, ENEMIES, PALE_STAG_TYPE } from '../content/defs';
+import { BOSS_TYPE, ENEMIES, FROST_WRAITH_TYPE, PALE_STAG_TYPE, WINTERS_HERALD_TYPE } from '../content/defs';
+import { hpMulAt } from '../content/waves';
 import type { World } from './world';
 
 const CLEAVE = { range: 170, arc: (120 * Math.PI) / 180, telegraph: 0.9, damage: 30 };
@@ -12,6 +13,15 @@ export const STAG = {
   rush: { length: 420, width: 56, telegraph: 0.9, damage: 22, moveTime: 0.25 },
   stampede: { offsets: [-150, -50, 50, 150], length: 700, width: 60, telegraph: 1.2, damage: 18 },
   grace: { threshold: 0.5, heal: 0.1, speedMul: 1.5, time: 6 },
+};
+
+/** The Winter's Herald: telegraphed cone/lines/tomb, then a faster Long Night below half health. */
+export const HERALD = {
+  interval: 4.2,
+  fan: { telegraph: 0.9, range: 240, arc: (70 * Math.PI) / 180, shots: 9, spread: (60 * Math.PI) / 180, speed: 130, damage: 10, life: 5 },
+  spikes: { telegraph: 1.0, length: 520, width: 46, damage: 18, offsets: [0, (25 * Math.PI) / 180, (-25 * Math.PI) / 180] },
+  tomb: { telegraph: 0.9, radius: 55, damage: 18, gap: 0.6, count: 3 },
+  longNight: { threshold: 0.5, cooldownMul: 0.75, wraiths: 2 },
 };
 
 export function spawnBoss(w: World, x: number, y: number): number {
@@ -29,6 +39,10 @@ export function spawnBoss(w: World, x: number, y: number): number {
   w.bossGraceTimer = 0;
   w.bossSpeedMul = 1;
   w.bossRushT = 0;
+  w.bossTombLeft = 0;
+  w.bossTombTimer = 0;
+  w.bossNightDone = false;
+  w.bossAimAngle = 0;
   return i;
 }
 
@@ -216,10 +230,105 @@ function updateStag(w: World, dt: number): void {
 }
 
 
+
+function heraldTelegraph(kind: string): number {
+  if (kind === 'spikes') return HERALD.spikes.telegraph;
+  if (kind === 'tomb') return HERALD.tomb.telegraph;
+  return HERALD.fan.telegraph;
+}
+
+function startHeraldAttack(w: World, i: number): void {
+  const seq = w.bossAttackIndex++ % 3;
+  const kind = seq === 0 ? 'blizzard' : seq === 1 ? 'spikes' : 'tomb';
+  w.bossKind = kind;
+  const x = w.ex[i];
+  const y = w.ey[i];
+  if (kind === 'blizzard') {
+    // A cone telegraph, then a fan of nine shots along it.
+    const angle = Math.atan2(w.py - y, w.px - x);
+    w.bossAimAngle = angle;
+    w.addHazard('cone', x, y, HERALD.fan.range, angle, HERALD.fan.arc, HERALD.fan.telegraph, 0);
+    w.bossMode = 'wind';
+    w.bossTimer = HERALD.fan.telegraph;
+  } else if (kind === 'spikes') {
+    // Three lines from the boss: at the player and ±25° around it.
+    const angle = Math.atan2(w.py - y, w.px - x);
+    for (const offset of HERALD.spikes.offsets) {
+      w.addLineHazard(x, y, angle + offset, HERALD.spikes.length, HERALD.spikes.width, HERALD.spikes.telegraph, HERALD.spikes.damage);
+    }
+    w.bossMode = 'wind';
+    w.bossTimer = HERALD.spikes.telegraph;
+  } else {
+    // Frozen Tomb: three circles on the player's position, 0.6 s apart.
+    w.addHazard('circle', w.px, w.py, HERALD.tomb.radius, 0, 0, HERALD.tomb.telegraph, HERALD.tomb.damage);
+    w.bossTombLeft = HERALD.tomb.count - 1;
+    w.bossTombTimer = HERALD.tomb.gap;
+    w.bossMode = 'wind';
+    w.bossTimer = HERALD.tomb.telegraph;
+  }
+}
+
+function updateHerald(w: World, dt: number): void {
+  w.bossHold = false;
+  const i = w.bossSlot;
+  if (i < 0 || !w.ealive[i]) return;
+
+  if (!w.bossNightDone && w.ehp[i] < w.emaxHp[i] * HERALD.longNight.threshold) {
+    w.bossNightDone = true;
+    w.events.banners.push('The Long Night deepens');
+    const hpMul = hpMulAt(w.time, w.phases);
+    for (let k = 0; k < HERALD.longNight.wraiths; k++) {
+      const a = (k / HERALD.longNight.wraiths) * Math.PI * 2;
+      w.spawnEnemy(FROST_WRAITH_TYPE, hpMul, w.ex[i] + Math.cos(a) * 70, w.ey[i] + Math.sin(a) * 70);
+    }
+  }
+  const cdMul = w.bossNightDone ? HERALD.longNight.cooldownMul : 1;
+
+  // Frozen Tomb's queued circles keep landing through the recover gap.
+  if (w.bossTombLeft > 0) {
+    w.bossTombTimer -= dt;
+    if (w.bossTombTimer <= 0) {
+      w.addHazard('circle', w.px, w.py, HERALD.tomb.radius, 0, 0, HERALD.tomb.telegraph, HERALD.tomb.damage);
+      w.bossTombLeft--;
+      w.bossTombTimer = HERALD.tomb.gap;
+    }
+  }
+
+  if (w.bossMode === 'wait') {
+    w.bossTimer -= dt;
+    if (w.bossTimer <= 0) startHeraldAttack(w, i);
+    return;
+  }
+  if (w.bossMode === 'wind') {
+    w.bossHold = true;
+    w.bossTimer -= dt;
+    if (w.bossTimer <= 0) {
+      if (w.bossKind === 'blizzard') {
+        const x = w.ex[i];
+        const y = w.ey[i] - 20;
+        for (let k = 0; k < HERALD.fan.shots; k++) {
+          const a = w.bossAimAngle + (k / (HERALD.fan.shots - 1) - 0.5) * HERALD.fan.spread;
+          w.spawnEnemyShot(x, y, Math.cos(a) * HERALD.fan.speed, Math.sin(a) * HERALD.fan.speed, HERALD.fan.damage, HERALD.fan.life);
+        }
+      }
+      const telegraph = heraldTelegraph(w.bossKind);
+      w.bossMode = 'recover';
+      w.bossTimer = Math.max(0.1, HERALD.interval * cdMul - telegraph);
+    }
+    return;
+  }
+  w.bossTimer -= dt;
+  if (w.bossTimer <= 0) {
+    w.bossMode = 'wind';
+    startHeraldAttack(w, i);
+  }
+}
+
 /** Boss update by realm boss type. */
 const BOSS_AI: Record<number, (w: World, dt: number) => void> = {
   [BOSS_TYPE]: updateWarden,
   [PALE_STAG_TYPE]: updateStag,
+  [WINTERS_HERALD_TYPE]: updateHerald,
 };
 
 export function updateBoss(w: World, dt: number): void {
@@ -227,4 +336,4 @@ export function updateBoss(w: World, dt: number): void {
   if (ai) ai(w, dt);
 }
 
-export const BOSS_ATTACKS = { CLEAVE, ERUPTION, FURNACE, name: ENEMIES[BOSS_TYPE].name };
+export const BOSS_ATTACKS = { CLEAVE, ERUPTION, FURNACE, HERALD, name: ENEMIES[BOSS_TYPE].name };

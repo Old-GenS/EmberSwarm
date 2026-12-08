@@ -3,7 +3,7 @@
 import { Application, BitmapFont, BitmapText, Container, Sprite, Texture, TilingSprite } from 'pixi.js';
 import { AFFIXES, AFFIX_ORDER, CHARGER, ENEMIES, HEROES, type HeroDef } from '../content/defs';
 import type { RealmDef } from '../content/realms';
-import { BLOCKER_STYLES, SHRINE, THICKET } from '../content/objects';
+import { BLOCKER_STYLES, ICE, SHRINE, THICKET } from '../content/objects';
 import { LANCE, orbitPositions, meteorRadius } from '../sim/weapons';
 import {
   MAX_BULLETS,
@@ -151,6 +151,7 @@ export class Renderer {
   private shrineTex!: Texture;
   private thicketTexes: Texture[] = [];
   private thicketSprites: Sprite[] = [];
+  private iceSprites: Sprite[] = [];
 
   private blockerSprites: Sprite[] = [];
   private blockerShadows: Sprite[] = [];
@@ -302,6 +303,14 @@ export class Renderer {
       s.visible = false;
       this.thicketLayer.addChild(s);
       this.thicketSprites.push(s);
+    }
+    // Black ice reuses the painted thicket ground patch, tinted pale blue.
+    for (let i = 0; i < THICKET_SPRITES; i++) {
+      const s = new Sprite(Texture.EMPTY);
+      s.anchor.set(0.5);
+      s.visible = false;
+      this.thicketLayer.addChild(s);
+      this.iceSprites.push(s);
     }
 
     for (let i = 0; i < MAX_ENEMIES; i++) {
@@ -755,6 +764,21 @@ export class Renderer {
       s.scale.set(THICKET.drawDiameter / tex.width);
       s.tint = 0xffffff;
     }
+    for (let i = 0; i < this.iceSprites.length; i++) {
+      const s = this.iceSprites[i];
+      const ice = w.objects.ices[i];
+      if (!ice) {
+        s.visible = false;
+        continue;
+      }
+      const tex = this.thicketTexes[0];
+      s.visible = true;
+      s.texture = tex;
+      s.position.set(ice.x, ice.y);
+      s.scale.set(ICE.drawDiameter / tex.width);
+      s.tint = ICE.tint;
+      s.alpha = ICE.alpha;
+    }
 
     // Hazards (telegraphs sit on the ground under everything else).
     for (let i = 0; i < MAX_HAZARDS; i++) {
@@ -1029,7 +1053,7 @@ export class Renderer {
     const moving = w.pvx !== 0 || w.pvy !== 0;
     const pb = moving ? Math.sin(t * 11) * 0.04 : Math.sin(t * 2.5) * 0.015;
     this.player.texture = w.iframes > 0 && Math.floor(t * 20) % 2 === 0 ? pa.flash : pa.normal;
-    this.player.tint = w.dashInvuln > 0 ? 0xffe2b8 : 0xffffff;
+    this.player.tint = w.dashInvuln > 0 ? 0xffe2b8 : w.chillTimer > 0 ? 0xaad8ff : 0xffffff;
     const mount = MOUNTS[w.hero.id];
     if (mount) {
       // Riding the blade: hover and tilt instead of the walk bob.

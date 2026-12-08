@@ -32,6 +32,19 @@ sfx shade
   tone sine 105>52 dur=0.2 vol=0.04 verb=0.2
   limit voices=2 gap=0.12
 
+# Frostveil: an ice golem shattering (glassy, low, dark, under hit) and a chilled player tick.
+sfx shatter
+  noise bandpass 1500>320 dur=0.28 vol=0.06 q=1.4 verb=0.35
+  tone sine 210>70 dur=0.22 vol=0.03 verb=0.3
+  tone sine 330>120 dur=0.12 at=0.02 vol=0.012
+  vary pitch=5 vol=8
+  limit voices=2 gap=0.12
+
+sfx chill
+  noise lowpass 480>180 dur=0.3 vol=0.028 q=0.8 verb=0.25
+  tone sine 420>250 dur=0.3 vol=0.014 verb=0.3
+  limit voices=1 gap=0.5
+
 # Warden Sunsteel Cleave: a low heavy whoosh with a thud, quieter than hit.
 sfx cleave
   noise bandpass 260>85 dur=0.28 vol=0.10 q=0.8 verb=0.1

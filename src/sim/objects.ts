@@ -14,6 +14,7 @@ import {
   OBJECT_CELL,
   OBJECT_CHANCE,
   OBJECT_WEIGHTS,
+  ICE,
   RING_GAP_SLOTS,
   SHRINE,
   THICKET,
@@ -22,7 +23,7 @@ import {
 } from '../content/objects';
 import type { World } from './world';
 
-export type ObjectKind = 'blocker' | 'shrine' | 'thicket';
+export type ObjectKind = 'blocker' | 'shrine' | 'thicket' | 'ice';
 export type ShrineKind = 'fury' | 'haste' | 'swift';
 export type FormationShape = 'cluster' | 'line' | 'ring';
 
@@ -58,6 +59,12 @@ export interface Thicket {
   cellKey: string;
 }
 
+export interface IcePatch {
+  x: number;
+  y: number;
+  cellKey: string;
+}
+
 export interface ShrineObj {
   x: number;
   y: number;
@@ -77,6 +84,7 @@ interface ActiveCell {
   blockers: Blocker[];
   shrine: ShrineObj | null;
   thicket: Thicket | null;
+  ice: IcePatch | null;
 }
 
 /** Integer hash: Math.imul mixing of seed, two cell/district coordinates and a salt. */
@@ -104,6 +112,10 @@ export function objectKindAt(seed: number, cx: number, cy: number, weights: Obje
   // Roll order is fixed so the Ashen Reach's weights keep their exact old result.
   acc += weights.blocker;
   if (roll < acc) return 'blocker';
+  if (weights.ice) {
+    acc += weights.ice;
+    if (roll < acc) return 'ice';
+  }
   acc += weights.shrine;
   if (roll < acc) return 'shrine';
   if (weights.thicket) {
@@ -343,6 +355,7 @@ export class ObjectLayer {
   readonly blockers: Blocker[] = [];
   readonly shrines: ShrineObj[] = [];
   readonly thickets: Thicket[] = [];
+  readonly ices: IcePatch[] = [];
   readonly weights: ObjectWeights;
   private active = new Map<string, ActiveCell>();
   private spent = new Set<string>();
@@ -416,7 +429,7 @@ export class ObjectLayer {
   }
 
   private activate(w: World, cx: number, cy: number, key: string, kind: ObjectKind): void {
-    const cell: ActiveCell = { cx, cy, key, kind, blockers: [], shrine: null, thicket: null };
+    const cell: ActiveCell = { cx, cy, key, kind, blockers: [], shrine: null, thicket: null, ice: null };
     if (kind === 'blocker') {
       for (const p of formationAt(this.seed, cx, cy, this.themes).pieces) {
         const blocker: Blocker = { x: p.x, y: p.y, r: p.r, style: p.style, cellKey: key };
@@ -429,11 +442,16 @@ export class ObjectLayer {
       const shrine: ShrineObj = { x: p.x, y: p.y, cx, cy, cellKey: key, charge: 0, used: false, kind: null };
       this.shrines.push(shrine);
       cell.shrine = shrine;
-    } else {
+    } else if (kind === 'thicket') {
       const p = objectPositionAt(this.seed, cx, cy);
       const thicket: Thicket = { x: p.x, y: p.y, variant: thicketVariantAt(this.seed, cx, cy), cellKey: key };
       this.thickets.push(thicket);
       cell.thicket = thicket;
+    } else {
+      const p = objectPositionAt(this.seed, cx, cy);
+      const ice: IcePatch = { x: p.x, y: p.y, cellKey: key };
+      this.ices.push(ice);
+      cell.ice = ice;
     }
     this.active.set(key, cell);
   }
@@ -454,6 +472,11 @@ export class ObjectLayer {
       const at = this.thickets.indexOf(cell.thicket);
       if (at >= 0) this.thickets.splice(at, 1);
       cell.thicket = null;
+    }
+    if (cell.ice) {
+      const at = this.ices.indexOf(cell.ice);
+      if (at >= 0) this.ices.splice(at, 1);
+      cell.ice = null;
     }
     this.active.delete(key);
   }
@@ -512,6 +535,18 @@ export function inThicket(w: World, x: number, y: number): boolean {
   for (const thicket of w.objects.thickets) {
     const dx = x - thicket.x;
     const dy = y - thicket.y;
+    if (dx * dx + dy * dy <= r2) return true;
+  }
+  return false;
+}
+
+/** True when a point is on a black-ice patch. Never blocks movement. */
+export function onIce(w: World, x: number, y: number): boolean {
+  if (w.objects.ices.length === 0) return false;
+  const r2 = ICE.radius * ICE.radius;
+  for (const ice of w.objects.ices) {
+    const dx = x - ice.x;
+    const dy = y - ice.y;
     if (dx * dx + dy * dy <= r2) return true;
   }
   return false;

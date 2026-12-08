@@ -1,15 +1,15 @@
 // Headless mechanics checks: one scenario per design rule. Prints exactly one
 // `ok   <name>` or `FAIL <name>: <detail>` line per scenario and exits 1 on failure.
 import { applyUpgrade, requirementsMet, rollChoices, UPGRADES } from '../src/sim/upgrades';
-import { spawnBoss } from '../src/sim/boss';
-import { BOTS, botInput, botPick, chestPick, chestRelicPick } from '../src/sim/bot';
+import { HERALD, spawnBoss } from '../src/sim/boss';
+import { BOTS, botInput, botPick, chestPick, chestRelicPick, pickBy } from '../src/sim/bot';
 import { MAX_ENEMIES, MAX_GEMS, World, type Hazard, type Input } from '../src/sim/world';
 import { TUNING } from '../src/content/tuning';
 import { EMBER_BOLT } from '../src/sim/weapons';
-import { AFFIXES, AFFIX_ORDER, DASH, ELITE_HP_MUL, ENEMIES, HEROES, ROOTER } from '../src/content/defs';
+import { AFFIXES, AFFIX_ORDER, CHILL, DASH, ELITE_HP_MUL, ENEMIES, FROST_WRAITH_TYPE, HEROES, ICE_GOLEM_TYPE, ROOTER, SHATTER } from '../src/content/defs';
 import { REALMS, isRealmUnlocked, realmById, type RealmDef } from '../src/content/realms';
 import { hpMulAt } from '../src/content/waves';
-import { FORMATION_EXTENT, OBJECT_CELL, SHRINE, THICKET } from '../src/content/objects';
+import { FORMATION_EXTENT, ICE, OBJECT_CELL, SHRINE, THICKET } from '../src/content/objects';
 import {
   formationAt,
   districtStyleAt, blockerPieceAt,
@@ -1592,12 +1592,12 @@ interface CellAt {
 }
 
 /** First cell (by ring distance) holding the requested object kind. */
-function findObjectCell(seed: number, kind: ObjectKind, maxRing = 20): CellAt | null {
+function findObjectCell(seed: number, kind: ObjectKind, maxRing = 20, weights?: Parameters<typeof objectKindAt>[3]): CellAt | null {
   for (let ring = 0; ring <= maxRing; ring++) {
     for (let cy = -ring; cy <= ring; cy++) {
       for (let cx = -ring; cx <= ring; cx++) {
         if (Math.max(Math.abs(cx), Math.abs(cy)) !== ring) continue;
-        if (objectKindAt(seed, cx, cy) === kind) return { cx, cy };
+        if (objectKindAt(seed, cx, cy, weights) === kind) return { cx, cy };
       }
     }
   }
@@ -1968,6 +1968,232 @@ function whisperwoodRun(): string | null {
   return null;
 }
 
+
+function frostveilRealm(): string | null {
+  const realm = realmById('frostveil');
+  if (realm.id !== 'frostveil') return 'frostveil realm missing';
+  if (realm.name !== 'The Frostveil') return `name is ${realm.name}`;
+  if (realm.subtitle !== 'Nothing here thaws') return `subtitle is ${realm.subtitle}`;
+  if (realm.ground !== 'assets/realms/frost-ground.webp') return `ground is ${realm.ground}`;
+  if (realm.colors.ground !== '#070b12' || realm.colors.groundLit !== '#1d2c40' || realm.colors.accent !== '#9fe6ff') {
+    return `colours are ${JSON.stringify(realm.colors)}`;
+  }
+  if (realm.music !== 'frost') return `music is ${realm.music}`;
+  if (realm.unlockedBy !== 'whisperwood') return `unlockedBy is ${realm.unlockedBy}`;
+  if (realm.bossBanner !== "The Winter's Herald descends") return `boss banner is ${realm.bossBanner}`;
+  if (ENEMIES[realm.bossType].id !== 'winters-herald') return `boss is ${ENEMIES[realm.bossType].id}`;
+  const ids = realm.enemies.map((t) => ENEMIES[t].id).join(',');
+  if (ids !== 'rime-imp,rime-wolf,frost-wraith,ice-golem,frost-bomber') return `enemy columns are ${ids}`;
+  if (realm.objectWeights.blocker !== 0.35 || realm.objectWeights.ice !== 0.35 || realm.objectWeights.shrine !== 0.3) {
+    return `object weights are ${JSON.stringify(realm.objectWeights)}`;
+  }
+  if (realm.districtThemes.map((d) => d.id).join(',') !== 'glacier,shrine-field') return 'district themes are wrong';
+  if (isRealmUnlocked(realm, [])) return 'the Frostveil is open with nothing cleared';
+  if (isRealmUnlocked(realm, ['ashen-reach'])) return 'the Frostveil is open after only the Ashen Reach';
+  if (!isRealmUnlocked(realm, ['ashen-reach', 'whisperwood'])) return 'the Frostveil stays locked after the Whisperwood';
+  return null;
+}
+
+function blackIce(): string | null {
+  const w = new World(3, 'pyromancer', [], 'frostveil');
+  w.directorEnabled = false;
+  w.weaponsEnabled = false;
+  w.invulnerable = true;
+  const cell = findObjectCell(3, 'ice', 20, w.realm.objectWeights);
+  if (!cell) return 'no black-ice cell found';
+  activateCell(w, cell);
+  const key = objectCellKey(cell.cx, cell.cy);
+  const ice = w.objects.ices.find((p) => p.cellKey === key);
+  if (!ice) return 'black ice did not activate';
+  // Isolate the patch: no landmarks and no other ice cells in play.
+  w.objects.blockers.length = 0;
+  w.objects.ices.length = 0;
+  w.objects.ices.push(ice);
+
+  // Terminal speed on the ice is faster than the hero's normal speed.
+  w.px = ice.x;
+  w.py = ice.y;
+  w.pvx = 0;
+  w.pvy = 0;
+  for (let s = 0; s < 60; s++) {
+    w.px = ice.x;
+    w.py = ice.y;
+    w.step({ mx: 1, my: 0 });
+    w.clearEvents();
+  }
+  const normal = w.hero.speed * w.stats.speedMul;
+  const icySpeed = Math.abs(w.pvx);
+  if (icySpeed <= normal * 1.1) return `icy speed ${icySpeed.toFixed(2)} is not clearly above ${normal.toFixed(2)}`;
+
+  // Turning from full right to full left eases: one step still carries rightward momentum.
+  w.pvx = normal * TUNING.iceSpeedMul;
+  w.pvy = 0;
+  w.px = ice.x;
+  w.py = ice.y;
+  w.step({ mx: -1, my: 0 });
+  if (w.pvx <= 0) return `turn was instant (pvx ${w.pvx.toFixed(2)} after one step)`;
+  w.clearEvents();
+
+  // An enemy standing on ice moves faster than the same enemy off it.
+  w.px = ice.x - 400;
+  w.py = ice.y;
+  w.pvx = 0;
+  w.pvy = 0;
+  const off = w.spawnEnemy(16, 1, ice.x + 400, ice.y);
+  const on = w.spawnEnemy(16, 1, ice.x, ice.y);
+  if (off < 0 || on < 0) return 'rime wolves did not spawn';
+  const offStart = w.ex[off];
+  const onStart = w.ex[on];
+  w.step(STILL);
+  const offMoved = offStart - w.ex[off];
+  const onMoved = onStart - w.ex[on];
+  if (!(onMoved > offMoved * 1.15)) return `ice moved ${onMoved.toFixed(2)}, off-ice ${offMoved.toFixed(2)}`;
+  return null;
+}
+
+function chill(): string | null {
+  const w = new World(4, 'pyromancer', [], 'frostveil');
+  w.directorEnabled = false;
+  w.weaponsEnabled = false;
+  w.invulnerable = false;
+  w.hp = 1000;
+  const i = w.spawnEnemy(FROST_WRAITH_TYPE, 1, w.px + 300, w.py);
+  if (i < 0) return 'frost wraith did not spawn';
+  w.ecastCd[i] = 0;
+  let hit = false;
+  for (let s = 0; s < 600 && !hit; s++) {
+    w.step(STILL);
+    if (w.chillTimer > 0) hit = true;
+    w.clearEvents();
+  }
+  if (!hit) return 'a wraith fan never chilled the player';
+  if (w.chillTimer < CHILL.time - 0.1) return `chill is ${w.chillTimer.toFixed(2)} s, expected ${CHILL.time}`;
+  // The chill slows movement by the advertised fraction.
+  w.damageEnemy(i, 1e9, 0, 0, 'bolt');
+  w.px = 0;
+  w.py = 0;
+  w.chillTimer = CHILL.time;
+  w.step({ mx: 1, my: 0 });
+  const expected = w.hero.speed * w.stats.speedMul * (1 - CHILL.slow);
+  if (Math.abs(w.pvx - expected) > 1e-6) return `chilled speed ${w.pvx.toFixed(2)}, expected ${expected.toFixed(2)}`;
+  // Refreshing, not stacking: it expires 1.5 s after the last application.
+  w.px = 10000;
+  for (let s = 0; s < Math.ceil((CHILL.time + 0.1) * 60); s++) w.step(STILL);
+  if (w.chillTimer !== 0) return `chill still ${w.chillTimer.toFixed(2)} s after ${CHILL.time + 0.1} s`;
+  return null;
+}
+
+function shatter(): string | null {
+  const w = new World(5, 'pyromancer', [], 'frostveil');
+  w.directorEnabled = false;
+  w.weaponsEnabled = false;
+  w.invulnerable = true;
+  const i = w.spawnEnemy(ICE_GOLEM_TYPE, 1, w.px + 300, w.py);
+  if (i < 0) return 'ice golem did not spawn';
+  w.damageEnemy(i, 1e9, 0, 0, 'bolt');
+  w.clearEvents();
+  let shots = 0;
+  for (let k = 0; k < w.salive.length; k++) {
+    if (!w.salive[k]) continue;
+    shots++;
+    const speed = Math.hypot(w.svx[k], w.svy[k]);
+    if (Math.abs(speed - SHATTER.speed) > 1e-4) return `shatter shot speed ${speed.toFixed(2)}, expected ${SHATTER.speed}`;
+    if (Math.abs(w.sdmg[k] - SHATTER.damage) > 1e-6) return `shatter shot damage ${w.sdmg[k]}, expected ${SHATTER.damage}`;
+  }
+  if (shots !== SHATTER.shots) return `golem death spawned ${shots} shots, expected ${SHATTER.shots}`;
+  // The six shots point in six different directions (no overlapping ring).
+  const dirs = new Set<number>();
+  for (let k = 0; k < w.salive.length; k++) {
+    if (!w.salive[k]) continue;
+    dirs.add(Math.round(Math.atan2(w.svy[k], w.svx[k]) * 1e4));
+  }
+  if (dirs.size !== SHATTER.shots) return `shatter directions ${dirs.size}, expected ${SHATTER.shots}`;
+  return null;
+}
+
+function herald(): string | null {
+  const w = new World(6, 'pyromancer', [], 'frostveil');
+  w.directorEnabled = false;
+  w.weaponsEnabled = false;
+  w.invulnerable = true;
+  const i = spawnBoss(w, 150, 0);
+  if (i < 0) return 'herald did not spawn';
+  const seen = new Set<string>();
+  const firstStep = new Map<string, number>();
+  let lastKinds = '';
+  let shotsBefore = 0;
+  let tombHazards = 0;
+  for (let s = 0; s < 900; s++) {
+    w.step(STILL);
+    const kinds = w.bossKind;
+    if (kinds !== lastKinds) lastKinds = kinds;
+    if (kinds !== 'blizzard' && kinds !== 'spikes' && kinds !== 'tomb') {
+      shotsBefore += w.events.enemyShots;
+      w.clearEvents();
+      continue;
+    }
+    if (!seen.has(kinds)) {
+      seen.add(kinds);
+      firstStep.set(kinds, s);
+      let telegraph = false;
+      let damaging = 0;
+      for (const h of w.hazards) {
+        if (!h.alive || h.telegraph <= 0) continue;
+        telegraph = true;
+        if (h.damage > 0) damaging++;
+      }
+      if (!telegraph) return `${kinds} started with no live telegraph`;
+      if ((kinds === 'spikes' || kinds === 'tomb') && damaging === 0) return `${kinds} telegraph does not threaten damage`;
+    }
+    if (kinds === 'blizzard') {
+      const start = firstStep.get('blizzard') ?? s;
+      if (w.events.enemyShots > 0 && shotsBefore === 0 && s - start < Math.floor(0.85 * 60)) {
+        return `blizzard shots fired ${(s - start) / 60}s after the telegraph began`;
+      }
+    }
+    if (kinds === 'tomb') {
+      for (const h of w.hazards) {
+        if (h.alive && h.kind === 'circle' && h.damage > 0 && h.telegraph > 0 && h.r === HERALD.tomb.radius) tombHazards++;
+      }
+    }
+    shotsBefore += w.events.enemyShots;
+    w.clearEvents();
+  }
+  for (const kind of ['blizzard', 'spikes', 'tomb']) if (!seen.has(kind)) return `no ${kind} attack in 15 s`;
+  if (tombHazards === 0) return 'no Frozen Tomb circle telegraphs';
+  // Long Night: below half health, cooldowns tighten and two frost wraiths join.
+  w.ehp[i] = w.emaxHp[i] * 0.49;
+  w.step(STILL);
+  const wraiths = w.aliveList.filter((j) => ENEMIES[w.etype[j]].id === 'frost-wraith').length;
+  const banner = w.events.banners.includes('The Long Night deepens');
+  w.clearEvents();
+  if (!w.bossNightDone || !banner) return 'Long Night did not trigger below 50%';
+  if (wraiths < 2) return `Long Night summoned ${wraiths} wraiths, expected 2`;
+  return null;
+}
+
+function frostveilRun(): string | null {
+  const w = new World(1, 'pyromancer', [], 'frostveil');
+  w.invulnerable = true;
+  let sawBoss = false;
+  const steps = 12 * 60 * 60;
+  for (let s = 0; s < steps; s++) {
+    if (w.state === 'chest') chestPick(w);
+    while (w.state === 'levelup') w.choose(pickBy('focused', w));
+    if (w.state === 'dead' || w.state === 'won') break;
+    w.step(BOTS.skilled(w));
+    if (w.bossSlot >= 0) sawBoss = true;
+    for (const banner of w.events.banners) if (banner === w.realm.bossBanner) sawBoss = true;
+    if (!Number.isFinite(w.px) || !Number.isFinite(w.py) || !Number.isFinite(w.hp) || !Number.isFinite(w.time)) {
+      return `non-finite state at t=${w.time}`;
+    }
+    w.clearEvents();
+  }
+  if (!sawBoss) return `Herald never spawned (t=${w.time.toFixed(1)}, state ${w.state})`;
+  if (w.state !== 'won') return `Herald not killed in 12 min (t=${w.time.toFixed(1)}, state ${w.state})`;
+  return null;
+}
+
 function devTools(): string | null {
   const w = make();
   const level0 = w.level;
@@ -2073,6 +2299,12 @@ const SCENARIOS: [string, () => string | null][] = [  ['chain', chain],
   ['thicket-slow', thicketSlow],
   ['pale-stag', paleStag],
   ['whisperwood-run', whisperwoodRun],
+  ['frostveil-realm', frostveilRealm],
+  ['black-ice', blackIce],
+  ['chill', chill],
+  ['shatter', shatter],
+  ['herald', herald],
+  ['frostveil-run', frostveilRun],
   ['dev-tools', devTools],
 ];
 

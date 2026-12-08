@@ -1,12 +1,18 @@
 // Realm definitions: everything Ashen-Reach-specific lives behind a realm entry.
 // Pure data and pure lookups; the sim reads one entry per run.
 
-import { BOSS_TYPE, PALE_STAG_TYPE } from './defs';
-import { DISTRICT_THEMES, WHISPER_DISTRICT_THEMES, type DistrictTheme, type ObjectWeights } from './objects';
-import { BASE_PHASES, WHISPER_PHASES, type Phase } from './waves';
+import { BOSS_TYPE, PALE_STAG_TYPE, WINTERS_HERALD_TYPE } from './defs';
+import {
+  DISTRICT_THEMES,
+  FROST_DISTRICT_THEMES,
+  WHISPER_DISTRICT_THEMES,
+  type DistrictTheme,
+  type ObjectWeights,
+} from './objects';
+import { BASE_PHASES, FROST_PHASES, WHISPER_PHASES, type Phase } from './waves';
 
 /** Music themes a realm can request (menu is not a realm theme). */
-export type RealmMusicId = 'ashen' | 'whisper';
+export type RealmMusicId = 'ashen' | 'whisper' | 'frost';
 
 export interface RealmColors {
   /** Page/background colour behind the ground tiles. */
@@ -77,6 +83,25 @@ export const REALMS: RealmDef[] = [
     bossBanner: 'The Pale Stag wakes',
     districtThemes: WHISPER_DISTRICT_THEMES,
     unlockedBy: 'ashen-reach',
+  },
+  {
+    id: 'frostveil',
+    name: 'The Frostveil',
+    subtitle: 'Nothing here thaws',
+    ground: 'assets/realms/frost-ground.webp',
+    colors: {
+      ground: '#070b12',
+      groundLit: '#1d2c40',
+      accent: '#9fe6ff',
+    },
+    music: 'frost',
+    objectWeights: { blocker: 0.35, ice: 0.35, shrine: 0.3 },
+    phases: FROST_PHASES,
+    enemies: [15, 16, 17, 18, 19],
+    bossType: WINTERS_HERALD_TYPE,
+    bossBanner: "The Winter's Herald descends",
+    districtThemes: FROST_DISTRICT_THEMES,
+    unlockedBy: 'whisperwood',
   },
 ];
 

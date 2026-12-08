@@ -27,7 +27,7 @@ export interface HeroDef {
   offerWeights: Record<string, number>;
 }
 
-export type EnemyBehaviour = 'spit' | 'charger' | 'caster' | 'bomber' | 'crawler' | 'clot' | 'rooter';
+export type EnemyBehaviour = 'spit' | 'charger' | 'caster' | 'bomber' | 'crawler' | 'clot' | 'rooter' | 'shatter';
 
 export interface EnemyDef {
   id: string;
@@ -44,6 +44,8 @@ export interface EnemyDef {
   mass: number; // separation push weight (heavier pushes lighter)
   /** Special AI the sim runs for this type; plain chasers omit it. */
   behaviour?: EnemyBehaviour;
+  /** This type's caster fan also chills the player (Frostveil frost wraith). */
+  chill?: boolean;
 }
 
 export const HEROES: Record<string, HeroDef> = {
@@ -140,12 +142,27 @@ export const ENEMIES: EnemyDef[] = [
   { id: 'hollow-treant', name: 'Hollow Treant', sprite: 'hollow-treant', height: 66, radius: 20, speed: 46, hp: 100, damage: 15, xp: 6, mass: 5, behaviour: 'rooter' },
   { id: 'spore-bloater', name: 'Spore Bloater', sprite: 'spore-wisp', tint: 0xd8ffb0, height: 40, radius: 12, speed: 90, hp: 16, damage: 0, xp: 2, mass: 0.8, behaviour: 'bomber' },
   { id: 'pale-stag', name: 'The Pale Stag', sprite: 'pale-stag', height: 110, radius: 30, speed: 52, hp: TUNING.paleStagHp, damage: 25, xp: 0, mass: 50 },
+  // The Frostveil roster: columns mirror the Whisperwood's fodder / fast / caster / brute / bomber.
+  { id: 'rime-imp', name: 'Rime Imp', sprite: 'cinder-imp', tint: 0x9fd8ff, height: 38, radius: 10, speed: 82, hp: 10, damage: 6, xp: 1, mass: 1 },
+  { id: 'rime-wolf', name: 'Rime Wolf', sprite: 'rime-wolf', height: 42, radius: 13, speed: 112, hp: 16, damage: 8, xp: 3, mass: 1.4 },
+  { id: 'frost-wraith', name: 'Frost Wraith', sprite: 'frost-wraith', height: 46, radius: 12, speed: 60, hp: 24, damage: 6, xp: 3, mass: 1.2, behaviour: 'caster', chill: true },
+  { id: 'ice-golem', name: 'Ice Golem', sprite: 'ice-golem', height: 64, radius: 19, speed: 52, hp: 90, damage: 15, xp: 6, mass: 5, behaviour: 'shatter' },
+  { id: 'frost-bomber', name: 'Frost Bomber', sprite: 'spore-wisp', tint: 0xbfe8ff, height: 40, radius: 12, speed: 90, hp: 16, damage: 0, xp: 2, mass: 0.8, behaviour: 'bomber' },
+  { id: 'winters-herald', name: "The Winter's Herald", sprite: 'winters-herald', height: 110, radius: 30, speed: 52, hp: TUNING.heraldHp, damage: 25, xp: 0, mass: 50 },
 ];
 
 /** Enemy type index of the Molten Warden (appended after the regular roster). */
 export const BOSS_TYPE = 3;
 /** Enemy type index of the Pale Stag (the Whisperwood boss). */
 export const PALE_STAG_TYPE = 14;
+/** Enemy type indexes of the Frostveil roster. */
+export const RIME_IMP_TYPE = 15;
+export const RIME_WOLF_TYPE = 16;
+export const FROST_WRAITH_TYPE = 17;
+export const ICE_GOLEM_TYPE = 18;
+export const FROST_BOMBER_TYPE = 19;
+/** Enemy type index of the Winter's Herald (the Frostveil boss). */
+export const WINTERS_HERALD_TYPE = 20;
 
 /** Elite health multiplier on top of the type's hp and the phase hp multiplier. */
 export const ELITE_HP_MUL = 5;
@@ -207,6 +224,20 @@ export const ROOTER = {
   radius: 55,
   telegraph: 1.0,
   damage: 12,
+};
+
+/** Frost Wraith chill: its shots slow the player for a short, refreshed window. */
+export const CHILL = {
+  slow: 0.3,
+  time: 1.5,
+};
+
+/** Ice Golem shatter: six normal-speed enemy shots out in a ring when it dies. */
+export const SHATTER = {
+  shots: 6,
+  speed: CASTER.speed,
+  damage: CASTER.damage,
+  life: CASTER.life,
 };
 
 /**

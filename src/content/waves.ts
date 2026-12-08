@@ -39,6 +39,17 @@ export const WHISPER_PHASES: Phase[] = [
   { from: 600, to: Infinity, rate: [1.5, 1.5], hpMul: [3.6, 3.6], mix: [50, 40, 0, 0, 10] },
 ];
 
+/** The Frostveil's base phase table; the Whisperwood's columns with 3:00-on rates ×1.1 and hp ×1.15. */
+export const FROST_PHASES: Phase[] = [
+  { from: 0, to: 60, rate: [0.8, 2.0], hpMul: [1.0, 1.0], mix: [100, 0, 0, 0, 0] },
+  { from: 60, to: 180, rate: [2.0, 4.0], hpMul: [1.0, 1.3], mix: [65, 35, 0, 0, 0] },
+  { from: 180, to: 300, rate: [4.4, 7.7], hpMul: [1.495, 2.07], mix: [45, 35, 7, 8, 5] },
+  { from: 300, to: 420, rate: [7.7, 11.0], hpMul: [2.07, 2.99], mix: [39, 32, 8, 14, 7] },
+  { from: 420, to: 570, rate: [11.0, 15.4], hpMul: [2.99, 4.14], mix: [37, 30, 8, 17, 8] },
+  { from: 570, to: 600, rate: [0, 0], hpMul: [4.14, 4.14], mix: [0, 0, 0, 0, 0] },
+  { from: 600, to: Infinity, rate: [1.65, 1.65], hpMul: [4.14, 4.14], mix: [50, 40, 0, 0, 10] },
+];
+
 /** Apply the tuning multipliers to a realm's base phase table. */
 export function tunePhases(base: Phase[]): Phase[] {
   return base.map((p) => {

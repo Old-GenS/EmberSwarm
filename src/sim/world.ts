@@ -5,7 +5,7 @@
 // screen full of enemies costs no allocation per frame. Slots are reused; the
 // renderer keeps one sprite per slot.
 
-import { AFFIXES, BOMBER, CASTER, CHARGER, CLOT, CRAWLER, DASH, ELITE_MIN_SPEED, ENEMIES, HEROES, IMP_SPIT, ROOTER, type HeroDef } from '../content/defs';
+import { AFFIXES, BOMBER, CASTER, CHARGER, CHILL, CLOT, CRAWLER, DASH, ELITE_MIN_SPEED, ENEMIES, HEROES, IMP_SPIT, ROOTER, SHATTER, type HeroDef } from '../content/defs';
 import { RELICS } from '../content/relics';
 import { PACTS } from '../content/pacts';
 import { EVENTS, hpMulAt, tunePhases, type Phase } from '../content/waves';
@@ -21,6 +21,7 @@ import {
   blockerAt,
   gemSpawnPosition,
   inThicket,
+  onIce,
   pushEnemyOutOfBlockers,
   resolvePlayerBlockers,
   steerEnemyAroundBlockers,
@@ -69,7 +70,7 @@ export type DamageSource =
   | 'charge';
 export type HazardKind = 'circle' | 'cone' | 'line';
 export type BossMode = 'wait' | 'wind' | 'recover';
-export type BossKind = 'cleave' | 'eruption' | 'furnace' | 'rush' | 'stampede';
+export type BossKind = 'cleave' | 'eruption' | 'furnace' | 'rush' | 'stampede' | 'blizzard' | 'spikes' | 'tomb';
 
 export interface Input {
   mx: number; // -1..1
@@ -144,6 +145,8 @@ export interface SimEvents {
   cleaves: number; // Sunsteel Cleaves that hit at least one foe this frame
   cleaveHits: number; // total foes hit by cleaves this frame (camera shake threshold)
   wardBlocks: number; // enemy shots blocked by Sun Ward this frame
+  shatters: number; // Ice Golems that shattered this frame
+  chills: number; // frost-wraith shots that chilled the player this frame
 }
 
 export class World {
@@ -208,6 +211,8 @@ export class World {
   blaze = 0;
   /** Sunfall: Ember Bolt kills since the last meteor. */
   sunfallKills = 0;
+  /** Seconds of Frostveil chill left; slows movement and tints the hero. */
+  chillTimer = 0;
   /** Sunsteel Cleave swings so far, for the rank-5 every-third-swing slam. */
   cleaveSwings = 0;
   /** Sun Ward state, public read-only for the renderer. */
@@ -400,6 +405,7 @@ export class World {
   slife = new Float32Array(MAX_ENEMY_SHOTS);
   sdmg = new Float32Array(MAX_ENEMY_SHOTS);
   salive = new Uint8Array(MAX_ENEMY_SHOTS);
+  schill = new Uint8Array(MAX_ENEMY_SHOTS); // shot applies Frostveil chill on hit
   shotCount = 0;
   private sFree: number[] = [];
 
@@ -452,6 +458,11 @@ export class World {
   bossRushY0 = 0;
   bossRushX1 = 0;
   bossRushY1 = 0;
+  /** The Winter's Herald's Frozen Tomb placement queue and Long Night state. */
+  bossTombLeft = 0;
+  bossTombTimer = 0;
+  bossNightDone = false;
+  bossAimAngle = 0;
   explosionsThisStep = 0;
 
   events: SimEvents = {
@@ -484,6 +495,8 @@ export class World {
     cleaves: 0,
     cleaveHits: 0,
     wardBlocks: 0,
+    shatters: 0,
+    chills: 0,
   };
 
   constructor(seed = 1, heroId = 'pyromancer', pacts: string[] = [], realmId = 'ashen-reach') {
@@ -560,6 +573,7 @@ export class World {
     this.time += dt;
     this.explosionsThisStep = 0;
     if (this.blaze > 0) this.blaze = Math.max(0, this.blaze - dt);
+    if (this.chillTimer > 0) this.chillTimer = Math.max(0, this.chillTimer - dt);
     this.wardActive = false;
     // Headless runs never consume events; keep the flat arrays bounded.
     if (this.events.kills.length > 8192 || this.events.damage.length > 8192) this.clearEvents();
@@ -626,6 +640,8 @@ export class World {
     e.cleaves = 0;
     e.cleaveHits = 0;
     e.wardBlocks = 0;
+    e.shatters = 0;
+    e.chills = 0;
   }
 
   /**
@@ -712,10 +728,22 @@ export class World {
       if (this.dashDirX > 0.05) this.facing = 1;
       else if (this.dashDirX < -0.05) this.facing = -1;
     } else {
+      const icy = onIce(this, this.px, this.py);
       const thicketMul = inThicket(this, this.px, this.py) ? TUNING.thicketSlow : 1;
-      const speed = this.hero.speed * this.stats.speedMul * thicketMul;
-      this.pvx = mx * speed;
-      this.pvy = my * speed;
+      const iceMul = icy ? TUNING.iceSpeedMul : 1;
+      const chillMul = this.chillTimer > 0 ? 1 - CHILL.slow : 1;
+      const speed = this.hero.speed * this.stats.speedMul * thicketMul * iceMul * chillMul;
+      const targetVx = mx * speed;
+      const targetVy = my * speed;
+      if (icy) {
+        // Black ice: velocity eases toward the stick, so the hero slides and turns slowly.
+        const ease = Math.min(1, dt * 3);
+        this.pvx += (targetVx - this.pvx) * ease;
+        this.pvy += (targetVy - this.pvy) * ease;
+      } else {
+        this.pvx = targetVx;
+        this.pvy = targetVy;
+      }
       this.px += this.pvx * dt;
       this.py += this.pvy * dt;
       if (mx !== 0 || my !== 0) {
@@ -1020,6 +1048,13 @@ export class World {
         this.spawnEnemy(0, hpMul, x + Math.cos(a) * CLOT.offset, y + Math.sin(a) * CLOT.offset);
       }
     }
+    if (def.behaviour === 'shatter') {
+      this.events.shatters++;
+      for (let k = 0; k < SHATTER.shots; k++) {
+        const a = (k / SHATTER.shots) * Math.PI * 2;
+        this.spawnEnemyShot(x, y, Math.cos(a) * SHATTER.speed, Math.sin(a) * SHATTER.speed, SHATTER.damage, SHATTER.life);
+      }
+    }
     if (source === 'slash') this.slashKillHeal();
     this.eFree.push(i);
     this.kills++;
@@ -1159,11 +1194,13 @@ export class World {
       // Elites hunt the player: at least ELITE_MIN_SPEED, so a slow brute elite still closes in.
       const baseSpeed = this.eelite[i] ? Math.max(def.speed * 1.1, ELITE_MIN_SPEED) : def.speed;
       const thicketMul = inThicket(this, this.ex[i], this.ey[i]) ? TUNING.thicketSlow : 1;
+      const iceMul = onIce(this, this.ex[i], this.ey[i]) ? TUNING.iceSpeedMul : 1;
       const speed =
         baseSpeed *
         (this.eaffix[i] & AFFIXES.hasted.bit ? AFFIXES.hasted.speedMul : 1) *
         this.enemySpeedMul *
         thicketMul *
+        iceMul *
         (i === this.bossSlot ? this.bossSpeedMul : 1);
       let dx = px - this.ex[i];
       let dy = py - this.ey[i];
@@ -1347,7 +1384,7 @@ export class World {
     const base = Math.atan2(dy, dx);
     for (let k = 0; k < CASTER.shots; k++) {
       const a = base + (k - (CASTER.shots - 1) / 2) * CASTER.fanHalfAngle;
-      this.spawnEnemyShot(this.ex[i], this.ey[i] - 14, Math.cos(a) * CASTER.speed, Math.sin(a) * CASTER.speed, CASTER.damage, CASTER.life);
+      this.spawnEnemyShot(this.ex[i], this.ey[i] - 14, Math.cos(a) * CASTER.speed, Math.sin(a) * CASTER.speed, CASTER.damage, CASTER.life, ENEMIES[this.etype[i]].chill === true);
     }
   }
 
@@ -1777,7 +1814,7 @@ export class World {
 
   // ---------------------------------------------------------------- enemy shots
 
-  spawnEnemyShot(x: number, y: number, vx: number, vy: number, dmg: number, life: number): number {
+  spawnEnemyShot(x: number, y: number, vx: number, vy: number, dmg: number, life: number, chill = false): number {
     const i = this.sFree.pop();
     if (i === undefined) return -1;
     this.sx[i] = x;
@@ -1786,6 +1823,7 @@ export class World {
     this.svy[i] = vy;
     this.slife[i] = life;
     this.sdmg[i] = dmg;
+    this.schill[i] = chill ? 1 : 0;
     this.salive[i] = 1;
     this.shotCount++;
     this.events.enemyShots++;
@@ -1834,6 +1872,10 @@ export class World {
       this.damageTaken += dmg;
       this.lastHurtBy = 'shot';
       this.iframes = PLAYER_IFRAMES;
+      if (this.schill[i]) {
+        this.chillTimer = CHILL.time;
+        this.events.chills++;
+      }
       this.events.playerHurt++;
       this.addWrath(dmg);
       this.triggerMartyrNova();

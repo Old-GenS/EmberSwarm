@@ -633,7 +633,7 @@ export class Hud {
       } else if (locked) {
         const lock = document.createElement('span');
         lock.className = 'realm-lock';
-        lock.textContent = `Defeat ${realmById(realm.unlockedBy).name} to enter`;
+        lock.textContent = `Defeat ${realmById(realm.unlockedBy).name.replace(/^The /, 'the ')} to enter`;
         b.append(lock);
       }
       b.addEventListener('click', () => {

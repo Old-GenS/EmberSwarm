@@ -10,6 +10,7 @@ const MAX_REGULAR = 700;
 /** Realm-specific stand-ins for the Ashen schedule's named enemies. */
 const EVENT_ENEMY: Record<string, Record<number, number>> = {
   whisperwood: { 0: 9, 1: 10, 2: 12, 5: 11, 6: 13 },
+  frostveil: { 0: 15, 1: 16, 2: 18, 5: 17, 6: 19 },
 };
 
 function scheduledEnemy(w: World, type: number): number {

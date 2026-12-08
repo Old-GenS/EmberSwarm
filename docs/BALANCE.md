@@ -53,7 +53,9 @@ move only these, only inside their ranges.
 | `hpMulScale` | 0.6 | 0.6–1.0 | enemy health growth from 3:00 on |
 | `bossHp` | 6000 | 2500–6000 | Molten Warden health |
 | `paleStagHp` | 7700 | 2500–10000 | Pale Stag health |
+| `heraldHp` | 6500 | 3000–10000 | Winter's Herald health |
 | `thicketSlow` | 0.55 | 0.4–0.75 | movement multiplier inside a Whisperwood thicket |
+| `iceSpeedMul` | 1.4 | 1.1–1.4 | movement multiplier on Frostveil black ice (player and enemies) |
 | `enemyDamageMul` | 0.8 | 0.7–1.0 | all damage the player takes |
 | `lanceLength` | 360 | 280–440 | Ember Lance thrust reach in world units before the range upgrade |
 | `lanceDamage` | 22 | 16–34 | Ember Lance base damage per thrust |
@@ -98,6 +100,15 @@ Shadowblade holds two charges and refills one at a time), the
 (`src/content/relics.ts`), and every upgrade's rank table (`src/sim/upgrades.ts`).
 
 ## Current result
+
+**Latest (2026-12-08, Frostveil).** The third realm, The Frostveil, adds black ice, five rime enemies
+and the Winter's Herald (blizzard fan, ice spikes, frozen tomb, Long Night below half health). Two
+16-seed tuning rounds on seeds 121–136 (Pyromancer) moved only `heraldHp` 7000 → 6500 and
+`iceSpeedMul` 1.25 → 1.4. Verification on seeds 101–120: Pyromancer **8 of 11** (T5 120.5 s and
+T11 64.0 s pass; win 50%), Shadowblade **7 of 11** (T5 95.8 s and T11 55.5 s pass; win 55%), Warden
+**6 of 11** (T5 152.9 s passes, T11 28.0 s fails; win 70%). Against the Whisperwood's current
+45% / 85% / 15% skilled win rates, only the Shadowblade is below his realm's rate; the Pyromancer
+and Warden are above it. T5 passes on all three heroes; T11 misses on the Warden. Full tables below.
 
 **Latest (2026-12-08, Shadowblade kit).** Afterimage (dash shade cuts), Crescent (travelling Shade
 Arc wave) and Eclipse (violet, harder-hitting orbit blades) complete the kit; Umbral Step's cut now
@@ -232,6 +243,60 @@ roster; the forest fights harder than the Ashen Reach before its first tuning pa
 God-mode boss-kill medians: arc-nova 88.7 s, arc-orbit 90.4 s, stats 63.6 s. He reaches the boss in
 35% of danger runs, wins 25%, and T7 (535.5) sits under its 600 ceiling; T8 and T9 are the same
 offer-path and pacing misses as on the Ashen Reach.
+
+## The Frostveil (seeds 101–120, 2026-12-08)
+
+The third realm is unlocked by clearing the Whisperwood. Its phase table is the Whisperwood's with
+rates ×1.1 and health ×1.15 from 3:00 on; the roster is rime imp, rime wolf, frost wraith (chilling
+caster), ice golem (shatter on death), frost bomber and the Winter's Herald. Black ice speeds every
+body on it but eases the player's turns, so the skilled bot treats it as a mild cost like a thicket.
+The Herald has three telegraphed attacks and, below half health, Long Night (attack cooldowns ×0.75
+and two frost wraiths join).
+
+Two held-out rounds, Pyromancer on seeds 121–136, moved only the two new knobs:
+
+| Round | `heraldHp` | `iceSpeedMul` | Pyro pass | T5 | T11 | Skilled win |
+|---|---|---|---|---|---|---|
+| designed | 7000 | 1.25 | 7 of 11 | 181.3 s ✗ | 59.4 s ✓ | 56% |
+| final | 6500 | 1.4 | 7 of 11 | 144.4 s ✓ | 51.8 s ✓ | 63% |
+
+The lower boss health brought T5 inside its range and kept T11 above its floor; the higher ice
+multiplier did not pull the win rate below the Whisperwood's. No more rounds were added.
+
+**Pyromancer: 8 of 11.**
+
+| T1 | T2 | T3 | T4 | T5 | T6 | T7 | T8 | T9 | T10 | T11 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 56.2 s ✓ | 50% ✓ | 50% ✓ | 331.5 s ✓ | 120.5 s ✓ | 1.9× ✗ | 102.9 ✓ | 40% ✗ | 23.0 ✗ | 35.0 ✓ | 64.0 s ✓ |
+
+God-mode boss-kill medians: orbit-chain 120.3 s, nova-burn 98.1 s, splinter-pyre 120.5 s, stats
+70.8 s, lance-bell 110.8 s, bolt-sunfall 64.0 s. Skilled reach/win 50%/50%; the Whisperwood rates
+measured on the current build are 45%, so the Frostveil is not harder for her on these seeds.
+
+**Shadowblade: 7 of 11.**
+
+| T1 | T2 | T3 | T4 | T5 | T6 | T7 | T8 | T9 | T10 | T11 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 122.5 s ✗ | 70% ✓ | 55% ✓ | 406.0 s ✓ | 95.8 s ✓ | 1.7× ✗ | 382.8 ✓ | 35% ✗ | 25.0 ✗ | 39.0 ✓ | 55.5 s ✓ |
+
+God-mode boss-kill medians: arc-nova 83.8 s, arc-orbit 95.8 s, arc-eclipse 91.9 s, stats 55.5 s.
+Skilled reach/win 70%/55%, below the Whisperwood's 85% win rate; T1, T6, T8 and T9 are the familiar
+survival, path-spread and pacing misses.
+
+**Warden: 6 of 11.**
+
+| T1 | T2 | T3 | T4 | T5 | T6 | T7 | T8 | T9 | T10 | T11 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 97.1 s ✓ | 90% ✗ | 70% ✗ | 363.6 s ✓ | 152.9 s ✓ | 5.5× ✗ | 112.3 ✓ | 75% ✓ | 26.0 ✗ | 37.0 ✓ | 28.0 s ✗ |
+
+God-mode boss-kill medians: cleave-ward 152.9 s, cleave-nova 121.3 s, stats 28.0 s. T5 passes but
+the stats path kills the Herald in 28.0 s, below the 45 s floor; skilled reach/win 90%/70% is well
+above the Whisperwood's 15%. The realm is easier for the Warden's bot on these seeds, not harder.
+
+**Finding.** The Frostveil's higher spawn rate and health give the bots more XP, so their builds
+come together faster; that outweighs the extra danger for the Pyromancer and Warden. The Herald's
+long telegraphs are also dodgeable, and his fight is a single target with no fast adds until half
+health. A failing target is an acceptable outcome; the design is not bent to meet a number.
 
 ## Relics and pacts
 
@@ -413,3 +478,4 @@ Shadowblade **9 of 11** (was 7: T6 now 1.3×, T11 59.0 s; T8 30%, T9 23.5 fail).
 | 2026-12-08 | (working tree) | Warden rework: Sunsteel Cleave (starting weapon, 180° heavy sweep, rank-5 360° overhead slam) replaces Ember Aegis; Sun Ward (shot-blocking/scorching band, rank-3 reflection) and Sun Bastion resonance added; `thornguard` damage source renamed `thorns`; Warden bans `ember-lance`/`dawn-lance`/`long-fuse`; `cleave-ward`/`cleave-nova` bot paths. Five held-out rounds; final knobs `warden.speed` 110, `cleaveDamage` 40, `cleaveRadius` 115, `cleaveCooldown` 1.0, `wardDamage` 14, `bigTargetMul.cleave` 0.5, `ward` 2.0, `thorns` 0.75; other Warden knobs unchanged. Pyromancer and Shadowblade 3-seed compares `identical: yes` | Held-out 101–116: **7 of 11** (T3 69%, T6 2.9×, T9 23.0, T11 41.9 s fail; T5 121.0 s). Seeds 1–20: **5 of 11** (T1 124.4 s, T2 95%, T3 90%, T6 3.9×, T9 24.0, T11 27.4 s fail; T5 106.7 s). Whisperwood 101–120: **7 of 11**, reach/win 60%/55% (T1 128.2 s, T6 3.4×, T9 26.0, T11 26.4 s fail; T5 90.6 s). T11 remains below 45 s; T5 passes |
 | 2026-12-08 | (working tree) | Warden knobs reset from the dsh extremes to the designed values: `speed` 120, `cleaveDamage` 26, `cleaveCooldown` 1.3, `wardDamage` 8, `bigTargetMul.ward` 0.5 | Seeds 1–20 Warden **7 of 11** (T2 40%, T6 3.7×, T9 23.0 fail; T5 179.3 s and T11 48.5 s pass; skilled win 35%). Same seeds 101–120 reach/win: Ashen 65%/45%, Whisperwood 20%/20% |
 | 2026-12-08 | (working tree) | Pale Stag fight length (#26): `paleStagHp` 6000 → 7700, allowed range extended 2500–8000 → 2500–10000. Held-out seeds 121–136 (16 seeds, Whisperwood) tried 8800 (all T11 pass, Warden T5 196.7 s fails) then 7700, where all three heroes pass T5 and T11 (Pyro T5 115.6 s / T11 51.7 s; SB 79.0 / 45.8 s; Warden 179.8 / 51.9 s). Verification seeds 101–120: Pyro T5 103.1 s pass, T11 41.6 s fail; SB 91.4 s / 45.2 s pass; Warden 187.1 s / 37.3 s fail (no single HP can pass both T5 and T11 for the Warden on these seeds). Also #28: opt-in `--relics`/`--pacts` balance modes and the `relic-policy` mechanics check; no relic or pact changed. Ashen 3-seed references `identical: yes` for all three heroes | Held-out 121–136: all three heroes pass T5 and T11 at 7700. Seeds 101–120 Whisperwood: Pyro T5 pass / T11 fail, SB both pass, Warden both fail. Relic/pact tables above |
+| 2026-12-08 | (working tree) | M6 The Frostveil (#29–#32): third realm and Whisperwood unlock, frost-statue/obelisk/crystal blockers and glacier/shrine-field districts, black ice (`iceSpeedMul`), rime imp / rime wolf / frost wraith (chill) / ice golem (shatter) / frost bomber, Winter's Herald (blizzard fan, ice spikes, frozen tomb, Long Night), frost phase table, `frost` music, shatter/chill SFX, bot ice cost, realm card and six mechanics checks. New knobs only: `heraldHp` 7000 → 6500 after two 16-seed rounds (121–136), `iceSpeedMul` 1.25 → 1.4 (allowed 1.1–1.4); every existing knob frozen. Ashen Reach and Whisperwood 3-seed compares `identical: yes` for all three heroes | Seeds 101–120 Frostveil: Pyro **8 of 11** (T5 120.5 s, T11 64.0 s, win 50%); SB **7 of 11** (T5 95.8 s, T11 55.5 s, win 55%); Warden **6 of 11** (T5 152.9 s, T11 28.0 s fail, win 70%). T5 passes on all three; T11 misses on the Warden; Pyro and Warden win rates are above the Whisperwood's 45%/15%, so the realm is not harder for their bots |

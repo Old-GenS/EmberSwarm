@@ -20,8 +20,12 @@ export const TUNING = {
   bossHp: 6000,
   /** The Pale Stag hp. allowed range 2500–10000. */
   paleStagHp: 7700,
+  /** The Winter's Herald hp. allowed range 3000–10000. */
+  heraldHp: 6500,
   /** Speed multiplier for player and enemies standing in a Whisperwood thicket. allowed range 0.4–0.75. */
   thicketSlow: 0.55,
+  /** Speed multiplier for bodies on Frostveil black ice. allowed range 1.1–1.4. */
+  iceSpeedMul: 1.4,
   /** Multiplier on all damage the player takes (contact, shots, hazards, ground patches). allowed range 0.7–1.0. */
   enemyDamageMul: 0.8,
   /** Ember Lance thrust reach in world units before the range upgrade. allowed range 280–440. */

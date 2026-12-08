@@ -1,6 +1,6 @@
 // A simple kiting bot, used by the headless sim check and by ?bot=1 in the browser.
 import { requirementsMet } from './upgrades';
-import { THICKET } from '../content/objects';
+import { ICE, THICKET } from '../content/objects';
 import { MAX_CHESTS, MAX_ENEMY_PATCHES, MAX_ENEMY_SHOTS, MAX_GEMS, type Hazard, type Input, type World } from './world';
 
 /** Preferred level-up order: resonances first, then the build that enables them. */
@@ -367,6 +367,7 @@ function positionScore(
   score += hazardDanger(w, px, py);
   score += blockerDanger(w, px, py);
   score += thicketDanger(w, px, py);
+  score += iceDanger(w, px, py);
   score += bossBandDanger(w, px, py);
   score += crowdDanger(w, px, py, mx, my);
   if (greed) {
@@ -412,6 +413,19 @@ function thicketDanger(w: World, px: number, py: number): number {
     const d = Math.sqrt(dx * dx + dy * dy);
     if (d >= THICKET.radius) continue;
     score += 1 - d / THICKET.radius;
+  }
+  return score;
+}
+
+/** Black ice is a mild cost like a thicket: the slide makes turns unreliable. */
+function iceDanger(w: World, px: number, py: number): number {
+  let score = 0;
+  for (const ice of w.objects.ices) {
+    const dx = px - ice.x;
+    const dy = py - ice.y;
+    const d = Math.sqrt(dx * dx + dy * dy);
+    if (d >= ICE.radius) continue;
+    score += 1 - d / ICE.radius;
   }
   return score;
 }

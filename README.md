@@ -25,12 +25,14 @@ Plays in the browser on desktop and phone.
 - **Warden:** a heavy sunsteel sword and a warding shield that stops arrows cold. Getting hit fills
   his Wrath, and at full it blasts the swarm away.
 
-## Two doomed realms (for now...)
+## Three doomed realms (for now...)
 
 - **The Ashen Reach:** cracked lava plains, cathedral ruins, and the Molten Warden waiting at the
   end.
 - **The Whisperwood:** a harder forest of thorn thickets, spore bloaters, roots that burst from the
   ground, and the Pale Stag. It opens once you conquer the Reach.
+- **The Frostveil:** a harder glacier of black ice, rime beasts and shattering ice golems, where the
+  Winter's Herald waits. It opens once you clear the Whisperwood.
 
 ## Build it until it breaks
 
