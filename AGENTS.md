@@ -201,7 +201,8 @@ the Ashen Reach for her (see `docs/BALANCE.md`).
   `localStorage['emberswarm.dev']`. While on, a fixed `DEV` badge shows, every realm is selectable,
   and the start screen offers god mode, start-at (0:00 / 5:00 / 9:30 boss) and start-level
   (1 / 10 / 20) choices saved in `emberswarm.devopts`; the pause Build screen gains god mode, +1 /
-  +5 levels, summon boss (no free upgrades) and a 1×/2×/4× speed cycle. The start-at fast-forward
+  +5 levels, summon boss (no free upgrades), a 1×/2×/4× speed cycle and a Build tester (add/remove
+  upgrade ranks, switch each upgrade's offers off). The start-at fast-forward
   runs the sim with the skilled bot and focused picks before the first frame, then hands control
   back. Bots, balance runs and normal play never read these keys.
 - `src/audio/` — Toneweft audio: `audio.ts` (master/music/SFX buses, reverb, `Engine` + `Sfx`,

@@ -480,17 +480,18 @@ export class Renderer {
       this.bulletSprites.push(s);
     }
     for (let i = 0; i < MAX_THRUSTS; i++) {
-      const glow = new Sprite(this.boltTex);
+      // White-hot blue flame, so the lance never reads like the orange charger dash line.
+      const glow = new Sprite(this.spiritTex);
       glow.anchor.set(0, 0.5);
       glow.blendMode = 'add';
-      glow.tint = 0xffd27a;
+      glow.tint = 0x5cc4ff;
       glow.visible = false;
       this.bulletLayer.addChild(glow);
       this.thrustSprites.push(glow);
       const core = new Sprite(this.spiritTex);
       core.anchor.set(0, 0.5);
       core.blendMode = 'add';
-      core.tint = 0xfff2c0;
+      core.tint = 0xffffff;
       core.visible = false;
       this.bulletLayer.addChild(core);
       this.thrustCores.push(core);

@@ -233,6 +233,13 @@ body.realm-frostveil #game::before {
 }
 .realm-dev { color: #7fc2ff; }
 .dev-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.dev-build { margin-top: 10px; }
+.dev-build summary { cursor: pointer; color: var(--ink); font-size: 0.9rem; }
+.dev-build-list { display: grid; gap: 4px; margin-top: 8px; max-height: 40vh; overflow-y: auto; }
+.dev-build-group { margin-top: 6px; font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.7; }
+.dev-build-row { display: flex; align-items: center; gap: 6px; }
+.dev-build-name { flex: 1 1 auto; min-width: 0; font-size: 0.85rem; }
+.dev-build-row .btn.small { min-width: 2.2rem; padding: 2px 8px; }
 #dev-panel[hidden] { display: none; }
 #dev-panel .btn.small { min-height: 38px; }
 

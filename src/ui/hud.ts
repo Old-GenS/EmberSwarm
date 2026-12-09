@@ -6,7 +6,7 @@ import { relicById } from '../content/relics';
 import { PACTS, pactById } from '../content/pacts';
 import { TUNING } from '../content/tuning';
 import { audio } from '../audio/audio';
-import { UPGRADES } from '../sim/upgrades';
+import { UPGRADES, applyUpgrade } from '../sim/upgrades';
 import type { UpgradeDef } from '../sim/upgrades';
 import type { World } from '../sim/world';
 
@@ -284,6 +284,7 @@ export class Hud {
   private devToast = $('#dev-toast');
   private devStart = $('#dev-start');
   private devPanel = $('#dev-panel');
+  private devBuildList = $('#dev-build-list');
   private devGodStart = $('#dev-god-start') as HTMLButtonElement;
   private devAtButtons = new Map<number, HTMLButtonElement>();
   private devLevelButtons = new Map<number, HTMLButtonElement>();
@@ -830,7 +831,73 @@ export class Hud {
   }
 
   /** Rebuild the whole Build screen from the run state. Called only when the pause overlay opens. */
+  /**
+   * Dev build tester (dev mode only): grant or remove ranks of any upgrade the hero can take, and
+   * switch each one's level-up offers on or off (off = banished for this run). Stat boons change
+   * stats once when taken, so they can be added but not removed mid-run.
+   */
+  private renderDevBuild(w: World): void {
+    if (!this.devMode) return;
+    const rows: HTMLElement[] = [];
+    for (const group of BUILD_GROUPS) {
+      const ups = UPGRADES.filter((u) => u.kind === group.kind && (!u.hero || u.hero === w.hero.id) && !w.hero.bannedUpgrades.includes(u.id));
+      if (ups.length === 0) continue;
+      const head = document.createElement('div');
+      head.className = 'dev-build-group';
+      head.textContent = group.label;
+      rows.push(head);
+      for (const u of ups) {
+        const rank = w.ranks[u.id] ?? 0;
+        const row = document.createElement('div');
+        row.className = 'dev-build-row';
+        const name = document.createElement('span');
+        name.className = 'dev-build-name';
+        name.textContent = `${u.name} ${rank}/${u.maxRank}`;
+        const minus = document.createElement('button');
+        minus.type = 'button';
+        minus.className = 'btn small';
+        minus.textContent = '−';
+        minus.disabled = rank <= 0 || u.kind === 'stat';
+        if (u.kind === 'stat') minus.title = 'Stat boons cannot be removed mid-run';
+        minus.addEventListener('click', () => {
+          audio.sfx('click');
+          const r = w.ranks[u.id] ?? 0;
+          if (r <= 1) delete w.ranks[u.id];
+          else w.ranks[u.id] = r - 1;
+          this.buildScreen(w);
+        });
+        const plus = document.createElement('button');
+        plus.type = 'button';
+        plus.className = 'btn small';
+        plus.textContent = '+';
+        plus.disabled = rank >= u.maxRank;
+        plus.addEventListener('click', () => {
+          audio.sfx('click');
+          applyUpgrade(w, u.id);
+          this.buildScreen(w);
+        });
+        const offered = !w.banished.includes(u.id);
+        const offers = document.createElement('button');
+        offers.type = 'button';
+        offers.className = 'btn small';
+        offers.textContent = offered ? 'Offers: on' : 'Offers: off';
+        offers.setAttribute('aria-pressed', String(!offered));
+        offers.addEventListener('click', () => {
+          audio.sfx('click');
+          const at = w.banished.indexOf(u.id);
+          if (at >= 0) w.banished.splice(at, 1);
+          else w.banished.push(u.id);
+          this.buildScreen(w);
+        });
+        row.append(name, minus, plus, offers);
+        rows.push(row);
+      }
+    }
+    this.devBuildList.replaceChildren(...rows);
+  }
+
   private buildScreen(w: World): void {
+    this.renderDevBuild(w);
     const hero = w.hero;
     const portrait = document.createElement('img');
     portrait.src = hero.portrait;

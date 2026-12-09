@@ -31,6 +31,11 @@ Quickest way to the Pale Stag: dev mode on, The Whisperwood, Start at 9:30.
 - **+1 level** and **+5 levels** (the level-up screens open on resume).
 - **Summon boss:** spawns the realm's boss next to you, without free upgrades.
 - **Speed:** cycles 1× / 2× / 4×.
+- **Build tester** (expand it under Dev): every upgrade the current hero can take, grouped by kind,
+  with its rank and three buttons: **+** adds a rank (requirements ignored, for testing), **−**
+  removes one (weapons, modifiers and resonances; stat boons cannot be removed mid-run), and
+  **Offers: on/off** stops it appearing on level-ups for this run. Use it to set up a build and test
+  it without waiting for the right offers.
 
 ## URL flags
 
