@@ -49,6 +49,18 @@
       "h": 640,
       "footX": 301
     },
+    "frost-bomber": {
+      "file": "frost-bomber.webp",
+      "w": 609,
+      "h": 640,
+      "footX": 250
+    },
+    "frost-imp": {
+      "file": "frost-imp.webp",
+      "w": 459,
+      "h": 640,
+      "footX": 139
+    },
     "frost-wraith": {
       "file": "frost-wraith.webp",
       "w": 529,

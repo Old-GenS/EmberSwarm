@@ -145,11 +145,11 @@ export const ENEMIES: EnemyDef[] = [
   { id: 'spore-bloater', name: 'Spore Bloater', sprite: 'spore-wisp', tint: 0xd8ffb0, height: 40, radius: 12, speed: 90, hp: 16, damage: 0, xp: 2, mass: 0.8, behaviour: 'bomber' },
   { id: 'pale-stag', name: 'The Pale Stag', sprite: 'pale-stag', height: 110, radius: 30, speed: 52, hp: TUNING.paleStagHp, damage: 25, xp: 0, mass: 50 },
   // The Frostveil roster: columns mirror the Whisperwood's fodder / fast / caster / brute / bomber.
-  { id: 'rime-imp', name: 'Rime Imp', sprite: 'cinder-imp', tint: 0x9fd8ff, height: 38, radius: 10, speed: 82, hp: 10, damage: 6, xp: 1, mass: 1 },
+  { id: 'rime-imp', name: 'Rime Imp', sprite: 'frost-imp', height: 38, radius: 10, speed: 82, hp: 10, damage: 6, xp: 1, mass: 1 },
   { id: 'rime-wolf', name: 'Rime Wolf', sprite: 'rime-wolf', height: 42, radius: 13, speed: 112, hp: 16, damage: 8, xp: 3, mass: 1.4 },
   { id: 'frost-wraith', name: 'Frost Wraith', sprite: 'frost-wraith', height: 46, radius: 12, speed: 60, hp: 24, damage: 6, xp: 3, mass: 1.2, behaviour: 'caster', chill: true },
   { id: 'ice-golem', name: 'Ice Golem', sprite: 'ice-golem', height: 64, radius: 19, speed: 52, hp: 90, damage: 15, xp: 6, mass: 5, behaviour: 'rooter', shatter: true },
-  { id: 'frost-bomber', name: 'Frost Bomber', sprite: 'spore-wisp', tint: 0xbfe8ff, height: 40, radius: 12, speed: 90, hp: 16, damage: 0, xp: 2, mass: 0.8, behaviour: 'bomber' },
+  { id: 'frost-bomber', name: 'Frost Bomber', sprite: 'frost-bomber', height: 40, radius: 12, speed: 90, hp: 16, damage: 0, xp: 2, mass: 0.8, behaviour: 'bomber' },
   { id: 'winters-herald', name: "The Winter's Herald", sprite: 'winters-herald', height: 110, radius: 30, speed: 52, hp: TUNING.heraldHp, damage: 25, xp: 0, mass: 50 },
 ];
 

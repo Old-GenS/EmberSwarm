@@ -40,6 +40,12 @@ html, body {
   background: radial-gradient(ellipse at 50% 48%, transparent 45%, rgba(4, 2, 6, 0.75) 100%);
 }
 
+/* Frostveil: a faint icy rim at the screen edges (realm class set by the renderer). */
+body.realm-frostveil #game::before {
+  content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 1;
+  background: radial-gradient(ellipse at 50% 48%, transparent 55%, rgba(150, 205, 255, 0.14) 100%);
+}
+
 #hurt { position: fixed; inset: 0; pointer-events: none; opacity: 0;
   background: radial-gradient(ellipse at center, transparent 40%, rgba(179, 32, 42, 0.55) 100%); }
 #hurt.flash { animation: hurt 0.35s ease-out; }

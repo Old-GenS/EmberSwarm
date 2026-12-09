@@ -58,6 +58,7 @@ const ELITE_ARROWS = 4;
 const GEM_FADE_DIST = 160;
 const MAX_SLASH_FX = 24;
 const SLASH_FX_LIFE = 0.18;
+const SNOW_FLAKES = 70;
 /** The Warden's cleave lingers longer: a heavy sweep should read as one big swing. */
 const CLEAVE_FX_LIFE = 0.3;
 const ORBIT_SPRITES = 16;
@@ -211,6 +212,12 @@ export class Renderer {
   private facingChevron!: Sprite;
   private wardFlash = 0;
   private shakeLife = 0;
+  /** Frostveil snowfall: pooled screen-space flakes that drift with the ground, under the units. */
+  private snowLayer = new Container();
+  private snow: { s: Sprite; x: number; y: number; vx: number; vy: number }[] = [];
+  private snowOn = false;
+  private snowCamX = 0;
+  private snowCamY = 0;
   private blazeGlow!: Sprite;
   private brandMarks: Sprite[] = [];
   private board!: Sprite;
@@ -278,7 +285,7 @@ export class Renderer {
 
     this.ground = new TilingSprite({ texture: groundTex, width: 1, height: 1 });
     this.shade = new TilingSprite({ texture: bakeShade(7), width: 1, height: 1 });
-    this.app.stage.addChild(this.ground, this.shade);
+    this.app.stage.addChild(this.ground, this.shade, this.snowLayer);
 
     this.world = new Container();
     this.unitLayer.sortableChildren = true;
@@ -297,6 +304,18 @@ export class Renderer {
       this.dmgLayer,
     );
     this.app.stage.addChild(this.world, this.screenLayer);
+    for (let i = 0; i < SNOW_FLAKES; i++) {
+      const s = new Sprite(this.spiritTex);
+      s.anchor.set(0.5);
+      s.tint = 0xdff3ff;
+      const k = (i * 0.6180339) % 1;
+      s.scale.set(0.1 + k * 0.14);
+      s.alpha = 0.25 + k * 0.3;
+      s.visible = false;
+      this.snowLayer.addChild(s);
+      this.snow.push({ s, x: ((i * 0.7548776) % 1) * 1920, y: ((i * 0.5698403) % 1) * 1080, vx: -8 - k * 10, vy: 22 + k * 26 });
+    }
+    this.applyRealmLook(realm);
     for (let i = 0; i < THICKET_SPRITES; i++) {
       const s = new Sprite(Texture.EMPTY);
       s.anchor.set(0.5);
@@ -662,8 +681,16 @@ export class Renderer {
   /** Swap the visible realm: background colour and ground texture. */
   async setRealm(realm: RealmDef): Promise<void> {
     this.app.renderer.background.color = realm.colors.ground;
+    this.applyRealmLook(realm);
     const groundTex = await loadTexture(realm.ground);
     this.ground.texture = groundTex;
+  }
+
+  /** Realm-only look: Frostveil snowfall and its cold edge tint (a body class read by style.css). */
+  private applyRealmLook(realm: RealmDef): void {
+    this.snowOn = realm.id === 'frostveil';
+    for (const f of this.snow) f.s.visible = this.snowOn;
+    document.body.classList.toggle('realm-frostveil', this.snowOn);
   }
 
   /** Install the one bitmap font the damage numbers use; never create Text per frame. */
@@ -736,6 +763,18 @@ export class Renderer {
     this.shade.height = sh;
     this.shade.tileScale.set((z * SHADE_TILE) / this.shade.texture.width);
     this.shade.tilePosition.set(sw / 2 - camX * z, sh / 2 - camY * z);
+    if (this.snowOn) {
+      // Flakes ride with the ground (camera movement) and fall slowly; wrap around the screen.
+      const mx = (camX - this.snowCamX) * z;
+      const my = (camY - this.snowCamY) * z;
+      for (const f of this.snow) {
+        f.x = (((f.x - mx + f.vx * dt) % sw) + sw) % sw;
+        f.y = (((f.y - my + f.vy * dt) % sh) + sh) % sh;
+        f.s.position.set(f.x, f.y);
+      }
+    }
+    this.snowCamX = camX;
+    this.snowCamY = camY;
 
     // View rectangle in world units, plus margin, for culling.
     const hw = sw / z / 2 + 80;
