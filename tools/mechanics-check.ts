@@ -9,7 +9,7 @@ import { EMBER_BOLT } from '../src/sim/weapons';
 import { AFFIXES, AFFIX_ORDER, CHILL, DASH, ELITE_HP_MUL, ENEMIES, FROST_WRAITH_TYPE, HEROES, ICE_GOLEM_TYPE, ROOTER, SHATTER } from '../src/content/defs';
 import { REALMS, isRealmUnlocked, realmById, type RealmDef } from '../src/content/realms';
 import { hpMulAt } from '../src/content/waves';
-import { FORMATION_EXTENT, ICE, OBJECT_CELL, SHRINE, THICKET } from '../src/content/objects';
+import { FORMATION_EXTENT, ICE, OBJECT_CELL, SHRINE, THICKET, VENT } from '../src/content/objects';
 import {
   formationAt,
   districtStyleAt, blockerPieceAt,
@@ -1791,6 +1791,89 @@ function shrineBuff(): string | null {
   return null;
 }
 
+function ventPlacement(): string | null {
+  const seed = 7;
+  const ashen = realmById('ashen-reach');
+  const cell = findObjectCell(seed, 'vent', 20, ashen.objectWeights);
+  if (!cell) return 'no lava-vent cell in the Ashen Reach';
+  for (const id of ['whisperwood', 'frostveil']) {
+    const realm = realmById(id);
+    for (let ring = 0; ring <= 20; ring++) {
+      for (let cy = -ring; cy <= ring; cy++) {
+        for (let cx = -ring; cx <= ring; cx++) {
+          if (Math.max(Math.abs(cx), Math.abs(cy)) !== ring) continue;
+          if (objectKindAt(seed, cx, cy, realm.objectWeights) === 'vent') return `${id} placed a vent at ${cx},${cy}`;
+        }
+      }
+    }
+  }
+  return null;
+}
+
+function ventCycle(): string | null {
+  const w = new World(1, 'pyromancer', [], 'ashen-reach');
+  w.directorEnabled = false;
+  w.weaponsEnabled = false;
+  w.invulnerable = false;
+  w.hp = 1000;
+  const cell = findObjectCell(1, 'vent', 20, w.realm.objectWeights);
+  if (!cell) return 'no lava-vent cell in the Ashen Reach';
+  activateCell(w, cell);
+  const key = objectCellKey(cell.cx, cell.cy);
+  const vent = w.objects.vents.find((v) => v.cellKey === key);
+  if (!vent) return 'lava vent did not activate';
+  // Stand just inside the circle (but away from contact) with a hound pinned on the centre.
+  w.px = vent.x + 55;
+  w.py = vent.y;
+  const type = ENEMIES.findIndex((e) => e.id === 'ash-hound');
+  const imp = w.spawnEnemy(type, 1, vent.x, vent.y);
+  if (imp < 0) return 'hound did not spawn';
+  w.ehp[imp] = 10000;
+  w.emaxHp[imp] = 10000;
+  let sawTelegraph = false;
+  let playerHit = false;
+  let enemyHit = false;
+  let hp = w.hp;
+  let ehp = w.ehp[imp];
+  const limit = Math.round((VENT.period + VENT.telegraph + 1) * 60);
+  for (let s = 0; s < limit && !(playerHit && enemyHit); s++) {
+    // Pin the hound on the vent; it is melee-only and the player is outside contact range.
+    w.ex[imp] = vent.x;
+    w.ey[imp] = vent.y;
+    w.step(STILL);
+    for (const h of w.hazards) if (h.alive && h.vent && h.telegraph > 0) sawTelegraph = true;
+    if (w.hp < hp - 1e-6) {
+      hp = w.hp;
+      if (w.lastHurtBy === 'hazard') playerHit = true;
+    }
+    if (w.ehp[imp] < ehp - 1e-6) {
+      ehp = w.ehp[imp];
+      enemyHit = true;
+    }
+    w.clearEvents();
+  }
+  if (!sawTelegraph) return 'vent never showed a live telegraphed circle';
+  if (!playerHit) return 'vent eruption never damaged the player standing on it';
+  if (!enemyHit) return 'vent eruption never damaged the hound standing on it';
+  return null;
+}
+
+function realmShrines(): string | null {
+  const files = REALMS.map((realm) => realm.shrine);
+  if (files.some((file) => !file)) return `a realm has no shrine file: ${JSON.stringify(files)}`;
+  if (new Set(files).size !== files.length) return `shrine files repeat: ${JSON.stringify(files)}`;
+  if (realmById('ashen-reach').shrine !== 'assets/objects/shrine-ashen.webp') {
+    return `Ashen shrine is ${realmById('ashen-reach').shrine}`;
+  }
+  if (realmById('whisperwood').shrine !== 'assets/objects/shrine-wood.webp') {
+    return `Whisperwood shrine is ${realmById('whisperwood').shrine}`;
+  }
+  if (realmById('frostveil').shrine !== 'assets/objects/shrine.webp') {
+    return `Frostveil shrine is ${realmById('frostveil').shrine}`;
+  }
+  return null;
+}
+
 function realms(): string | null {
   if (realmById('nope').id !== 'ashen-reach') return `unknown realm id fell back to ${realmById('nope').id}`;
 
@@ -2294,6 +2377,9 @@ const SCENARIOS: [string, () => string | null][] = [  ['chain', chain],
   ['blocker-shot', blockerShot],
   ['formations', formations],
   ['shrine-buff', shrineBuff],
+  ['vent-cycle', ventCycle],
+  ['vent-placement', ventPlacement],
+  ['realm-shrines', realmShrines],
   ['realms', realms],
   ['rooter', rooter],
   ['line-hazard', lineHazard],

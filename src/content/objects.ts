@@ -12,9 +12,10 @@ export interface ObjectWeights {
   shrine: number;
   thicket?: number;
   ice?: number;
+  vent?: number;
 }
 
-export const OBJECT_WEIGHTS: ObjectWeights = { blocker: 0.6, shrine: 0.4 };
+export const OBJECT_WEIGHTS: ObjectWeights = { blocker: 0.45, vent: 0.25, shrine: 0.3 };
 
 /** Probability that a blocker cell holds a formation of 1..10 pieces (salt 6). */
 export const FORMATION_COUNTS = [0.22, 0.22, 0.18, 0.12, 0.08, 0.06, 0.04, 0.03, 0.03, 0.02];
@@ -100,8 +101,15 @@ export const THICKET = {
 export const ICE = {
   radius: 70,
   drawDiameter: 170,
-  tint: 0x9fd8ff,
-  alpha: 0.6,
+  alpha: 0.75,
+};
+
+/** An Ashen Reach lava vent: a ground trap that telegraphs, then burns everyone standing on it. */
+export const VENT = {
+  radius: 62,
+  drawDiameter: 150,
+  period: 6,
+  telegraph: 1.0,
 };
 
 /** A shrine charges while the player stands in it, then grants one timed stat buff. */

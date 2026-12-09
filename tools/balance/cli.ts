@@ -101,9 +101,15 @@ export const LADDER_BANDS: [number, number][] = [
   [15, 35],
 ];
 
-async function runLadder(seeds: number, seedStart: number, jobs: number, out: string, strict: boolean): Promise<void> {
+async function runLadder(seeds: number, seedStart: number, jobs: number, out: string, strict: boolean, realmFilter: Set<string> | null): Promise<void> {
   const heroes = Object.keys(HEROES);
-  const realms = REALMS.map((r) => r.id);
+  const realmDefs = realmFilter ? REALMS.filter((r) => realmFilter.has(r.id)) : REALMS;
+  if (realmDefs.length === 0) {
+    console.error(`--realms matched no realm; known ids: ${REALMS.map((r) => r.id).join(', ')}`);
+    process.exit(1);
+  }
+  const realmIndex = new Map(REALMS.map((r, i) => [r.id, i]));
+  const realms = realmDefs.map((r) => r.id);
   const cells: { hero: string; realm: string; index: number }[] = [];
   const tasks: Task[] = [];
   for (const hero of heroes) {
@@ -119,7 +125,7 @@ async function runLadder(seeds: number, seedStart: number, jobs: number, out: st
   const byTask = new Map(results.map((r) => [r.index, r.stats]));
   const rows: { hero: string; realm: string; reach: number; win: number; band: [number, number]; inBand: boolean }[] = [];
   let ok = true;
-  console.log(`Realm ladder: skilled bot, focused picks, seeds ${seedStart}-${seedStart + seeds - 1}`);
+  console.log(`Realm ladder: skilled bot, focused picks, seeds ${seedStart}-${seedStart + seeds - 1}${realmFilter ? ` (realms: ${realms.join(', ')})` : ''}`);
   console.log(`${'hero'.padEnd(12)} ${realms.map((r) => r.padEnd(22)).join('')}`);
   for (const hero of heroes) {
     let line = hero.padEnd(12) + ' ';
@@ -129,7 +135,7 @@ async function runLadder(seeds: number, seedStart: number, jobs: number, out: st
       const stats = tasks.filter((t) => Math.floor(t.index / seeds) === cell).map((t) => byTask.get(t.index)!);
       const reach = (100 * stats.filter((s) => s.bossSpawnTime !== null).length) / stats.length;
       const win = (100 * stats.filter((s) => s.outcome === 'won').length) / stats.length;
-      const band = LADDER_BANDS[Math.min(ri, LADDER_BANDS.length - 1)];
+      const band = LADDER_BANDS[Math.min(realmIndex.get(realm) ?? ri, LADDER_BANDS.length - 1)];
       const inBand = win >= band[0] && win <= band[1] && win < prev;
       if (!inBand) ok = false;
       prev = win;
@@ -170,7 +176,9 @@ async function main(): Promise<void> {
   const strict = args.includes('--strict');
 
   if (args.includes('--ladder')) {
-    await runLadder(args.includes('--seeds') ? seeds : 40, args.includes('--seed-start') ? seedStart : 101, jobs, value('out', 'balance-report/ladder.json'), strict);
+    const realmsArg = value('realms', '');
+    const realmFilter = realmsArg ? new Set(realmsArg.split(',').map((id) => id.trim()).filter(Boolean)) : null;
+    await runLadder(args.includes('--seeds') ? seeds : 40, args.includes('--seed-start') ? seedStart : 101, jobs, value('out', 'balance-report/ladder.json'), strict, realmFilter);
     return;
   }
 

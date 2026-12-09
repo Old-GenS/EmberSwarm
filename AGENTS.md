@@ -77,6 +77,10 @@ specific mechanics wholesale.
   shrines. Scattered scenery that doesn't block felt cluttered and hid the small embers, so map
   objects are sparse (about one in view) and each must do something (block, buff). Blockers come in
   varied formations (cluster, wall with a gap, ring with entrances), not single pieces.
+- **Each realm has its own trap: Ashen lava vents, Whisperwood thorn thickets, Frostveil black ice
+  (2026-12-08).** Vents telegraph, then burn the player and enemies standing on them; thickets slow
+  bodies; black ice speeds them while easing the player's turns. Each realm also has its own shrine
+  art.
 
 ### Status (2026-11-30)
 
@@ -137,8 +141,8 @@ the Ashen Reach for her (see `docs/BALANCE.md`).
 - `src/content/pacts.ts` — the five pre-run pacts: id, name, burden and power boon (pure data;
   each raises the run's pact rank).
 - `src/content/realms.ts` — realm definitions: id/name/subtitle, ground texture and colours, music
-  theme, per-realm map-object weights, base phase table, the enemy type columns its phase mix refers
-  to, boss type/banner, district themes and an optional `unlockedBy` prerequisite. Three realms:
+  theme, per-realm shrine image and map-object weights, base phase table, the enemy type columns its
+  phase mix refers to, boss type/banner, district themes and an optional `unlockedBy` prerequisite. Three realms:
   Ashen Reach (open), The Whisperwood (unlocked by Ashen) and The Frostveil (unlocked by the
   Whisperwood). `REALMS`, `realmById` (unknown ids
   fall back to `ashen-reach`) and `isRealmUnlocked`. Every run is one realm; the start screen picks
@@ -147,13 +151,14 @@ the Ashen Reach for her (see `docs/BALANCE.md`).
 - `src/content/objects.ts` — map-object data: cell size/chance and kind weights, blocker styles
   (19 blocker pieces in eight district themes, each with a signature landmark half the time: cathedral,
   graveyard, forge, ossuary, grove, circle, glacier, shrine-field; districts are centred on the start),
-  formation counts/shapes/extent/gaps, thicket radius/art, black-ice radius/tint and shrine
-  charge/buff values.
+  formation counts/shapes/extent/gaps, thicket radius/art, black-ice radius, the Ashen lava-vent
+  radius/draw size/period/telegraph and shrine charge/buff values.
 - `src/sim/objects.ts` — deterministic hashed placement (own integer hash, never the sim `Rng`),
   3×3-cell activation/deactivation, a lazily rebuilt blocker lookup grid (bodies only test nearby
   blockers), 1–10-piece blocker formations (cluster, line with a gap, ring with entrances), blocker
-  collisions and enemy steering, shrine charging/buffs, thickets that slow bodies and black ice that
-  speeds bodies while easing the player's turns (neither blocks them).
+  collisions and enemy steering, shrine charging/buffs, thickets that slow bodies, black ice that
+  speeds bodies while easing the player's turns (neither blocks them), and Ashen lava vents whose
+  hashed cycle telegraphs a circle that then burns the player and every enemy inside it.
 - `src/content/defs.ts` — heroes (the Pyromancer with Ember Bolt, Kindling Heat, Seeking Embers,
   Cinder Brand and Sunfall; the Shadowblade with its Shade Arc, level-scaling Umbral Step,
   Afterimage, Crescent, Eclipse and offer lean; and the
@@ -164,24 +169,27 @@ the Ashen Reach for her (see `docs/BALANCE.md`).
   ice golem, frost bomber and Winter's Herald), dash/imp-spit/charger/caster/bomber/crawler/clot/
   rooter/shatter constants, chill/shatter values, elite affix and elite-health constants (pure data).
 - `src/content/tuning.ts` — the first-pass balance knobs (XP curve, magnet, offer weighting, phase
-  rate/hp multipliers, all three bosses' hp, player-facing enemy damage multiplier, thicket slow and
-  black-ice speed, big-
+  rate/hp multipliers, all three bosses' hp, player-facing enemy damage multiplier, thicket slow,
+  black-ice speed, Ashen lava-vent player/enemy damage, big-
   target damage multipliers, the Pyromancer's heat group: heat per kill and level scaling, Blaze
   time/cooldown and Cinder Brand bonuses, the Shadowblade's melee group: arc damage/radius, dash
   cut and level scaling, Afterimage/Crescent damage, Eclipse orbit multiplier, slash-kill healing
   and max health, and the Warden's tank group: speed, health, armour,
   cleave, ward, Wrath and Shield Charge), each with its allowed range in a comment.
 - `src/render/` — PixiJS 8: `bake.ts` bakes every texture once at load (downscaled units, white
-  hit-flash silhouettes, shadows, orbs, gem, ring, enemy shot, hazard circle/cone, tileable ground);
+  hit-flash silhouettes, shadows, orbs, gem, ring, enemy shot, hazard circle/cone, the Frostveil's
+  glassy ice sheet, tileable ground);
   `renderer.ts` mirrors sim slots onto pooled sprites each frame (transforms and texture swaps only)
   including orbit embers (violet blade-stretched under Eclipse), Crescent waves, novas, slash arcs, telegraphs, boss, bright relic chests, off-screen edge
   arrows for chests (gold) and live elites (red), charger lines, enemy ground patches, elite affix
   glows/warding auras, the Pyromancer's Blaze glow and Cinder Brand marks, hero mounts (`MOUNTS`:
   the Shadowblade's blade-board with a violet wisp trail, the Warden's floating sun-sigil dais
   (`warden-dais.webp`, Krea) with gold embers),
-  and map-object sprites (blocker formations, black-ice patches drawn as tinted thicket ground, shrine
-  altars and their charge rings, a dot arc that fills while charging, a swelling spirit flame and a
-  capture burst). The hero tints pale blue while chilled. Brimstone Bell meteors use a dedicated
+  and map-object sprites (blocker formations, black-ice patches drawn as a baked glassy ice sheet,
+  per-realm shrine altars and their charge rings, a dot arc that fills while charging, a swelling
+  spirit flame and a capture burst, and Ashen lava-crack vent decals with an ember glow that
+  brightens through the telegraph and flashes on eruption). The Frostveil draws 160 larger, faster
+  snowflakes under the units at up to alpha 0.6. The hero tints pale blue while chilled. Brimstone Bell meteors use a dedicated
   falling gold meteor with a trail and an impact burst that the effects budget never fades.
   Ember tiers by value (small ember, gold, glowing white-hot), enemy shots drawn above player fx
   with a dark rim, an effects budget that fades/shrinks player fx above 40 visible, and pooled
@@ -237,15 +245,16 @@ Commands:
   hero bans, gem merging, object placement, districts,
   blocker/player/enemy/shot collisions, formations, shrine buffs, realm defaults/unlocks, the rooter,
   line hazards, thicket slow, the Pale Stag, a Whisperwood run, the Frostveil realm/defaults/unlocks,
-  black ice, chill, shatter, the Herald's telegraphs, a 12-minute Frostveil run and the dev helpers;
-  prints 95 lines.
+  black ice, chill, shatter, the Herald's telegraphs, a 12-minute Frostveil run, vent placement, the
+  vent cycle, per-realm shrine files and the dev helpers; prints 98 lines.
 - `npm test` = `npm run sim && npm run check:mechanics`.
 - `npm run balance`: headless balance harness. Flags `--seeds N` (default 20), `--seed-start N`
   (default 1; seeds are `N .. N+seeds-1`), `--jobs N` (default `min(4, cpus)`), `--hero ID`
   (default `pyromancer`), `--realm ID` (default `ashen-reach`), `--out FILE`
   (default `balance-report/latest.json`; HTML beside it),
   `--ladder` (realm ladder: every hero × realm, skilled bot, default 40 seeds from 101; each hero must
-  step down realm by realm inside the bands Ashen 40–60%, Whisperwood 25–45%, Frostveil 15–35% win),
+  step down realm by realm inside the bands Ashen 40–60%, Whisperwood 25–45%, Frostveil 15–35% win;
+  `--realms ID,ID` limits the table and step-down check to the listed realms),
   `--compare FILE` (previous JSON: per-target deltas + `identical`), `--strict` (exit 1 on any
   failing target), `--relics` and `--pacts` (opt-in single-choice measurement: one relic per run
   with the bot taking it at a chest that offers it, or one pact sworn, plus a baseline; defaults to

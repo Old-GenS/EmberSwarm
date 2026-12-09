@@ -67,7 +67,8 @@ export type DamageSource =
   | 'cleave'
   | 'ward'
   | 'wrath'
-  | 'charge';
+  | 'charge'
+  | 'vent';
 export type HazardKind = 'circle' | 'cone' | 'line';
 export type BossMode = 'wait' | 'wind' | 'recover';
 export type BossKind = 'cleave' | 'eruption' | 'furnace' | 'rush' | 'stampede' | 'blizzard' | 'spikes' | 'tomb';
@@ -112,6 +113,8 @@ export interface Hazard {
   width: number;
   /** Death-nova warning: when it triggers, fire a radial volley instead of damaging. */
   nova: boolean;
+  /** Lava-vent eruption: also damages every enemy standing in the circle. */
+  vent: boolean;
 }
 
 /** Things that happened this frame, for the renderer and (later) audio. Cleared by the consumer. */
@@ -561,6 +564,7 @@ export class World {
         length: 0,
         width: 0,
         nova: false,
+        vent: false,
       });
     }
   }
@@ -1904,6 +1908,7 @@ export class World {
       h.length = 0;
       h.width = 0;
       h.nova = false;
+      h.vent = false;
       if (damage > 0) this.events.telegraphs++;
       return i;
     }
@@ -1953,6 +1958,17 @@ export class World {
           this.events.playerHurt++;
           this.addWrath(dmg);
           this.triggerMartyrNova();
+        }
+      }
+      if (h.vent) {
+        // Reverse order so a killed enemy's slot swap cannot make the loop skip another one.
+        const r2 = h.r * h.r;
+        for (let k = this.aliveList.length - 1; k >= 0; k--) {
+          const j = this.aliveList[k];
+          if (!this.ealive[j]) continue;
+          const dx = this.ex[j] - h.x;
+          const dy = this.ey[j] - h.y;
+          if (dx * dx + dy * dy <= r2) this.damageEnemy(j, TUNING.vent.enemyDamage, 0, 0, 'vent');
         }
       }
       this.events.hazardHits.push(h.x, h.y, h.r);

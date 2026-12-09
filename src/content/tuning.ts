@@ -40,6 +40,13 @@ export const TUNING = {
   thicketSlow: 0.55,
   /** Speed multiplier for bodies on Frostveil black ice. allowed range 1.1–1.4. */
   iceSpeedMul: 1.4,
+  /** Ashen Reach lava vents. Each allowed range is enforced by review, not code. */
+  vent: {
+    /** Damage a vent eruption deals to the player. allowed range 8–24. */
+    playerDamage: 14,
+    /** Damage a vent eruption deals to each enemy standing on it. allowed range 20–80. */
+    enemyDamage: 45,
+  },
   /** Multiplier on all damage the player takes (contact, shots, hazards, ground patches). allowed range 0.7–1.0. */
   enemyDamageMul: 0.8,
   /** Ember Lance thrust reach in world units before the range upgrade. allowed range 280–440. */
@@ -67,6 +74,8 @@ export const TUNING = {
     ward: 0.5,
     wrath: 2.0,
     charge: 1,
+    /** Lava vent eruption damage against the boss. allowed range 0.5–2.0. */
+    vent: 0.5,
   },
   /** Shrine buff values. Each allowed range is enforced by review, not code. */
   shrine: {

@@ -34,6 +34,8 @@ export interface RealmDef {
   music: RealmMusicId;
   /** Map-object kind weights for this realm. */
   objectWeights: ObjectWeights;
+  /** Painted shrine image used by this realm's map objects. */
+  shrine: string;
   /** Base phase table; the sim applies the tuning multipliers the same way as the old PHASES. */
   phases: Phase[];
   /** Enemy type indexes the phase `mix` columns refer to, in column order. */
@@ -57,7 +59,8 @@ export const REALMS: RealmDef[] = [
       accent: '#ff8a4c',
     },
     music: 'ashen',
-    objectWeights: { blocker: 0.6, shrine: 0.4 },
+    objectWeights: { blocker: 0.45, vent: 0.25, shrine: 0.3 },
+    shrine: 'assets/objects/shrine-ashen.webp',
     phases: BASE_PHASES,
     enemies: [0, 1, 2, 4, 5, 6, 7, 8],
     bossType: BOSS_TYPE,
@@ -77,6 +80,7 @@ export const REALMS: RealmDef[] = [
     },
     music: 'whisper',
     objectWeights: { blocker: 0.3, thicket: 0.4, shrine: 0.3 },
+    shrine: 'assets/objects/shrine-wood.webp',
     phases: WHISPER_PHASES,
     enemies: [9, 10, 11, 12, 13],
     bossType: PALE_STAG_TYPE,
@@ -96,6 +100,7 @@ export const REALMS: RealmDef[] = [
     },
     music: 'frost',
     objectWeights: { blocker: 0.35, ice: 0.35, shrine: 0.3 },
+    shrine: 'assets/objects/shrine.webp',
     phases: FROST_PHASES,
     enemies: [15, 16, 17, 18, 19],
     bossType: WINTERS_HERALD_TYPE,

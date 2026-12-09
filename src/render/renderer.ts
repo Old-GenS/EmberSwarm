@@ -3,7 +3,7 @@
 import { Application, BitmapFont, BitmapText, Container, Sprite, Texture, TilingSprite } from 'pixi.js';
 import { AFFIXES, AFFIX_ORDER, CHARGER, ENEMIES, HEROES, type HeroDef } from '../content/defs';
 import type { RealmDef } from '../content/realms';
-import { BLOCKER_STYLES, ICE, SHRINE, THICKET } from '../content/objects';
+import { BLOCKER_STYLES, ICE, SHRINE, THICKET, VENT } from '../content/objects';
 import { LANCE, orbitPositions, meteorRadius } from '../sim/weapons';
 import {
   MAX_BULLETS,
@@ -29,6 +29,7 @@ import {
   bakeHazardCircle,
   bakeMarkerCircle,
   bakeHazardCone,
+  bakeIceSheet,
   bakeOrb,
   bakeRing,
   bakeShadow,
@@ -58,7 +59,8 @@ const ELITE_ARROWS = 4;
 const GEM_FADE_DIST = 160;
 const MAX_SLASH_FX = 24;
 const SLASH_FX_LIFE = 0.18;
-const SNOW_FLAKES = 70;
+const SNOW_FLAKES = 160;
+const VENT_SPRITES = 12;
 /** The Warden's cleave lingers longer: a heavy sweep should read as one big swing. */
 const CLEAVE_FX_LIFE = 0.3;
 const ORBIT_SPRITES = 16;
@@ -150,9 +152,13 @@ export class Renderer {
   private heavySlashTex!: Texture;
   private blockerTexes: Texture[] = [];
   private shrineTex!: Texture;
+  private iceTex!: Texture;
+  private ventTex!: Texture;
   private thicketTexes: Texture[] = [];
   private thicketSprites: Sprite[] = [];
   private iceSprites: Sprite[] = [];
+  private ventSprites: Sprite[] = [];
+  private ventGlows: Sprite[] = [];
 
   private blockerSprites: Sprite[] = [];
   private blockerShadows: Sprite[] = [];
@@ -255,14 +261,18 @@ export class Renderer {
       loadFx('slash-heavy', 128),
     ]);
     for (const [id, m] of Object.entries(MOUNTS)) this.boardTexes[id] = await loadTexture(m.tex);
-    const objectTexes = await Promise.all([
-      ...BLOCKER_STYLES.map((style) => loadTexture(style.file)),
-      loadTexture('assets/objects/shrine.webp'),
-      ...THICKET.files.map((file) => loadTexture(file)),
+    const [objectTexes, ventTex] = await Promise.all([
+      Promise.all([
+        ...BLOCKER_STYLES.map((style) => loadTexture(style.file)),
+        loadTexture(realm.shrine),
+        ...THICKET.files.map((file) => loadTexture(file)),
+      ]),
+      loadTexture('assets/objects/lava-crack.webp'),
     ]);
     this.blockerTexes = objectTexes.slice(0, BLOCKER_STYLES.length);
     this.shrineTex = objectTexes[BLOCKER_STYLES.length];
     this.thicketTexes = objectTexes.slice(BLOCKER_STYLES.length + 1);
+    this.ventTex = ventTex;
     this.units = units;
     this.fxTex = fxTex;
     this.flareTex = flareTex;
@@ -276,6 +286,7 @@ export class Renderer {
     this.ringTex = bakeRing();
     this.shotTex = bakeEnemyShot();
     this.circleTex = bakeHazardCircle();
+    this.iceTex = bakeIceSheet();
     this.markerTex = bakeMarkerCircle();
     this.coneTex = bakeHazardCone();
     this.chargerLineTex = bakeChargerLine();
@@ -309,11 +320,11 @@ export class Renderer {
       s.anchor.set(0.5);
       s.tint = 0xdff3ff;
       const k = (i * 0.6180339) % 1;
-      s.scale.set(0.1 + k * 0.14);
+      s.scale.set((0.1 + k * 0.14) * 1.4);
       s.alpha = 0.25 + k * 0.3;
       s.visible = false;
       this.snowLayer.addChild(s);
-      this.snow.push({ s, x: ((i * 0.7548776) % 1) * 1920, y: ((i * 0.5698403) % 1) * 1080, vx: -8 - k * 10, vy: 22 + k * 26 });
+      this.snow.push({ s, x: ((i * 0.7548776) % 1) * 1920, y: ((i * 0.5698403) % 1) * 1080, vx: -8 - k * 10, vy: (22 + k * 26) * 1.25 });
     }
     this.applyRealmLook(realm);
     for (let i = 0; i < THICKET_SPRITES; i++) {
@@ -323,13 +334,28 @@ export class Renderer {
       this.thicketLayer.addChild(s);
       this.thicketSprites.push(s);
     }
-    // Black ice reuses the painted thicket ground patch, tinted pale blue.
+    // Black ice is its own baked glassy sheet, not the thicket tinted blue.
     for (let i = 0; i < THICKET_SPRITES; i++) {
-      const s = new Sprite(Texture.EMPTY);
+      const s = new Sprite(this.iceTex);
       s.anchor.set(0.5);
       s.visible = false;
       this.thicketLayer.addChild(s);
       this.iceSprites.push(s);
+    }
+    // Ashen Reach lava vents: a ground decal plus a glow that brightens through the telegraph.
+    for (let i = 0; i < VENT_SPRITES; i++) {
+      const s = new Sprite(this.ventTex);
+      s.anchor.set(0.5);
+      s.visible = false;
+      this.thicketLayer.addChild(s);
+      this.ventSprites.push(s);
+      const glow = new Sprite(this.spiritTex);
+      glow.anchor.set(0.5);
+      glow.blendMode = 'add';
+      glow.tint = 0xff7a2a;
+      glow.visible = false;
+      this.glowLayer.addChild(glow);
+      this.ventGlows.push(glow);
     }
 
     for (let i = 0; i < MAX_ENEMIES; i++) {
@@ -683,8 +709,9 @@ export class Renderer {
   async setRealm(realm: RealmDef): Promise<void> {
     this.app.renderer.background.color = realm.colors.ground;
     this.applyRealmLook(realm);
-    const groundTex = await loadTexture(realm.ground);
+    const [groundTex, shrineTex] = await Promise.all([loadTexture(realm.ground), loadTexture(realm.shrine)]);
     this.ground.texture = groundTex;
+    this.shrineTex = shrineTex;
   }
 
   /** Realm-only look: Frostveil snowfall and its cold edge tint (a body class read by style.css). */
@@ -811,13 +838,43 @@ export class Renderer {
         s.visible = false;
         continue;
       }
-      const tex = this.thicketTexes[0];
       s.visible = true;
-      s.texture = tex;
+      s.texture = this.iceTex;
       s.position.set(ice.x, ice.y);
-      s.scale.set(ICE.drawDiameter / tex.width);
-      s.tint = ICE.tint;
+      s.scale.set(ICE.drawDiameter / this.iceTex.width);
+      s.tint = 0xffffff;
       s.alpha = ICE.alpha;
+    }
+    for (let i = 0; i < this.ventSprites.length; i++) {
+      const s = this.ventSprites[i];
+      const glow = this.ventGlows[i];
+      const vent = w.objects.vents[i];
+      if (!vent) {
+        s.visible = false;
+        glow.visible = false;
+        continue;
+      }
+      s.visible = true;
+      s.texture = this.ventTex;
+      s.position.set(vent.x, vent.y);
+      s.scale.set(VENT.drawDiameter / this.ventTex.width);
+      s.alpha = 0.9;
+      let glowAlpha = 0.12 + 0.04 * Math.sin(t * 3 + i);
+      let glowScale = 0.45;
+      if (vent.telegraphing) {
+        const frac = 1 - Math.max(0, vent.timer) / VENT.telegraph;
+        glowAlpha = 0.18 + 0.62 * frac;
+        glowScale = 0.55 + 0.55 * frac;
+      }
+      if (vent.flash > 0) {
+        const k = vent.flash / 0.35;
+        glowAlpha = Math.max(glowAlpha, 0.95 * k);
+        glowScale = Math.max(glowScale, 0.35 + 1.8 * k);
+      }
+      glow.visible = true;
+      glow.position.set(vent.x, vent.y);
+      glow.scale.set(glowScale);
+      glow.alpha = glowAlpha;
     }
 
     // Hazards (telegraphs sit on the ground under everything else).

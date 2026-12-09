@@ -281,3 +281,84 @@ export function bakeHazardCone(): Texture {
   ctx.stroke();
   return Texture.from(c);
 }
+
+/**
+ * Frostveil black ice: a soft-edged irregular sheet, deep blue at the rim and pale glassy blue
+ * inside, with a few thin cracks and one soft highlight. Baked once; black-ice patches tint it.
+ */
+export function bakeIceSheet(): Texture {
+  const S = 256;
+  const [c, ctx] = canvas(S, S);
+  const cx = S / 2;
+  const cy = S / 2;
+
+  const patch = () => {
+    ctx.beginPath();
+    for (let i = 0; i <= 20; i++) {
+      const a = (i / 20) * Math.PI * 2;
+      const r = 108 + Math.sin(i * 2.1) * 9 + Math.cos(i * 1.7) * 6;
+      const x = cx + Math.cos(a) * r;
+      const y = cy + Math.sin(a) * r * 0.94;
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+  };
+
+  ctx.save();
+  patch();
+  ctx.clip();
+  const g = ctx.createLinearGradient(44, 30, 212, 236);
+  g.addColorStop(0, 'rgba(196,238,255,0.95)');
+  g.addColorStop(0.45, 'rgba(112,190,232,0.9)');
+  g.addColorStop(1, 'rgba(24,72,138,0.92)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, S, S);
+
+  // Deep blue core: the ice reads as thick, not a flat decal.
+  const core = ctx.createRadialGradient(cx, cy, 8, cx, cy, 118);
+  core.addColorStop(0, 'rgba(34,92,166,0.22)');
+  core.addColorStop(0.7, 'rgba(24,66,132,0.35)');
+  core.addColorStop(1, 'rgba(12,36,92,0.5)');
+  ctx.fillStyle = core;
+  ctx.fillRect(0, 0, S, S);
+
+  // Thin white cracks.
+  ctx.lineCap = 'round';
+  const cracks: [number, number, number, number, number, number][] = [
+    [40, 96, 92, 120, 128, 78],
+    [128, 78, 166, 104, 216, 92],
+    [70, 176, 116, 148, 150, 190],
+    [150, 190, 184, 156, 224, 172],
+    [96, 50, 120, 84, 112, 120],
+  ];
+  for (let k = 0; k < cracks.length; k++) {
+    const [x0, y0, x1, y1, x2, y2] = cracks[k];
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.quadraticCurveTo(x1, y1, x2, y2);
+    ctx.strokeStyle = k === 1 ? 'rgba(255,255,255,0.62)' : 'rgba(236,250,255,0.42)';
+    ctx.lineWidth = k === 1 ? 1.8 : 1.1;
+    ctx.stroke();
+  }
+
+  // One soft, cold highlight.
+  const hi = ctx.createRadialGradient(86, 82, 0, 86, 82, 58);
+  hi.addColorStop(0, 'rgba(255,255,255,0.5)');
+  hi.addColorStop(0.45, 'rgba(230,248,255,0.2)');
+  hi.addColorStop(1, 'rgba(220,244,255,0)');
+  ctx.fillStyle = hi;
+  ctx.fillRect(0, 0, S, S);
+  ctx.restore();
+
+  // Soft edge: fade the whole sheet out just past its irregular rim.
+  ctx.globalCompositeOperation = 'destination-in';
+  const fade = ctx.createRadialGradient(cx, cy, 0, cx, cy, 124);
+  fade.addColorStop(0, 'rgba(0,0,0,1)');
+  fade.addColorStop(0.84, 'rgba(0,0,0,1)');
+  fade.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = fade;
+  ctx.fillRect(0, 0, S, S);
+  ctx.globalCompositeOperation = 'source-over';
+  return Texture.from(c);
+}

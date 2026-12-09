@@ -1,58 +1,96 @@
-# EmberSwarm: build path spread (T6) and resonance timing (T8), all heroes (#27)
+# EmberSwarm: unique map traps and shrines per realm, snowier Frostveil
 
 ## Goal
 
-Every hero misses T6 (in god mode, the slowest build path's median boss kill must be ≤ 1.5× the
-fastest) and most miss T8 (each build path offered its resonance by 6:00 in ≥ 50% of seeds). Bring
-both closer for all three heroes on the Ashen Reach with the levers below, without lowering any
-hero's PASS count. Read `AGENTS.md` (Balance workflow) and `docs/BALANCE.md` first.
+Each realm's map should look and play distinct. Today all three realms share one shrine image, the
+Frostveil's black ice is drawn with the Whisperwood's thicket texture tinted blue, and the Ashen Reach
+has no trap. Make:
 
-Current Ashen Reach results on seeds 1–20: Pyromancer 8 of 11 (T2, T6 2.8×, T8 40% fail),
-Shadowblade 7 of 11 (T6 1.8×, T7, T8 20%, T9 fail), Warden 7 of 11 (T2, T6 3.7×, T9 fail).
+1. **Per-realm shrines:** Ashen `assets/objects/shrine-ashen.webp`, Whisperwood
+   `assets/objects/shrine-wood.webp`, Frostveil keeps `assets/objects/shrine.webp` (files already in
+   the repo).
+2. **Frostveil black ice drawn as ice:** a procedural glassy ice-sheet texture, not the thicket.
+3. **Ashen Reach lava vents:** a new trap object using `assets/objects/lava-crack.webp` (in the repo).
+   Each vent periodically glows (telegraph), then erupts, burning everything standing on it: the
+   player and enemies. Players can lure swarms onto vents.
+4. **A snowier Frostveil:** more and slightly larger snowflakes. (Its brighter ground tile is already
+   committed.)
+
+Read `AGENTS.md` (map-object rules: sparse, every object does something; Balance workflow; dsh runs
+must never lose work) first.
 
 ## Files to touch
 
-- `src/content/tuning.ts` (only the knobs listed in Step 3)
-- `src/sim/upgrades.ts` (only resonance `requires` ranks, Step 3)
-- `docs/BALANCE.md`, `AGENTS.md`
+- `src/content/realms.ts` (shrine file per realm; Ashen object weights)
+- `src/content/objects.ts` (VENT constants), `src/content/tuning.ts` (vent knobs)
+- `src/sim/objects.ts` (vent placement and cycle), `src/sim/world.ts` (vent eruptions damaging
+  enemies), `src/sim/bot.ts` only if vents need a mild cost like thickets
+- `src/render/bake.ts` (ice-sheet texture), `src/render/renderer.ts` (shrine per realm, ice sheet,
+  vent decal and glow, snow count/size)
+- `tools/balance/cli.ts` (ladder `--realms` filter, Step 7)
+- `tools/mechanics-check.ts`, `docs/BALANCE.md`, `AGENTS.md`
 
 ## Steps
 
-1. `npm ci`.
-2. **Baselines** (append a line to `.handoff/progress.log` before each balance run), each hero
-   `pyromancer`, `shadowblade`, `warden` on held-out seeds:
-   `npm run balance -- --seeds 16 --seed-start 121 --jobs 3 --hero <hero> --out /tmp/base-<hero>.json`.
-   Read each path's median boss kill and T8 offer rate per path from the JSON/report.
-3. **Levers** (and nothing else):
-   - `TUNING.ownedWeight` within its allowed range 1–4 (shared by all heroes).
-   - `TUNING.bigTargetMul.<source>` entries within 0.5–2.0 each (boss-only damage per source). Use
-     these to pull the slowest path's boss kill down or the fastest path's up. Each source is shared
-     by every hero that uses it: check all three heroes after any change.
-   - Resonance `requires` ranks in `src/sim/upgrades.ts`: each resonance's required rank may be
-     lowered by at most 1 per entry (e.g. `['ember-lance', 2]` → `['ember-lance', 1]`), only for a
-     path whose T8 rate is below 50%.
-4. **Rounds:** at most 3, each running all three heroes on seeds 121–136 as in Step 2. Goals, in
-   order: no hero's PASS count drops below its Step 2 count; T8 improves for every path below 50%;
-   T6 gets closer to 1.5× for every hero. Keep T5 (≤ 180 s) and T11 (≥ 45 s) passing where they pass
-   now. Pick the round with the best total PASS count across heroes; ties go to the smallest T6.
-5. **Verify** on seeds 1–20, each hero: `npm run balance -- --seeds 20 --jobs 3 --hero <hero> --out
-   /tmp/v-<hero>.json`. Also run each hero once in the Whisperwood on seeds 101–120
-   (`--realm whisperwood --out /tmp/w-<hero>.json`) and report T5/T11 there.
-6. **Docs.** `docs/BALANCE.md`: changed knob rows, a History row with every round's per-hero PASS
-   counts, T6 and T8, and the final seeds 1–20 results per hero. `AGENTS.md`: only if a resonance
-   requirement changed (one line in the upgrades description).
+1. `npm ci`. Create `.handoff/results/`. After every step, append one line to `.handoff/report.md`
+   with the step number and its outcome (write the full report at the end too).
+2. **Identity references** (Whisperwood and Frostveil sims must not change), saved under
+   `.handoff/results/`: for each hero `pyromancer`, `shadowblade`, `warden`:
+   `npm run balance -- --seeds 3 --jobs 3 --hero <hero> --realm whisperwood --out .handoff/results/ref-w-<hero>.json`
+   and the same with `--realm frostveil --out .handoff/results/ref-f-<hero>.json`.
+3. **Shrines:** add `shrine: string` to `RealmDef` with the three files above; the renderer loads the
+   realm's shrine texture in `init` and in `setRealm` (replacing the single `shrineTex`). Keep
+   `SHRINE.drawHeight`, anchors and the charge ring/flame/burst effects as they are.
+4. **Ice sheet:** add `bakeIceSheet()` to `src/render/bake.ts`: a soft-edged irregular rounded patch
+   (~256 px), translucent deep blue to pale blue gradient, a few thin white crack lines and one soft
+   white highlight, transparent outside. Black-ice patches use it (alpha ~0.75) instead of the tinted
+   thicket texture. Drop `ICE.tint` if unused.
+5. **Lava vents** (Ashen Reach only):
+   - Object kind `vent`, placed by the existing hashed placement like thickets (no `rng` draws). Ashen
+     weights become `{ blocker: 0.45, vent: 0.25, shrine: 0.3 }`. `VENT = { radius: 62, drawDiameter:
+     150, period: 6, telegraph: 1.0 }` in `objects.ts`; each vent's cycle offset comes from its hash.
+   - Every `period` seconds an active vent starts a telegraphed circle hazard on itself
+     (`addHazard('circle', x, y, VENT.radius, 0, 0, VENT.telegraph, TUNING.vent.playerDamage)`) and
+     marks it to also hit enemies: when that hazard lands, every enemy inside takes
+     `TUNING.vent.enemyDamage` (new damage source `'vent'`, `bigTargetMul.vent: 0.5`, allowed range
+     0.5–2.0). Knobs in `tuning.ts`: `vent.playerDamage: 14` (allowed 8–24), `vent.enemyDamage: 45`
+     (allowed 20–80).
+   - Render: the lava-crack decal on the ground, a faint ember glow that brightens over the
+     telegraph second and flashes on eruption (existing glow or fx textures, tinted; no new images).
+     The existing hazard telegraph also shows, as for other circle hazards.
+   - Vents never block movement. The skilled bot already avoids telegraphed hazards; add a mild cost
+     like thickets only if needed.
+6. **Snow:** `SNOW_FLAKES` 70 → 160, flake scale range ×1.4, fall speed ×1.25. Keep them under the
+   units and at most alpha 0.6.
+7. **Ladder filter:** `npm run balance -- --ladder --realms ashen-reach` runs only the listed realms
+   (comma-separated ids) but keeps the same table, bands and step-down check for the realms shown.
+8. **Mechanics checks:** `vent-cycle` (a vent telegraphs, then damages the player and an imp standing
+   on it), `vent-placement` (vents appear only in the Ashen Reach), `realm-shrines` (each realm's
+   `shrine` file differs). Update the count and list in `AGENTS.md`.
+9. **Identity:** the Step 2 references print `identical: yes` for all six (`--compare`).
+10. **Ashen ladder:** `npm run balance -- --ladder --realms ashen-reach --jobs 3 --out .handoff/results/ladder-ashen.json`.
+    Report each hero's Ashen win %; before this change they were Pyromancer 48, Shadowblade 60,
+    Warden 52 (band 40–60). Do not tune; just report.
+11. **Docs:** `docs/BALANCE.md` (vent knobs, History row with the Ashen ladder numbers), `AGENTS.md`
+    (Project layout: vents, per-realm shrines, ice sheet, snow; Playtest decisions: "Each realm has
+    its own trap: Ashen lava vents, Whisperwood thorn thickets, Frostveil black ice (2026-12-08)").
+12. `npm run build`, then screenshots with playwright-core (system Chromium at
+    `/usr/lib64/chromium-browser/chromium-browser`) over `dist/` with a tiny static server (script in
+    `/tmp`), saved to `.handoff/results/`: `ashen-vent.png` (`?debug=1&seed=1&god=1&bot=1&speed=4`
+    about 1 minute in, showing a vent and a shrine), `frost.png` (`&realm=frostveil`, showing black
+    ice and snow), `wood-shrine.png` (`&realm=whisperwood`, showing a shrine).
 
 ## Acceptance
 
 1. `npm ci` exits 0.
 2. `npm run build` exits 0.
-3. `npm test` exits 0; every mechanics line `ok` (update a mechanics check only if it asserts a
-   resonance requirement you changed, and say so).
-4. `/tmp/v-pyromancer.json`, `/tmp/v-shadowblade.json`, `/tmp/v-warden.json` exist; the report gives
-   each hero's seeds 1–20 PASS count (none below the counts in the Goal), T6 and T8 per hero, and the
-   final values of every changed knob and requirement.
-5. `npm run check:audio` exits 0.
-6. `git status --short` lists only files from Files to touch (plus `.handoff/`).
+3. `npm test` exits 0; every mechanics line `ok`, including `vent-cycle`, `vent-placement`,
+   `realm-shrines`.
+4. Step 9 prints `identical: yes` six times.
+5. `.handoff/results/ladder-ashen.json` exists and the report lists each hero's Ashen win %.
+6. The three screenshots exist in `.handoff/results/`.
+7. `npm run check:sfx` exits 0.
+8. `git status --short` lists only files from Files to touch (plus `.handoff/`).
 
 ## Parallel work
 
@@ -63,17 +101,17 @@ None — do it sequentially.
 - Do not commit, push, or switch branches.
 - A step may touch a file outside Files to touch when it has to; list every such file in the report
   under "outside the plan", one line each saying why.
-- No other knob, target, range, upgrade effect, hero, enemy or realm change.
-- Never meet a target by removing, hiding, shrinking or making rare the feature it measures. A
-  failing target is an acceptable outcome; a bent game is not.
-- The only checks to run are the Acceptance commands and the balance runs in Steps 2, 4 and 5. If
+- Write all outputs under `.handoff/results/`, never `/tmp` (the VM's `/tmp` is lost if it stops).
+  Append each step's outcome to `.handoff/report.md` as soon as it finishes.
+- `src/sim` stays DOM-free and deterministic (no `Math.random`, no clock, no new `rng` draws).
+- No change to heroes, enemies, other knobs, the Whisperwood or Frostveil simulation.
+- The only checks to run are the Acceptance commands, the Step 2/9/10 balance runs and Step 12. If
   something outside Acceptance fails, note it in the report and finish.
 
 ## Out of scope
 
-- Realm difficulty, hero kits, relics and pacts, new content.
+- New Krea art, balance tuning, other realms' traps.
 
 ## If blocked
 
-Stop and report what failed, with the command output. If no round keeps every hero's PASS count,
-keep the current values, report all rounds, and finish.
+Stop and report what failed, with the command output.

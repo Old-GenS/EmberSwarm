@@ -18,12 +18,14 @@ import {
   RING_GAP_SLOTS,
   SHRINE,
   THICKET,
+  VENT,
   WALL_GAP,
   type ObjectWeights,
 } from '../content/objects';
+import { TUNING } from '../content/tuning';
 import type { World } from './world';
 
-export type ObjectKind = 'blocker' | 'shrine' | 'thicket' | 'ice';
+export type ObjectKind = 'blocker' | 'shrine' | 'thicket' | 'ice' | 'vent';
 export type ShrineKind = 'fury' | 'haste' | 'swift';
 export type FormationShape = 'cluster' | 'line' | 'ring';
 
@@ -65,6 +67,18 @@ export interface IcePatch {
   cellKey: string;
 }
 
+export interface Vent {
+  x: number;
+  y: number;
+  cellKey: string;
+  /** Seconds until this vent's next eruption. */
+  timer: number;
+  /** True during the one-second telegraph before an eruption. */
+  telegraphing: boolean;
+  /** Seconds left of the post-eruption flash. */
+  flash: number;
+}
+
 export interface ShrineObj {
   x: number;
   y: number;
@@ -85,6 +99,7 @@ interface ActiveCell {
   shrine: ShrineObj | null;
   thicket: Thicket | null;
   ice: IcePatch | null;
+  vent: Vent | null;
 }
 
 /** Integer hash: Math.imul mixing of seed, two cell/district coordinates and a salt. */
@@ -112,6 +127,10 @@ export function objectKindAt(seed: number, cx: number, cy: number, weights: Obje
   // Roll order is fixed so the Ashen Reach's weights keep their exact old result.
   acc += weights.blocker;
   if (roll < acc) return 'blocker';
+  if (weights.vent) {
+    acc += weights.vent;
+    if (roll < acc) return 'vent';
+  }
   if (weights.ice) {
     acc += weights.ice;
     if (roll < acc) return 'ice';
@@ -356,6 +375,7 @@ export class ObjectLayer {
   readonly shrines: ShrineObj[] = [];
   readonly thickets: Thicket[] = [];
   readonly ices: IcePatch[] = [];
+  readonly vents: Vent[] = [];
   readonly weights: ObjectWeights;
   private active = new Map<string, ActiveCell>();
   private spent = new Set<string>();
@@ -405,6 +425,7 @@ export class ObjectLayer {
       this.activateAround(w);
     }
     this.chargeShrines(w, dt);
+    this.updateVents(w, dt);
   }
 
   private activateAround(w: World): void {
@@ -429,7 +450,7 @@ export class ObjectLayer {
   }
 
   private activate(w: World, cx: number, cy: number, key: string, kind: ObjectKind): void {
-    const cell: ActiveCell = { cx, cy, key, kind, blockers: [], shrine: null, thicket: null, ice: null };
+    const cell: ActiveCell = { cx, cy, key, kind, blockers: [], shrine: null, thicket: null, ice: null, vent: null };
     if (kind === 'blocker') {
       for (const p of formationAt(this.seed, cx, cy, this.themes).pieces) {
         const blocker: Blocker = { x: p.x, y: p.y, r: p.r, style: p.style, cellKey: key };
@@ -447,6 +468,20 @@ export class ObjectLayer {
       const thicket: Thicket = { x: p.x, y: p.y, variant: thicketVariantAt(this.seed, cx, cy), cellKey: key };
       this.thickets.push(thicket);
       cell.thicket = thicket;
+    } else if (kind === 'vent') {
+      const p = objectPositionAt(this.seed, cx, cy);
+      // The hash only sets the phase; no sim rng draw.
+      const phase = unit(this.seed, cx, cy, 13);
+      const vent: Vent = {
+        x: p.x,
+        y: p.y,
+        cellKey: key,
+        timer: VENT.telegraph + phase * (VENT.period - VENT.telegraph),
+        telegraphing: false,
+        flash: 0,
+      };
+      this.vents.push(vent);
+      cell.vent = vent;
     } else {
       const p = objectPositionAt(this.seed, cx, cy);
       const ice: IcePatch = { x: p.x, y: p.y, cellKey: key };
@@ -477,6 +512,11 @@ export class ObjectLayer {
       const at = this.ices.indexOf(cell.ice);
       if (at >= 0) this.ices.splice(at, 1);
       cell.ice = null;
+    }
+    if (cell.vent) {
+      const at = this.vents.indexOf(cell.vent);
+      if (at >= 0) this.vents.splice(at, 1);
+      cell.vent = null;
     }
     this.active.delete(key);
   }
@@ -509,6 +549,27 @@ export class ObjectLayer {
       this.spent.add(shrine.cellKey);
       this.startBuff(w, shrine.kind);
       w.events.shrinesCharged++;
+    }
+  }
+
+  /** Run each active vent's deterministic cycle: telegraph, then a hazard that also burns enemies. */
+  private updateVents(w: World, dt: number): void {
+    for (const vent of this.vents) {
+      if (vent.flash > 0) vent.flash = Math.max(0, vent.flash - dt);
+      if (vent.telegraphing) {
+        vent.timer -= dt;
+        if (vent.timer <= 0) {
+          vent.timer += VENT.period;
+          vent.telegraphing = false;
+          vent.flash = 0.35;
+        }
+        continue;
+      }
+      vent.timer -= dt;
+      if (vent.timer > VENT.telegraph) continue;
+      vent.telegraphing = true;
+      const h = w.addHazard('circle', vent.x, vent.y, VENT.radius, 0, 0, VENT.telegraph, TUNING.vent.playerDamage);
+      if (h >= 0) w.hazards[h].vent = true;
     }
   }
 
