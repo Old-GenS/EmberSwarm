@@ -194,9 +194,21 @@ async function boot(): Promise<void> {
     if (e.code === 'BracketLeft') speed = Math.max(1, Math.floor(speed / 2));
     else if (e.code === 'BracketRight') speed = Math.min(16, speed * 2);
   });
+  // A hidden tab costs nothing: pause the run, stop rendering and suspend audio synthesis, so other
+  // tabs (videos) are not slowed down; everything resumes when the tab is visible again.
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden && running && world.state === 'playing') paused = true;
+    if (document.hidden) {
+      if (running && world.state === 'playing') paused = true;
+      renderer.app.ticker.stop();
+      void audio.suspendForHidden();
+    } else {
+      renderer.app.ticker.start();
+      void audio.resumeFromHidden();
+    }
   });
+  // 60 fps is plenty; without a cap the game renders at the monitor rate (e.g. 144 Hz), more than
+  // twice the work for no visible gain.
+  renderer.app.ticker.maxFPS = 60;
 
   const cpuMs: number[] = []; // debug: JS time per frame spent in sim + sprite updates
   renderer.app.ticker.add((ticker) => {

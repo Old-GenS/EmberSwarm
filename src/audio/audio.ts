@@ -42,6 +42,16 @@ export class AudioEngine {
   /** Last requested boss-layer state. */
   get bossLayer(): boolean { return this.boss; }
 
+  /** Hidden tab: suspend the whole audio graph so music synthesis stops costing CPU. */
+  async suspendForHidden(): Promise<void> {
+    if (this.ctx && this.ctx.state === 'running') await this.ctx.suspend();
+  }
+
+  /** Tab visible again: resume the audio graph if it was suspended. */
+  async resumeFromHidden(): Promise<void> {
+    if (this.ctx && this.ctx.state === 'suspended') await this.ctx.resume();
+  }
+
   async init(): Promise<void> {
     if (this.ctx) {
       if (this.ctx.state === 'suspended') await this.ctx.resume();
