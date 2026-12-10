@@ -1889,7 +1889,12 @@ export class World {
 
   // ---------------------------------------------------------------- hazards
 
-  addHazard(kind: HazardKind, x: number, y: number, r: number, angle: number, arc: number, telegraph: number, damage: number, owner = -1): number {
+  /**
+   * Starts a telegraphed hazard. `warn` plays the telegraph sound (a warning bell); it defaults to
+   * on for damaging hazards. Lava vents pass false: they cycle all the time, and their glowing crack
+   * is their warning.
+   */
+  addHazard(kind: HazardKind, x: number, y: number, r: number, angle: number, arc: number, telegraph: number, damage: number, owner = -1, warn = damage > 0): number {
     for (let i = 0; i < this.hazards.length; i++) {
       const h = this.hazards[i];
       if (h.alive) continue;
@@ -1909,7 +1914,7 @@ export class World {
       h.width = 0;
       h.nova = false;
       h.vent = false;
-      if (damage > 0) this.events.telegraphs++;
+      if (warn) this.events.telegraphs++;
       return i;
     }
     return -1;

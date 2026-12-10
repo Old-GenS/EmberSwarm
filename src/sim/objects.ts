@@ -568,7 +568,7 @@ export class ObjectLayer {
       vent.timer -= dt;
       if (vent.timer > VENT.telegraph) continue;
       vent.telegraphing = true;
-      const h = w.addHazard('circle', vent.x, vent.y, VENT.radius, 0, 0, VENT.telegraph, TUNING.vent.playerDamage);
+      const h = w.addHazard('circle', vent.x, vent.y, VENT.radius, 0, 0, VENT.telegraph, TUNING.vent.playerDamage, -1, false);
       if (h >= 0) w.hazards[h].vent = true;
     }
   }
