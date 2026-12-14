@@ -3,6 +3,9 @@ import type { World } from '../sim/world';
 import type { RunState } from '../sim/world';
 import type { AudioEngine } from './audio';
 
+/** World units from the hero within which hazard eruptions are heard (the view's half-diagonal is 500). */
+const HEARING_RANGE = 520;
+
 export class SfxRouter {
   private prevState: RunState | null = null;
   private prevWorld: World | null = null;
@@ -50,7 +53,15 @@ export class SfxRouter {
     if (ev.telegraphs > 0) this.audio.sfx('telegraph');
     if (ev.charges > 0) this.audio.sfx('charge');
     if (ev.fuses > 0) this.audio.sfx('fuse');
-    if (ev.hazardHits.length > 0) this.audio.sfx('slam');
+    // Only hazards near the camera are heard (off-screen lava vents erupt all run long).
+    const hh = ev.hazardHits;
+    for (let i = 0; i < hh.length; i += 3) {
+      const reach = HEARING_RANGE + hh[i + 2];
+      if (Math.hypot(hh[i] - world.px, hh[i + 1] - world.py) <= reach) {
+        this.audio.sfx('slam');
+        break;
+      }
+    }
     if (ev.chests > 0) this.audio.sfx('chest');
     if (ev.shrinesCharged > 0) this.audio.sfx('toll');
     // Charging: a climbing bell each half second while a shrine fills; resets when it drains.
