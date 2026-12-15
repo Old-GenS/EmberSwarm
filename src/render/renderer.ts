@@ -861,10 +861,15 @@ export class Renderer {
       s.alpha = 0.9;
       let glowAlpha = 0.12 + 0.04 * Math.sin(t * 3 + i);
       let glowScale = 0.45;
+      glow.tint = 0xff7a2a;
       if (vent.telegraphing) {
         const frac = 1 - Math.max(0, vent.timer) / VENT.telegraph;
-        glowAlpha = 0.18 + 0.62 * frac;
-        glowScale = 0.55 + 0.55 * frac;
+        glowAlpha = 0.3 + 0.7 * frac;
+        glowScale = 0.6 + 0.7 * frac;
+        // Flickers faster and turns white-hot as the eruption nears.
+        const flicker = 0.5 + 0.5 * Math.sin(t * (14 + 30 * frac));
+        glowAlpha = Math.min(1, glowAlpha * (0.75 + 0.25 * flicker));
+        if (frac > 0.6) glow.tint = flicker > 0.5 ? 0xffe0a0 : 0xffa040;
       }
       if (vent.flash > 0) {
         const k = vent.flash / 0.35;

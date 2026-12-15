@@ -127,6 +127,7 @@ export interface SimEvents {
   damage: number[]; // flat [enemySlot, amount, ...] per hit
   shades: number; // Afterimage cuts and Crescent waves
   hazardHits: number[]; // flat [x, y, r, ...]
+  ventHits: number; // how many of this frame's hazardHits are lava-vent eruptions (silent)
   meteors: number[]; // flat [x, y, r, ...] per impact
   banners: string[];
   shots: number; // player bolts fired
@@ -477,6 +478,7 @@ export class World {
     damage: [],
     shades: 0,
     hazardHits: [],
+    ventHits: 0,
     meteors: [],
     banners: [],
     shots: 0,
@@ -623,6 +625,7 @@ export class World {
     e.damage.length = 0;
     e.shades = 0;
     e.hazardHits.length = 0;
+    e.ventHits = 0;
     e.meteors.length = 0;
     e.banners.length = 0;
     e.shots = 0;
@@ -1977,6 +1980,7 @@ export class World {
         }
       }
       this.events.hazardHits.push(h.x, h.y, h.r);
+      if (h.vent) this.events.ventHits++;
       if (h.nova) {
         for (let k = 0; k < AFFIXES.deathNova.shots; k++) {
           const a = (k / AFFIXES.deathNova.shots) * Math.PI * 2;
