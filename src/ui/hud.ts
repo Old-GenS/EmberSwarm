@@ -323,8 +323,8 @@ export class Hud {
         if (typeof saved.sfx === 'boolean') this.sfxOn = saved.sfx;
       }
     } catch { /* ignore unavailable or malformed storage */ }
-    audio.setMusicOn(this.musicOn);
-    audio.setSfxOn(this.sfxOn);
+    audio.setMusicLevel(this.musicOn ? 1 : 0);
+    audio.setSfxLevel(this.sfxOn ? 1 : 0);
     this.updateAudioLabels();
     this.updateDamageLabel();
     if (HEROES[initialHero]) this.selectedHero = initialHero;
@@ -382,14 +382,14 @@ export class Hud {
     $('#toggle-music').addEventListener('click', () => {
       audio.sfx('click');
       this.musicOn = !this.musicOn;
-      audio.setMusicOn(this.musicOn);
+      audio.setMusicLevel(this.musicOn ? 1 : 0);
       this.saveAudioPrefs();
       this.updateAudioLabels();
     });
     $('#toggle-sfx').addEventListener('click', () => {
       audio.sfx('click');
       this.sfxOn = !this.sfxOn;
-      audio.setSfxOn(this.sfxOn);
+      audio.setSfxLevel(this.sfxOn ? 1 : 0);
       this.saveAudioPrefs();
       this.updateAudioLabels();
     });

@@ -213,8 +213,8 @@ the Ashen Reach for her (see `docs/BALANCE.md`).
   upgrade ranks, switch each upgrade's offers off). The start-at fast-forward
   runs the sim with the skilled bot and focused picks before the first frame, then hands control
   back. Bots, balance runs and normal play never read these keys.
-- `src/audio/` — Toneweft audio: `audio.ts` (master/music/SFX buses, reverb, `Engine` + `Sfx`,
-  Boss-layer fades, sound/music on/off), `music.ts` (song texts, loops, measured theme gains),
+- `src/audio/` — `audio.ts` (Toneweft's `GameAudio` mixer with this game's settings), `music.ts`
+  (each theme's song, loop and gain),
   `sfx-router.ts` (sim events and run-state transitions → sounds/cues). `sfx/emberswarm.sfx` is the
   sound bank; `music/*.song` are the Toneweft songs and `music/CUES.md` is the cue sheet.
 - `tools/balance/` — the balance harness: `cli.ts` (argument parsing, worker pool, console
@@ -223,7 +223,7 @@ the Ashen Reach for her (see `docs/BALANCE.md`).
   (god-mode build paths); it does not tune the game.
 - URL flags: `?debug=1` exposes `window.__game` (`world`, `stress(n)`, `bot()`, `grant(id, ranks)`,
   `boss()`, `cpuMs`); `?audiodebug` (or `?debug=1`) also exposes `window.__audio` (`state`, `theme`,
-  `bossLayer`, `counts`); `?seed=N`, `?bot=1` (autopilot + `pickBy('focused')`), `?god=1` (no contact damage),
+  `intensity`, `counts`); `?seed=N`, `?bot=1` (autopilot + `pickBy('focused')`), `?god=1` (no contact damage),
   `?hero=ID` (default `pyromancer`), `?realm=ID` (selects a realm and ignores locks),
   `?dev=1` / `?dev=0` (switch and remember dev mode), `?speed=N` (integer 1–16, default 1;
   `[`/`]` halve/double with `?debug=1`).
@@ -402,12 +402,16 @@ registers, breathy noise, cathedral reverb on magic and stingers, dry combat hit
 is faster than Emberfall, so a run's music can drive harder, but in this palette. The owner liked
 Emberfall's `menu` song (sparse, mournful).
 
+The mixer (buses, themes, boss layer, reverb, volumes) is Toneweft's `GameAudio`, shared with Emberfall;
+this repo only holds its songs, sounds and levels. Never copy audio code between the games or from
+Toneweft: if the mixer lacks something, add it there. `npm test` runs `toneweft copies`, which fails
+on pasted code.
+
 **Loudness (learned the hard way):**
 - Level songs by **perceived** loudness, not RMS: BS.1770 K-weighted, gated LUFS. Plain RMS counts
   the silence between notes, so sparse songs got over-boosted and busy ones under-cut. Emberfall
-  copies `gatedLoudness` from drumline-radio into `tools/gated-loudness.mjs`, and
-  `tools/music-check.mjs` measures each theme in the built game (K-weighting biquads → capture →
-  gated LUFS) with a per-theme gain map (`THEME_GAIN_DB`) and a `levels` check that fails beyond
+  takes the meter from `toneweft/tools/loudness`, and its `tools/music-check.mjs` measures each theme in the built game (K-weighting biquads → capture →
+  gated LUFS) with a per-theme gain (`gainDb` in `THEMES`) and a `levels` check that fails beyond
   ±2 LU.
 - Emberfall's mix: music base layers at **−38.5 LUFS** on the music bus, combat SFX about
   **−36.6 LUFS** (music ~2 LU under the hits), UI clicks quieter (~−46). Music was first set too

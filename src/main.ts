@@ -200,10 +200,10 @@ async function boot(): Promise<void> {
     if (document.hidden) {
       if (running && world.state === 'playing') paused = true;
       renderer.app.ticker.stop();
-      void audio.suspendForHidden();
+      void audio.suspend();
     } else {
       renderer.app.ticker.start();
-      void audio.resumeFromHidden();
+      void audio.resume();
     }
   });
   // 60 fps is plenty; without a cap the game renders at the monitor rate (e.g. 144 Hz), more than

@@ -1,7 +1,19 @@
 # Wiring Toneweft into a game
 
-The full API is in `node_modules/toneweft/README.md`. This is the shape that works for a game that
-already has an `AudioContext`, buses and SFX.
+The full API is in `node_modules/toneweft/README.md`. Most games need only `GameAudio`: a mixer with
+music and effects buses, a looping song per theme, a boss layer, sounds and volume levels.
+
+```ts
+import { GameAudio } from 'toneweft';
+const audio = new GameAudio({ themes: { menu: { song: menuText }, fight: { song: fightText, gainDb: -3 } }, sfx: sfxText });
+audio.playMusic('menu');         // remembered until init()
+await audio.init();              // from a click or key press
+audio.playMusic('fight', true);  // with the boss layer
+audio.sfx('hit');
+```
+
+Do not copy a mixer class from another game. For a game that already has its own `AudioContext`,
+buses and SFX, use the engine directly:
 
 ```ts
 import { Engine, parseSong, type Song } from 'toneweft';
@@ -30,6 +42,24 @@ engine.setLayerVolume('boss', 1, 1.5);
 // Scene or game teardown.
 engine.dispose();                          // leaves the AudioContext open
 ```
+
+## Several songs at one loudness
+
+Songs keep their own loudness through the gentle master. To play several at the same level, measure
+a trim table once and set it on every song or style change:
+
+```bash
+npx toneweft song-levels music --table src/song-levels.ts --write --styles home
+```
+
+```ts
+import { trimFor } from './song-levels';  // generated: SONG_TRIMS and trimFor(id, style)
+engine.load(song);
+engine.setTrim(trimFor('ashen', song.meta.style));
+```
+
+Rerun it after changing songs. Options and a CI workflow to copy:
+`node_modules/toneweft/docs/song-levels.md`.
 
 ## Game mode (baked)
 
