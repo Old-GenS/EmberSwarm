@@ -1,7 +1,8 @@
 // Translates the sim's per-frame events and run-state transitions into Toneweft sounds/cues.
 import type { World } from '../sim/world';
 import type { RunState } from '../sim/world';
-import type { AudioEngine } from './audio';
+import type { GameAudio } from 'toneweft';
+import type { ThemeId } from './audio';
 
 export class SfxRouter {
   private prevState: RunState | null = null;
@@ -9,7 +10,7 @@ export class SfxRouter {
   /** Half-second steps of the most-charged shrine already sounded (0 = none). */
   private shrineStep = 0;
 
-  constructor(private audio: AudioEngine) {}
+  constructor(private audio: GameAudio<ThemeId>) {}
 
   reset(): void {
     this.prevState = null;
@@ -70,7 +71,7 @@ export class SfxRouter {
     }
     if (bossBanner) {
       this.audio.sfx('boss');
-      this.audio.setBossLayer(true);
+      this.audio.setIntensity(true);
     }
     if (otherBanner) this.audio.sfx('toll');
 

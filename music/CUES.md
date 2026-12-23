@@ -22,7 +22,6 @@ unchanged.
 
 ## Mix
 
-Levels reuse Emberfall's measured `THEME_GAIN_DB` and `TONEWEFT_TRIM` in `src/audio/audio.ts` and
-`src/audio/music.ts`: the music base layer sits at about −38.5 LUFS on the music bus, and combat SFX
-at about −36.6 LUFS, so music is roughly 2 LU under the hits. Do not change those constants without
+The mix is `GameAudio`'s default, as in Emberfall: the music base layer sits about 2 LU under the
+combat SFX. Each theme's gain is `gainDb` in `src/audio/music.ts`. Do not change them without
 re-measuring perceived (K-weighted, gated) loudness.
