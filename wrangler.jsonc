@@ -1,0 +1,8 @@
+// Cloudflare: main deploys to https://emberswarm.ogsapps.cc, and every other branch gets a test page, linked
+// in its pull request. Branch builds fail without this file.
+{
+  "name": "emberswarm",
+  "compatibility_date": "2026-12-26",
+  "preview_urls": true,
+  "assets": { "directory": "./dist" }
+}
