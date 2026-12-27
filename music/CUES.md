@@ -9,7 +9,7 @@ take about 100.
 
 | Cue | Plays on | Key / mode | BPM | Bars (loop) | Style | Mood and base layer | Boss layer adds |
 |---|---|---|---|---|---|---|---|
-| `ashen` — The Ashen Reach | the run | D minor | 84 | 48 (1–32) | cinematic | Smouldering ruin: the falling ember motif on cello over organ and choir, a low-strings ostinato, a tolling bell, half-time toms and timpani. | Driving low toms and crash accents on each beat, low brass stabs, the motif doubled an octave up — The Molten Warden (from 10:00). |
+| `ashen` — The Ashen Reach | the run | D minor | 84 | 48 (1–32) | cinematic | Smouldering ruin: the falling ember motif on cello over organ and choir, a low-strings ostinato, a tolling bell, half-time toms and timpani. | Galloping low strings and toms, broad brass chords and the motif on a string section — The Molten Warden (from 10:00). |
 | `whisper` — The Whisperwood | the run | A minor | 72 | 48 (1–32) | ambient | The forest is listening: slow plucked arpeggio, breathy choir-like pad, a hesitant lead with long rests, a faint rim/low-tom heartbeat. | A heavier low-tom pulse, a low organ pedal and a darting bell line — The Pale Stag. |
 | `frost` — The Frostveil Peaks | the run | E minor | 76 | 48 (1–28) | cinematic | Silence carved in ice: a bell arpeggio over a glassy pad, a high bowed line falling from E, one low timpani on the downbeat. | Eighth-note low strings, timpani rolls, a higher choir, low brass stabs — The Winter's Herald. |
 | `menu` | death and victory screens | D minor | 72 | 32 (5–32) | ambient | Embers of a dead kingdom: sparse piano-like lead, wide pad, no drums. A 4-bar intro, then the main motif. | — (no boss) |
