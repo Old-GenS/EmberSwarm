@@ -4,5 +4,6 @@
   "name": "emberswarm",
   "compatibility_date": "2026-12-26",
   "preview_urls": true,
-  "assets": { "directory": "./dist" }
+  // The same as main got before this file: an unknown address opens the game.
+  "assets": { "directory": "./dist", "not_found_handling": "single-page-application" }
 }
