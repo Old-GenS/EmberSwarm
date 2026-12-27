@@ -1,0 +1,35 @@
+# Comments the test page that follows the branch on each pull request. Cloudflare's own comment only links to
+# one fixed version.
+name: Test page
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize]
+
+permissions:
+  pull-requests: write
+
+jobs:
+  comment:
+    # A pull request from a fork can't comment, and gets no test page.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BRANCH: ${{ github.head_ref }}
+      COMMENTS: repos/${{ github.repository }}/issues/${{ github.event.pull_request.number }}/comments
+    steps:
+      - name: Post the link once the page is up
+        run: |
+          name=$(echo "$BRANCH" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g; s/^-|-$//g')
+          url="https://$name-emberswarm.stansz.workers.dev"
+          if gh api "$COMMENTS?per_page=100" --jq '.[].body' | grep -qF "$url"; then echo "already posted"; exit 0; fi
+          for i in $(seq 1 30); do
+            if curl -fs "$url/" | grep -q '<title>EmberSwarm'; then
+              gh api "$COMMENTS" -f body="**Test page, always the latest push:** $url/?dev=1" --silent
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "::warning::no test page at $url"

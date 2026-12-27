@@ -30,6 +30,8 @@ files that players hear, which are committed.
 
 - **Website:** Cloudflare (Workers with static assets) builds and serves
   https://emberswarm.ogsapps.cc on every push to `main`.
+- **Test pages:** Cloudflare also builds every other branch. A comment on the pull request links to the page
+  that follows the branch; Cloudflare's own comment links to one fixed version.
 - **itch.io:** `.github/workflows/itch.yml` builds and uploads the same build to
   https://uncleruckus19.itch.io/emberswarm with butler (needs the `BUTLER_API_KEY` repo secret).
 - **Branch rules:** `main` cannot be deleted or force-pushed; outside contributors open a pull
