@@ -1,0 +1,23 @@
+{
+  "format": "toneweft-cue",
+  "version": 1,
+  "song": "03529bda3e160147",
+  "preroll": 0.05,
+  "level": 1,
+  "layers": [
+    "base"
+  ],
+  "intro": {
+    "seconds": 13.333333333333332,
+    "files": {
+      "base": "menu.intro.base.mp3"
+    }
+  },
+  "loop": {
+    "seconds": 93.3333333333333,
+    "files": {
+      "base": "menu.loop.base.mp3"
+    }
+  },
+  "source": "e64dd59a55e17e52"
+}

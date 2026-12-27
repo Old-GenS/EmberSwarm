@@ -213,10 +213,10 @@ the Ashen Reach for her (see `docs/BALANCE.md`).
   upgrade ranks, switch each upgrade's offers off). The start-at fast-forward
   runs the sim with the skilled bot and focused picks before the first frame, then hands control
   back. Bots, balance runs and normal play never read these keys.
-- `src/audio/` — `audio.ts` (Toneweft's `GameAudio` mixer with this game's settings), `music.ts`
-  (each theme's song, loop and gain),
-  `sfx-router.ts` (sim events and run-state transitions → sounds/cues). `sfx/emberswarm.sfx` is the
-  sound bank; `music/*.song` are the Toneweft songs and `music/CUES.md` is the cue sheet.
+- `src/audio/` — `audio.ts` (Toneweft's `GameAudio` mixer with this game's settings; it finds songs and
+  sounds by address), `sfx-router.ts` (sim events and run-state transitions → sounds/cues). `public/sounds.sfx` is the
+  sound bank; `public/music/` has the Toneweft songs the game plays and their baked audio files; `music/` has
+  songs for later realms and `music/CUES.md`, the cue sheet.
 - `tools/balance/` — the balance harness: `cli.ts` (argument parsing, worker pool, console
   summary, JSON + HTML report), `run.ts` (one deterministic run → `RunStats`), `targets.ts` (T1–T11),
   `report.ts` (inline-SVG report + compare). Measures danger (three bot tiers) and build power
@@ -247,7 +247,7 @@ Commands:
   line hazards, thicket slow, the Pale Stag, a Whisperwood run, the Frostveil realm/defaults/unlocks,
   black ice, chill, shatter, the Herald's telegraphs, a 12-minute Frostveil run, vent placement, the
   vent cycle, per-realm shrine files and the dev helpers; prints 98 lines.
-- `npm test` = `npm run sim && npm run check:mechanics`.
+- `npm test` = the pasted-code check, the bake check, `npm run sim` and `npm run check:mechanics`.
 - `npm run balance`: headless balance harness. Flags `--seeds N` (default 20), `--seed-start N`
   (default 1; seeds are `N .. N+seeds-1`), `--jobs N` (default `min(4, cpus)`), `--hero ID`
   (default `pyromancer`), `--realm ID` (default `ashen-reach`), `--out FILE`
@@ -266,7 +266,10 @@ Commands:
   PASS/FAIL with survival, swarm, boss-duration, levelling-pace and resonance charts. T9/T10 check
   the god-mode levelling curve at minutes 6 and 10; T11 requires every path's median boss kill ≥ 45 s.
   Failing targets are expected findings, not something to fix by bending the game.
-- `npm run check:sfx`: `npx toneweft check sfx` plus the rendered SFX table (length, peak, loudness,
+- `npm run bake`: saves the songs in `public/music/` as audio files beside them (mono, under 50 MB of memory
+  each). Run it after editing a song or moving to another Toneweft version, and commit the files: `npm run build`
+  and `npm test` fail when they are out of date. Needs `ffmpeg` and a Chromium browser.
+- `npm run check:sfx`: `npx toneweft check public/sounds.sfx` plus the rendered SFX table (length, peak, loudness,
   repeat stacking); fails on clipping.
 - `npm run check:audio`: builds, then drives the game in headless Chromium and checks the running
   AudioContext, run/boss/death sounds and the play-rate cap via `window.__audio`; prints 5 lines.
@@ -384,7 +387,7 @@ local `~/code/toneweft`), installed from npm at an exact version in `package.jso
 features go to the Toneweft repo.
 
 - **Songs** (`.song`, one looping file per theme; boss parts on tracks marked `layer=boss`, faded in
-  with `setLayerVolume('boss', …)`). Check with `npx toneweft check <dir>`,
+  with `audio.setIntensity(true)`). They play live after an edit and from baked files otherwise. Check with `npx toneweft check <dir>`,
   `npx toneweft report <song>`, `npx toneweft balance <song>`; audition with
   `npx toneweft audition <dir> --host` (Seam button for loop points, layer toggles, notes saved to
   `notes.md`).

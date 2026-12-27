@@ -7,10 +7,11 @@ style: ambient
 key: A minor
 tempo: 72
 time: 4/4
+loop: 1-32
 
 # The forest is listening: slow plucked arpeggio, breathy choir pad, hesitant lead with long
 # rests, a faint rim and low-tom heartbeat. Bars 1-16 hush, 17-32 hollow, 33-48 slow return;
-# bar 48 holds E7 back into A minor. The Pale Stag boss layer adds a heavier low-tom pulse,
+# bar 32 holds E7 back into A minor, which keeps the game's memory use down; 33-48 are not played. The Pale Stag boss layer adds a heavier low-tom pulse,
 # a low organ pedal and a darting bell counter-line above the lead.
 # chords: Am F Dm E7 Am Bb F E7 Am C F Dm Am Bb E7 E7 F F Dm Dm Bb Bb E7 E7 Am Am F F Dm Dm E7 E7 Am Bb F Dm Am Bb E7 E7 Dm Bb F E7 Am Bb E7 E7
 

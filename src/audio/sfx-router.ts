@@ -1,7 +1,7 @@
 // Translates the sim's per-frame events and run-state transitions into Toneweft sounds/cues.
 import type { World } from '../sim/world';
 import type { RunState } from '../sim/world';
-import type { GameAudio } from 'toneweft';
+import type { GameAudio } from 'toneweft/game';
 import type { ThemeId } from './audio';
 
 export class SfxRouter {

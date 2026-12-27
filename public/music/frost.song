@@ -7,10 +7,11 @@ style: cinematic
 key: E minor
 tempo: 76
 time: 4/4
+loop: 1-28
 
 # Silence carved in ice: a glassy pad under a bell arpeggio, a high bowed line that falls from E,
 # and a chromatic lament bass; a single low timpani on the downbeat. Bars 1-16 A, 17-32 B, 33-48 A';
-# bar 48 turns on B7 back into bar 1. The Winter's Herald (boss) drives eighth-note low strings,
+# bar 28 turns on B7 back into bar 1, which keeps the game's memory use down; 29-48 are not played. The Winter's Herald (boss) drives eighth-note low strings,
 # timpani rolls, a choir pad an octave up and low brass stabs under the lead.
 # chords: Em B7 Bm7 C#dim C B7 Bb B7 Em B7 Bm7 C#dim C F Bb B7 C F Am B7 Em B7 Bm7 C#dim C F Am B7 Em B7 Bm7 C#dim Em B7 Bm7 C#dim C F Bb B7 C F Am B7 Em C F B7
 

@@ -6,13 +6,14 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0",
-    "build": "tsc --noEmit && vite build",
+    "bake": "toneweft bake public/music --mono",
+    "build": "npm run bake -- --check && tsc --noEmit && vite build",
     "preview": "vite preview --host 0.0.0.0",
     "sim": "esbuild tools/sim-check.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/emberswarm/sim-check.mjs --log-level=warning && node node_modules/.cache/emberswarm/sim-check.mjs",
-    "test": "toneweft copies src tools && npm run sim && npm run check:mechanics",
+    "test": "toneweft copies src tools && npm run bake -- --check && npm run sim && npm run check:mechanics",
     "check:perf": "npm run build && node tools/perf-check.mjs",
     "check:mechanics": "esbuild tools/mechanics-check.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/emberswarm/mechanics-check.mjs --log-level=warning && node node_modules/.cache/emberswarm/mechanics-check.mjs",
-    "check:sfx": "toneweft check sfx && toneweft sfx sfx/emberswarm.sfx",
+    "check:sfx": "toneweft check public/sounds.sfx && toneweft sfx public/sounds.sfx",
     "check:audio": "npm run build && node tools/audio-check.mjs",
     "balance": "esbuild tools/balance/cli.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/emberswarm/balance.mjs --log-level=warning && node node_modules/.cache/emberswarm/balance.mjs"
   },
@@ -25,6 +26,6 @@
   },
   "dependencies": {
     "pixi.js": "8.23.0",
-    "toneweft": "0.10.0"
+    "toneweft": "0.11.0"
   }
 }

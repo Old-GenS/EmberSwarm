@@ -1,0 +1,20 @@
+{
+  "format": "toneweft-cue",
+  "version": 1,
+  "song": "9a03a04be524044f",
+  "preroll": 0.05,
+  "level": 1,
+  "layers": [
+    "base",
+    "boss"
+  ],
+  "intro": null,
+  "loop": {
+    "seconds": 88.42105263157896,
+    "files": {
+      "base": "frost.loop.base.mp3",
+      "boss": "frost.loop.boss.mp3"
+    }
+  },
+  "source": "a3d77ea402a64244"
+}

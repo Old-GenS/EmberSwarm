@@ -7,10 +7,11 @@ style: cinematic
 key: D minor
 tempo: 84
 time: 4/4
+loop: 1-32
 
 # Smouldering ruin: the falling ember motif on solo cello over a dark organ and choir, a slow
 # low-strings lament, a tolling bell and half-time toms. Bars 1-16 are A, 17-32 B, 33-48 A';
-# bar 48 turns on A7 back into bar 1. The boss layer (The Molten Warden) adds driving low toms,
+# bar 32 turns on A7 back into bar 1, which keeps the game's memory use down; 33-48 are not played. The boss layer (The Molten Warden) adds driving low toms,
 # low brass stabs and the motif doubled an octave up.
 # chords: Dm Bb F C Dm Bb F A7 Dm Bb Gm A7 Dm Bb C A7 Bb F Gm A7 Bb F C A7 Dm Bb Gm A7 Bb C Dm A7 Dm Bb F C Dm Bb Gm A7 Dm Bb F C Gm Bb C A7
 
