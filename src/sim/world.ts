@@ -115,6 +115,8 @@ export interface Hazard {
   nova: boolean;
   /** Lava-vent eruption: also damages every enemy standing in the circle. */
   vent: boolean;
+  /** Erupts without a sound: lava vents and roots, which go off all run long. */
+  quiet: boolean;
 }
 
 /** Things that happened this frame, for the renderer and (later) audio. Cleared by the consumer. */
@@ -127,7 +129,7 @@ export interface SimEvents {
   damage: number[]; // flat [enemySlot, amount, ...] per hit
   shades: number; // Afterimage cuts and Crescent waves
   hazardHits: number[]; // flat [x, y, r, ...]
-  ventHits: number; // how many of this frame's hazardHits are lava-vent eruptions (silent)
+  quietHits: number; // how many of this frame's hazardHits are silent (lava vents, roots)
   meteors: number[]; // flat [x, y, r, ...] per impact
   banners: string[];
   shots: number; // player bolts fired
@@ -478,7 +480,7 @@ export class World {
     damage: [],
     shades: 0,
     hazardHits: [],
-    ventHits: 0,
+    quietHits: 0,
     meteors: [],
     banners: [],
     shots: 0,
@@ -567,6 +569,7 @@ export class World {
         width: 0,
         nova: false,
         vent: false,
+        quiet: false,
       });
     }
   }
@@ -625,7 +628,7 @@ export class World {
     e.damage.length = 0;
     e.shades = 0;
     e.hazardHits.length = 0;
-    e.ventHits = 0;
+    e.quietHits = 0;
     e.meteors.length = 0;
     e.banners.length = 0;
     e.shots = 0;
@@ -1289,7 +1292,7 @@ export class World {
       } else if (behaviour === 'bomber') {
         if (this.ebombFuse[i]) continue; // planted: waits for the fuse to burn down
         if (d <= BOMBER.range) {
-          const h = this.addHazard('circle', this.ex[i], this.ey[i], BOMBER.radius, 0, 0, BOMBER.fuse, BOMBER.damage, i);
+          const h = this.addHazard('circle', this.ex[i], this.ey[i], BOMBER.radius, 0, 0, BOMBER.fuse, BOMBER.damage, i, true);
           if (h >= 0) {
             this.ebombFuse[i] = 1;
             this.ehazard[i] = h;
@@ -1306,7 +1309,8 @@ export class World {
       } else if (behaviour === 'rooter') {
         this.erootCd[i] -= dt;
         if (this.erootCd[i] <= 0 && d <= ROOTER.range) {
-          this.addHazard('circle', px, py, ROOTER.radius, 0, 0, ROOTER.telegraph, ROOTER.damage);
+          const h = this.addHazard('circle', px, py, ROOTER.radius, 0, 0, ROOTER.telegraph, ROOTER.damage);
+          if (h >= 0) this.hazards[h].quiet = true;
           this.erootCd[i] += ROOTER.interval;
         }
       }
@@ -1894,11 +1898,12 @@ export class World {
   // ---------------------------------------------------------------- hazards
 
   /**
-   * Starts a telegraphed hazard. `warn` plays the telegraph sound (a warning bell); it defaults to
-   * on for damaging hazards. Lava vents pass false: they cycle all the time, and their glowing crack
-   * is their warning.
+   * Starts a telegraphed hazard. `warn` rings the warning bell, for rare, big attacks: bosses and
+   * bombers. It is off by default, because attacks that come all run long (lava vents, roots) rang it
+   * without a pause; their glowing circle is their warning. Those also set `quiet` on the hazard, so
+   * their eruptions make no sound either.
    */
-  addHazard(kind: HazardKind, x: number, y: number, r: number, angle: number, arc: number, telegraph: number, damage: number, owner = -1, warn = damage > 0): number {
+  addHazard(kind: HazardKind, x: number, y: number, r: number, angle: number, arc: number, telegraph: number, damage: number, owner = -1, warn = false): number {
     for (let i = 0; i < this.hazards.length; i++) {
       const h = this.hazards[i];
       if (h.alive) continue;
@@ -1918,6 +1923,7 @@ export class World {
       h.width = 0;
       h.nova = false;
       h.vent = false;
+      h.quiet = false;
       if (warn) this.events.telegraphs++;
       return i;
     }
@@ -1926,7 +1932,7 @@ export class World {
 
   /** A rectangular line hazard: starts at (x, y), runs `length` along `angle`, `width` across. */
   addLineHazard(x: number, y: number, angle: number, length: number, width: number, telegraph: number, damage: number, owner = -1): number {
-    const h = this.addHazard('line', x, y, width / 2, angle, 0, telegraph, damage, owner);
+    const h = this.addHazard('line', x, y, width / 2, angle, 0, telegraph, damage, owner, damage > 0);
     if (h >= 0) {
       this.hazards[h].length = length;
       this.hazards[h].width = width;
@@ -1981,7 +1987,7 @@ export class World {
         }
       }
       this.events.hazardHits.push(h.x, h.y, h.r);
-      if (h.vent) this.events.ventHits++;
+      if (h.quiet) this.events.quietHits++;
       if (h.nova) {
         for (let k = 0; k < AFFIXES.deathNova.shots; k++) {
           const a = (k / AFFIXES.deathNova.shots) * Math.PI * 2;

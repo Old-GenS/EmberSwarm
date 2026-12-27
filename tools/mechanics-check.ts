@@ -2295,6 +2295,26 @@ function devTools(): string | null {
   return null;
 }
 
+/** The warning bell and the slam are for big, rare attacks: twice an everyday attack rang them all run long. */
+function warningBell(): string | null {
+  for (const realm of REALMS) {
+    const w = new World(5, 'pyromancer', [], realm.id);
+    w.invulnerable = true;
+    let bells = 0;
+    let slams = 0;
+    while (w.time < 590) {
+      if (w.state === 'chest') chestPick(w);
+      else if (w.state === 'levelup') w.choose(pickBy('focused', w));
+      w.step(BOTS.skilled(w));
+      if (w.events.telegraphs > 0) bells++;
+      if (w.events.hazardHits.length / 3 > w.events.quietHits) slams++;
+      w.clearEvents();
+    }
+    if (bells > 40 || slams > 40) return `${realm.id} rings the bell ${bells} times and slams ${slams} times before the boss`;
+  }
+  return null;
+}
+
 const SCENARIOS: [string, () => string | null][] = [  ['chain', chain],
   ['orbit', orbit],
   ['nova', nova],
@@ -2392,6 +2412,7 @@ const SCENARIOS: [string, () => string | null][] = [  ['chain', chain],
   ['shatter', shatter],
   ['herald', herald],
   ['frostveil-run', frostveilRun],
+  ['warning-bell', warningBell],
   ['dev-tools', devTools],
 ];
 

@@ -59,8 +59,8 @@ export class SfxRouter {
     if (ev.telegraphs > 0) this.audio.sfx('telegraph');
     if (ev.charges > 0) this.audio.sfx('charge');
     if (ev.fuses > 0) this.audio.sfx('fuse');
-    // Lava vents erupt silently all over the Ashen Reach; their glow is the warning.
-    if (ev.hazardHits.length / 3 > ev.ventHits) this.audio.sfx('slam');
+    // Lava vents and roots erupt all run long, so they are silent; their glow is the warning.
+    if (ev.hazardHits.length / 3 > ev.quietHits) this.audio.sfx('slam');
     if (ev.chests > 0) this.audio.sfx('chest');
     if (ev.shrinesCharged > 0) this.audio.sfx('toll');
     // Charging: a climbing bell each half second while a shrine fills; resets when it drains.

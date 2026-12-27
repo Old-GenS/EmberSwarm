@@ -246,7 +246,7 @@ Commands:
   blocker/player/enemy/shot collisions, formations, shrine buffs, realm defaults/unlocks, the rooter,
   line hazards, thicket slow, the Pale Stag, a Whisperwood run, the Frostveil realm/defaults/unlocks,
   black ice, chill, shatter, the Herald's telegraphs, a 12-minute Frostveil run, vent placement, the
-  vent cycle, per-realm shrine files and the dev helpers; prints 98 lines.
+  vent cycle, per-realm shrine files, how often the warning bell rings in each realm and the dev helpers; prints 99 lines.
 - `npm test` = the pasted-code check, the bake check, `npm run sim` and `npm run check:mechanics`.
 - `npm run balance`: headless balance harness. Flags `--seeds N` (default 20), `--seed-start N`
   (default 1; seeds are `N .. N+seeds-1`), `--jobs N` (default `min(4, cpus)`), `--hero ID`
