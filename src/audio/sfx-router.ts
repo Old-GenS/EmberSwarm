@@ -4,6 +4,9 @@ import type { RunState } from '../sim/world';
 import type { GameAudio } from 'toneweft/game';
 import type { ThemeId } from './audio';
 
+/** Seconds to fade between the menu song and a realm's music. */
+const SCREEN_FADE = 1.5;
+
 export class SfxRouter {
   private prevState: RunState | null = null;
   private prevWorld: World | null = null;
@@ -17,15 +20,20 @@ export class SfxRouter {
     this.prevWorld = null;
   }
 
-  /** Call once per rendered frame after the sim steps and before world.clearEvents(). */
-  update(world: World): void {
-    const first = this.prevWorld === null;
+  /**
+   * Call once per rendered frame after the sim steps and before world.clearEvents(). `running` is false
+   * on the start screen, which has the menu song.
+   */
+  update(world: World, running: boolean): void {
+    if (!running) {
+      this.audio.playMusic('menu', false, { crossfade: SCREEN_FADE });
+      this.prevWorld = null; // the next run starts its realm's music
+      return;
+    }
     if (world !== this.prevWorld) {
-      // A new World object means a restart; the first update also cues the run theme.
-      if (!first) this.audio.playMusic(world.realm.music, false);
+      this.audio.playMusic(world.realm.music, false, { crossfade: SCREEN_FADE });
       this.prevState = null;
     }
-    if (first) this.audio.playMusic(world.realm.music, false);
 
     const ev = world.events;
     if (ev.shots > 0) this.audio.sfx('bolt');

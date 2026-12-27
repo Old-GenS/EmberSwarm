@@ -315,7 +315,7 @@ track drums role=drums inst=orchestra-kit vol=0.7
 | k/4:100 r/4 tm/4:85 [tl tm]/4:93 |
 | [k tl]/4:100 r/4 [tm th]/4:94 [tl tm]/4:88 |
 
-track warden-drums role=drums inst=orchestra-kit layer=boss vol=0.5
+track warden-drums role=drums inst=orchestra-kit layer=boss vol=0.85
 | [cr tl]/4:107 [tm th]/4:88 [cr tm]/4:102 [tl tm]/4:86 |
 | [cr tl]/4:105 [tm th]/4:88 [cr tm]/4:101 [tl th]/4:88 |
 | [cr tm]/4:108 [tl th]/4:88 [cr tl]/4:100 [tm th]/4:85 |
@@ -365,7 +365,7 @@ track warden-drums role=drums inst=orchestra-kit layer=boss vol=0.5
 | [cr tm]/4:115 [tl th]/4:98 [cr tl]/4:111 [tm th]/4:98 |
 | [cr tl]/4:118 [tm th]/4:98 [cr tm]/4:110 [tl tm]/4:95 |
 
-track warden-brass role=counter inst=bank:fm-brass layer=boss vol=0.75
+track warden-brass role=counter inst=bank:fm-brass layer=boss vol=1
 | [D3 A3]/4':92 r/4 [D3 F3]/4':78 r/4 |
 | [Bb2 F3]/4':94 r/4 [Bb2 D3]/4':80 r/4 |
 | [F2 C3]/4':91 r/4 [F3 A3]/4':77 r/4 |
@@ -415,7 +415,7 @@ track warden-brass role=counter inst=bank:fm-brass layer=boss vol=0.75
 | [C3 G3]/4':110 r/4 [C3 E3]/4':96 r/4 |
 | [A2 E3]/4':106 r/4 [A2 C#3]/4':92 r/4 |
 
-track boss role=lead2 inst=bank:cello layer=boss vol=0.55
+track boss role=lead2 inst=bank:cello layer=boss vol=0.95
 | D6/4:96 C6/4:86 A5/4:78 F5/4:70 |
 | D6/4:92 C6/4:82 Bb5/4:74 r/4 |
 | A5/2:80 F5/2:72 |

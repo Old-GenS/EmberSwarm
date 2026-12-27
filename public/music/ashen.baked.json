@@ -1,7 +1,7 @@
 {
   "format": "toneweft-cue",
   "version": 1,
-  "song": "8f8fddf82b4381a1",
+  "song": "9e740431a157646e",
   "preroll": 0.05,
   "level": 1,
   "layers": [
@@ -16,5 +16,5 @@
       "boss": "ashen.loop.boss.mp3"
     }
   },
-  "source": "a13803d1ace435fe"
+  "source": "109963aec9cf436f"
 }

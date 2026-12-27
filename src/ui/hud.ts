@@ -264,6 +264,8 @@ export class Hud {
   private lastDashCharges = -1;
   private lastDashChargesMax = -1;
   private boss = $('#boss');
+  /** Whether the music is turned down for the pause screen. */
+  private musicPaused = false;
   private bossFill = $('#boss-fill');
   private bossName = $('#boss-name');
   private rerollBtn = $('#reroll-btn') as HTMLButtonElement;
@@ -323,7 +325,7 @@ export class Hud {
         if (typeof saved.sfx === 'boolean') this.sfxOn = saved.sfx;
       }
     } catch { /* ignore unavailable or malformed storage */ }
-    audio.setMusicLevel(this.musicOn ? 1 : 0);
+    this.applyMusicLevel();
     audio.setSfxLevel(this.sfxOn ? 1 : 0);
     this.updateAudioLabels();
     this.updateDamageLabel();
@@ -382,7 +384,7 @@ export class Hud {
     $('#toggle-music').addEventListener('click', () => {
       audio.sfx('click');
       this.musicOn = !this.musicOn;
-      audio.setMusicLevel(this.musicOn ? 1 : 0);
+      this.applyMusicLevel();
       this.saveAudioPrefs();
       this.updateAudioLabels();
     });
@@ -1037,6 +1039,11 @@ export class Hud {
     return parts.join(' · ');
   }
 
+  /** Music on or off, and half as loud under the pause screen (levels are squared: 0.7 is -6 dB). */
+  private applyMusicLevel(): void {
+    audio.setMusicLevel(!this.musicOn ? 0 : this.musicPaused ? 0.7 : 1);
+  }
+
   private saveAudioPrefs(): void {
     try {
       localStorage.setItem('emberswarm.audio', JSON.stringify({ music: this.musicOn, sfx: this.sfxOn }));
@@ -1154,6 +1161,10 @@ export class Hud {
     }
 
     const pauseOpen = paused && w.state === 'playing';
+    if (pauseOpen !== this.musicPaused) {
+      this.musicPaused = pauseOpen;
+      this.applyMusicLevel();
+    }
     if (pauseOpen && this.pauseWasHidden) this.buildScreen(w);
     if (pauseOpen && this.devMode) this.syncPauseDevLabels();
     this.pauseWasHidden = !pauseOpen;

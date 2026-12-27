@@ -670,6 +670,7 @@ export class World {
   devSummonBoss(): void {
     this.directorEnabled = false;
     spawnBoss(this, this.px + 250, this.py);
+    this.events.banners.push(this.realm.bossBanner); // starts the boss music, as in a real run
   }
 
   // ---------------------------------------------------------------- player

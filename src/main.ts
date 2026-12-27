@@ -231,7 +231,7 @@ async function boot(): Promise<void> {
       wonRecorded = true;
       recordRealmCleared(world.realm.id);
     }
-    router.update(world);
+    router.update(world, running);
     renderer.render(world, paused || !running ? 0 : dt);
     hud.update(world, paused, speed);
     world.clearEvents();
@@ -283,6 +283,7 @@ async function boot(): Promise<void> {
           for (let k = 0; k < ranks; k++) applyUpgrade(world, id);
         }
         spawnBoss(world, world.px + 250, world.py);
+        world.events.banners.push(world.realm.bossBanner);
       },
     };
   }
