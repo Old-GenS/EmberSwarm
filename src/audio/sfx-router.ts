@@ -1,8 +1,11 @@
 // Translates the sim's per-frame events and run-state transitions into Toneweft sounds/cues.
 import type { World } from '../sim/world';
 import type { RunState } from '../sim/world';
-import type { GameAudio } from 'toneweft';
+import type { GameAudio } from 'toneweft/game';
 import type { ThemeId } from './audio';
+
+/** Seconds to fade between the menu song and a realm's music. */
+const SCREEN_FADE = 1.5;
 
 export class SfxRouter {
   private prevState: RunState | null = null;
@@ -17,15 +20,20 @@ export class SfxRouter {
     this.prevWorld = null;
   }
 
-  /** Call once per rendered frame after the sim steps and before world.clearEvents(). */
-  update(world: World): void {
-    const first = this.prevWorld === null;
+  /**
+   * Call once per rendered frame after the sim steps and before world.clearEvents(). `running` is false
+   * on the start screen, which has the menu song.
+   */
+  update(world: World, running: boolean): void {
+    if (!running) {
+      this.audio.playMusic('menu', false, { crossfade: SCREEN_FADE });
+      this.prevWorld = null; // the next run starts its realm's music
+      return;
+    }
     if (world !== this.prevWorld) {
-      // A new World object means a restart; the first update also cues the run theme.
-      if (!first) this.audio.playMusic(world.realm.music, false);
+      this.audio.playMusic(world.realm.music, false, { crossfade: SCREEN_FADE });
       this.prevState = null;
     }
-    if (first) this.audio.playMusic(world.realm.music, false);
 
     const ev = world.events;
     if (ev.shots > 0) this.audio.sfx('bolt');
@@ -51,8 +59,8 @@ export class SfxRouter {
     if (ev.telegraphs > 0) this.audio.sfx('telegraph');
     if (ev.charges > 0) this.audio.sfx('charge');
     if (ev.fuses > 0) this.audio.sfx('fuse');
-    // Lava vents erupt silently all over the Ashen Reach; their glow is the warning.
-    if (ev.hazardHits.length / 3 > ev.ventHits) this.audio.sfx('slam');
+    // Lava vents and roots erupt all run long, so they are silent; their glow is the warning.
+    if (ev.hazardHits.length / 3 > ev.quietHits) this.audio.sfx('slam');
     if (ev.chests > 0) this.audio.sfx('chest');
     if (ev.shrinesCharged > 0) this.audio.sfx('toll');
     // Charging: a climbing bell each half second while a shrine fills; resets when it drains.

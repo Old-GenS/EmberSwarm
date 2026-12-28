@@ -1,0 +1,20 @@
+{
+  "format": "toneweft-cue",
+  "version": 1,
+  "song": "2e07a8136b1dac00",
+  "preroll": 0.05,
+  "level": 1,
+  "layers": [
+    "base",
+    "boss"
+  ],
+  "intro": null,
+  "loop": {
+    "seconds": 91.42857142857143,
+    "files": {
+      "base": "ashen.loop.base.mp3",
+      "boss": "ashen.loop.boss.mp3"
+    }
+  },
+  "source": "5632a440e83dd7cb"
+}

@@ -58,15 +58,15 @@ function startAttack(w: World, i: number): void {
   const y = w.ey[i];
   if (kind === 'cleave') {
     const angle = Math.atan2(w.py - y, w.px - x);
-    w.addHazard('cone', x, y, CLEAVE.range, angle, CLEAVE.arc, CLEAVE.telegraph, CLEAVE.damage);
+    w.addHazard('cone', x, y, CLEAVE.range, angle, CLEAVE.arc, CLEAVE.telegraph, CLEAVE.damage, -1, true);
     w.bossMode = 'wind';
     w.bossTimer = CLEAVE.telegraph;
   } else if (kind === 'eruption') {
-    w.addHazard('circle', w.px, w.py, ERUPTION.r, 0, 0, ERUPTION.telegraph, ERUPTION.damage);
+    w.addHazard('circle', w.px, w.py, ERUPTION.r, 0, 0, ERUPTION.telegraph, ERUPTION.damage, -1, true);
     for (let k = 1; k < ERUPTION.count; k++) {
       const a = w.rng.next() * Math.PI * 2;
       const d = Math.sqrt(w.rng.next()) * ERUPTION.spread;
-      w.addHazard('circle', w.px + Math.cos(a) * d, w.py + Math.sin(a) * d, ERUPTION.r, 0, 0, ERUPTION.telegraph, ERUPTION.damage);
+      w.addHazard('circle', w.px + Math.cos(a) * d, w.py + Math.sin(a) * d, ERUPTION.r, 0, 0, ERUPTION.telegraph, ERUPTION.damage, -1, true);
     }
     w.bossMode = 'wind';
     w.bossTimer = ERUPTION.telegraph;
@@ -260,7 +260,7 @@ function startHeraldAttack(w: World, i: number): void {
     w.bossTimer = HERALD.spikes.telegraph;
   } else {
     // Frozen Tomb: three circles on the player's position, 0.6 s apart.
-    w.addHazard('circle', w.px, w.py, HERALD.tomb.radius, 0, 0, HERALD.tomb.telegraph, HERALD.tomb.damage);
+    w.addHazard('circle', w.px, w.py, HERALD.tomb.radius, 0, 0, HERALD.tomb.telegraph, HERALD.tomb.damage, -1, true);
     w.bossTombLeft = HERALD.tomb.count - 1;
     w.bossTombTimer = HERALD.tomb.gap;
     w.bossMode = 'wind';
@@ -288,7 +288,7 @@ function updateHerald(w: World, dt: number): void {
   if (w.bossTombLeft > 0) {
     w.bossTombTimer -= dt;
     if (w.bossTombTimer <= 0) {
-      w.addHazard('circle', w.px, w.py, HERALD.tomb.radius, 0, 0, HERALD.tomb.telegraph, HERALD.tomb.damage);
+      w.addHazard('circle', w.px, w.py, HERALD.tomb.radius, 0, 0, HERALD.tomb.telegraph, HERALD.tomb.damage, -1, true);
       w.bossTombLeft--;
       w.bossTombTimer = HERALD.tomb.gap;
     }

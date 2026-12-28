@@ -7,6 +7,7 @@ style: ambient
 key: D minor
 tempo: 72
 time: 4/4
+loop: 5-32
 
 # Embers of a dead kingdom: a sparse piano-like lead over a wide pad, no drums.
 # Bars 1-4 are the intro; bars 5-32 are the menu loop. Bar 32 turns on A7 back into bar 5.

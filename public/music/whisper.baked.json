@@ -1,0 +1,20 @@
+{
+  "format": "toneweft-cue",
+  "version": 1,
+  "song": "849073fd43764750",
+  "preroll": 0.05,
+  "level": 1,
+  "layers": [
+    "base",
+    "boss"
+  ],
+  "intro": null,
+  "loop": {
+    "seconds": 106.66666666666663,
+    "files": {
+      "base": "whisper.loop.base.mp3",
+      "boss": "whisper.loop.boss.mp3"
+    }
+  },
+  "source": "88e44102aabd6e04"
+}

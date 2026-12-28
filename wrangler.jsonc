@@ -1,0 +1,11 @@
+// Cloudflare: main deploys to https://emberswarm.ogsapps.cc, and every other branch gets a test page, linked
+// in its pull request. Branch builds fail without this file.
+{
+  "name": "emberswarm",
+  "compatibility_date": "2026-12-26",
+  "preview_urls": true,
+  // Branch builds need this block, even empty.
+  "previews": {},
+  // The same as main got before this file: an unknown address opens the game.
+  "assets": { "directory": "./dist", "not_found_handling": "single-page-application" }
+}
