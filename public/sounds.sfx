@@ -139,7 +139,8 @@ sfx spit
   limit voices=2 gap=0.08
 
 # The warning before a heavy blow: Toneweft's measured church bell, lowered to D3 and cut short. Two voices, so a
-# warning is never lost under the last one's ring.
+# warning is never lost under the last one's ring. The recording's strike
+# comes 50 ms into its ring; here it is at the start, and louder.
 sfx telegraph
   # Measured from a church bell: freesound.org/s/378799 by kgeshev, CC0
   tone sine 146.8 dur=1.70 vol=0.053 attack=0.001 verb=0.3
@@ -158,15 +159,15 @@ sfx telegraph
   tone sine 107.4 dur=1.09 vol=0.0079 attack=0.001
   tone sine 1659.7 dur=0.63 vol=0.0029 attack=0.001
   tone sine 949.3 dur=1.04 vol=0.0043 attack=0.001
-  band 124 0:-58 54:-37 146:-57 435:-73 472:-67 700:-83
-  band 176 0:-54 49:-37 147:-51 302:-65 700:-80
-  band 249 0:-34 38:-40 185:-58 202:-58 475:-66 643:-81 700:-84
-  band 352 0:-52 42:-40 235:-59 412:-64 700:-80
-  band 498 0:-67 51:-34 112:-72 597:-106 700:-104
-  band 704 0:-70 50:-43 347:-62 382:-65 488:-68 571:-92 700:-100
-  band 996 0:-59 44:-36 152:-58 228:-59 233:-73 332:-59 600:-104 700:-109
-  band 1408 0:-62 44:-45 262:-70 523:-81 700:-95
-  band 2817 0:-77 48:-58 176:-69 178:-67 197:-71 482:-83 700:-114
+  band 124 0:-28 92:-48 381:-64 418:-58 646:-83
+  band 176 0:-28 98:-42 253:-56 651:-80
+  band 249 0:-25 38:-31 185:-49 202:-49 475:-57 643:-72 700:-84
+  band 352 0:-31 193:-50 370:-55 658:-80
+  band 498 0:-25 61:-63 546:-97 649:-104
+  band 704 0:-34 297:-53 332:-56 438:-59 521:-83 650:-100
+  band 996 0:-27 108:-49 184:-50 189:-64 288:-50 556:-95 656:-109
+  band 1408 0:-36 218:-61 479:-72 656:-95
+  band 2817 0:-49 128:-60 130:-58 149:-62 434:-74 652:-114
   limit voices=2 gap=0.3
 
 sfx charge
