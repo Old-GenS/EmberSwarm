@@ -524,6 +524,10 @@ body.realm-frostveil #game::before {
   .hero-card img { width: 72px; height: 72px; }
   .hero-card { gap: 10px; padding: 8px 10px; }
 }
+/* Three cards side by side would be narrower than the longest names, so they stack: heroes first, realms on phones. */
+@media (max-width: 770px) {
+  #hero-cards { flex-direction: column; width: min(560px, 100%); }
+}
 @media (max-width: 600px) {
   #pause { padding: 16px; gap: 12px; }
   #build-panel { width: 100%; max-height: 62vh; padding: 12px; }
@@ -531,17 +535,11 @@ body.realm-frostveil #game::before {
 }
 @media (max-width: 540px) {
   #start { padding: 16px; }
-  #realm-cards { gap: 8px; }
-  .realm-card { padding: 8px 10px; }
-  .realm-name { font-size: 1rem; }
-  .realm-subtitle { font-size: 0.9rem; }
+  #start h1 { font-size: 2.1rem; }
+  #realm-cards { flex-direction: column; gap: 8px; }
   #hero-cards { gap: 8px; }
-  .hero-card { flex-direction: column; align-items: center; gap: 7px; padding: 8px 6px; text-align: center; }
-  .hero-card img { width: 72px; height: 72px; }
-  .hero-info { align-items: center; }
-  .hero-name { font-size: 1rem; }
-  .hero-title { font-size: 0.9rem; }
-  .hero-summary { font-size: 0.9rem; }
+  .realm-card { gap: 2px; padding: 8px 12px; }
+  .hero-card { gap: 12px; }
   #pact-cards { grid-template-columns: 1fr; }
   .pact-card { min-height: 0; }
 }
