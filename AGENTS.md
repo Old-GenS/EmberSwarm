@@ -387,8 +387,8 @@ local `~/code/toneweft`), installed from npm at an exact version in `package.jso
 features go to the Toneweft repo.
 
 - **Songs** (`.song`, one looping file per theme; boss parts on tracks marked `layer=boss`, faded in
-  with `audio.setIntensity(true)`). They play live after an edit and from baked files otherwise. Check with `npx toneweft check <dir>`,
-  `npx toneweft report <song>`, `npx toneweft balance <song>`; audition with
+  with `audio.setIntensity(true)`). They play live after an edit and from baked files otherwise. Check with `npx toneweft check <song>`
+  (notes, levels and loop, ending in a list of things to fix; `check <dir>` gives a quick line per song); audition with
   `npx toneweft audition <dir> --host` (Seam button for loop points, layer toggles, notes saved to
   `notes.md`).
 - **SFX** (`.sfx`, one block per sound, `tone`/`noise`/`notes` layers, `vary`, `limit`). Check
