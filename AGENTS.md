@@ -52,13 +52,11 @@ specific mechanics wholesale.
 
 - Level-up Skip is on **X**, never a movement key; choice screens ignore held keys and keys pressed
   in their first 0.3 s (holding S used to skip level-ups).
-- Sound effects stay **dark and quiet**, and are **one set in four groups** (`src/audio/sound-groups.ts`):
-  danger is clearest, rewards are musical, the player's attacks are one soft family well under danger, constant
-  sounds are barely there. The style is `boss`, `toll` and `chest`, which the owner loves (don't change them): soft
-  D minor notes, a sawtooth with `lowpass` and a short `hold`; no hiss, realistic crashes or recordings. A new event
-  first tries a sound that exists, or silence. `toll` always means a warning; a charged shrine plays `chest`.
-  Silent on purpose: Brimstone Bell (never give it a sound), enemy shots, Sun Ward blocks, chills, breaking ice
-  golems, lava vents, roots, and hits outside boss fights.
+- Sound effects stay **dark and quiet**: low bandpassed noise with a low sine body, no high-passed
+  hiss; new sounds sit well under `hit` (warnings a little louder than other new sounds).
+- **A full redesign of the sounds was rejected (#58):** the owner found it much worse, "almost comical", the
+  Pyromancer's shots most of all. It turned attacks into low sawtooth notes; what works for a rare `boss`, `toll` or
+  `chest` sounds silly several times a second. Leave the attack sounds as they are.
 - **Pacts give power, not just embers**: each pact pairs a burden with a power boon.
 - **Elites must be killable mid-run** so relics actually appear: 5× health, they hunt the player
   (minimum speed 95), the big-target multiplier applies to the boss only, and red/gold edge arrows
@@ -223,8 +221,7 @@ the Ashen Reach for her (see `docs/BALANCE.md`).
   runs the sim with the skilled bot and focused picks before the first frame, then hands control
   back. Bots, balance runs and normal play never read these keys.
 - `src/audio/` — `audio.ts` (Toneweft's `GameAudio` mixer with this game's settings; it finds songs and
-  sounds by address), `sfx-router.ts` (sim events and run-state transitions → sounds/cues; for half a second after a danger
-  sound, attacks and constant sounds play at half volume), `sound-groups.ts` (each sound's group). `public/sounds.sfx` is the
+  sounds by address), `sfx-router.ts` (sim events and run-state transitions → sounds/cues). `public/sounds.sfx` is the
   sound bank; `public/music/` has the Toneweft songs the game plays and their baked audio files; `music/` has
   songs for later realms and `music/CUES.md`, the cue sheet.
 - `tools/balance/` — the balance harness: `cli.ts` (argument parsing, worker pool, console
@@ -281,10 +278,6 @@ Commands:
   and `npm test` fail when they are out of date. Needs `ffmpeg` and a Chromium browser.
 - `npm run check:sfx`: `npx toneweft check public/sounds.sfx` plus the rendered SFX table (length, peak, loudness,
   repeat stacking); fails on clipping.
-- `npm run check:mix`: plays bot fights (three heroes, three realms, a boss) through the real `SfxRouter`, renders each
-  sound group offline with Ashen's music, and prints loudness by sound (also as a phone plays it) and by group, sounds
-  a second, and how far danger stands out over the rest. Fails when a group is out of its place or a sound has no
-  group. Run it after any change to a sound or to when one plays.
 - `npm run check:audio`: builds, then drives the game in headless Chromium and checks the running
   AudioContext, run/boss/death sounds and the play-rate cap via `window.__audio`; prints 5 lines.
 - `npm run check:perf`: builds, then headless Chromium scenarios (`desktop-bot`,

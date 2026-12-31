@@ -76,10 +76,10 @@ try {
   await page.waitForFunction(() => {
     const a = window.__audio;
     return a?.state === 'running' && a.theme === 'ashen'
-      && ['shot', 'kill', 'ember'].every((n) => (a.counts[n] ?? 0) >= 1);
+      && ['bolt', 'hit', 'kill', 'ember'].every((n) => (a.counts[n] ?? 0) >= 1);
   }, null, { timeout: 60000 }).catch(() => {});
   const run = await page.evaluate(() => ({ state: window.__audio?.state, theme: window.__audio?.theme, counts: window.__audio?.counts ?? {}, time: window.__game.world.time, audioTime: window.__audio?.ctx?.currentTime }));
-  const need = ['shot', 'kill', 'ember'];
+  const need = ['bolt', 'hit', 'kill', 'ember'];
   line(
     run.state === 'running' && run.theme === 'ashen' && need.every((n) => (run.counts[n] ?? 0) >= 1),
     'run sounds',
