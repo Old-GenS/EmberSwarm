@@ -280,7 +280,11 @@ export function bakeHazardCircle(): Texture {
 export function bakeMarkerCircle(): Texture {
   const S = 128;
   const [c, ctx] = canvas(S, S);
-  const r = S / 2;
+  drawMarkerCircle(ctx, S / 2);
+  return Texture.from(c);
+}
+
+function drawMarkerCircle(ctx: CanvasRenderingContext2D, r: number): void {
   ctx.beginPath();
   ctx.arc(r, r, r - 3, 0, Math.PI * 2);
   ctx.fillStyle = 'rgba(255,255,255,0.22)';
@@ -288,6 +292,29 @@ export function bakeMarkerCircle(): Texture {
   ctx.lineWidth = 3;
   ctx.strokeStyle = 'rgba(255,255,255,0.85)';
   ctx.stroke();
+}
+
+/** Brimstone Bell's landing circle: the marker circle with a bell in the middle, so the eye can tell whose it is. */
+export function bakeBellMarker(): Texture {
+  const S = 128;
+  const [c, ctx] = canvas(S, S);
+  drawMarkerCircle(ctx, S / 2);
+  ctx.translate(S / 2, S / 2);
+  ctx.fillStyle = '#ffffff';
+  // Body: a narrow crown flaring to a wide lip.
+  ctx.beginPath();
+  ctx.moveTo(-28, 19);
+  ctx.quadraticCurveTo(-18, 10, -17, -6);
+  ctx.quadraticCurveTo(-15, -25, 0, -25);
+  ctx.quadraticCurveTo(15, -25, 17, -6);
+  ctx.quadraticCurveTo(18, 10, 28, 19);
+  ctx.closePath();
+  ctx.fill();
+  // Loop on top and the clapper below.
+  ctx.beginPath();
+  ctx.arc(0, -29, 5, 0, Math.PI * 2);
+  ctx.arc(0, 26, 6.5, 0, Math.PI * 2);
+  ctx.fill();
   return Texture.from(c);
 }
 

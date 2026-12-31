@@ -27,6 +27,7 @@ import {
   bakeShade,
   loadTexture,
   bakeHazardCircle,
+  bakeBellMarker,
   bakeMarkerCircle,
   bakeHazardCone,
   bakeIceSheet,
@@ -548,8 +549,9 @@ export class Renderer {
       this.hazardSprites.push(s);
     }
     // Player-owned ground markers: dim gold so they never read as boss telegraphs.
+    const bellMarkerTex = bakeBellMarker();
     for (let i = 0; i < MAX_METEORS; i++) {
-      const m = new Sprite(this.markerTex);
+      const m = new Sprite(bellMarkerTex);
       m.anchor.set(0.5);
       m.tint = 0xffc860;
       m.alpha = 0.5;
