@@ -13,7 +13,10 @@ export class SfxRouter {
   /** Half-second steps of the most-charged shrine already sounded (0 = none). */
   private shrineStep = 0;
 
-  constructor(private audio: GameAudio<ThemeId>) {}
+  constructor(
+    private audio: GameAudio<ThemeId>,
+    private onScreen: (world: World, x: number, y: number) => boolean,
+  ) {}
 
   reset(): void {
     this.prevState = null;
@@ -53,7 +56,13 @@ export class SfxRouter {
     if (ev.wardBlocks > 0) this.audio.sfx('ward');
     if (ev.explosions.length > 0) this.audio.sfx('explode');
     if (ev.lances > 0) this.audio.sfx('lance');
-    // Brimstone Bell is silent, at the owner's request: its circle and burst show it.
+    // Brimstone Bell is heard when its meteors land in view, not when it calls them (the owner's choice).
+    for (let i = 0; i < ev.meteors.length; i += 3) {
+      if (this.onScreen(world, ev.meteors[i], ev.meteors[i + 1])) {
+        this.audio.sfx('meteor');
+        break;
+      }
+    }
     if (ev.enemyShots > 0) this.audio.sfx('spit');
     if (ev.telegraphs > 0) this.audio.sfx('telegraph');
     if (ev.charges > 0) this.audio.sfx('charge');
