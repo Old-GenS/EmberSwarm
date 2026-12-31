@@ -4,7 +4,8 @@
 // Levels are ear-weighted (BS.1770 K) as they leave the game's mixer. Fails when a group is out of its place.
 //   npm run check:mix
 import { execFile } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { availableParallelism } from 'node:os';
 import { fileURLToPath } from 'node:url';
@@ -21,14 +22,17 @@ const run = promisify(execFile);
 await build({ entryPoints: [`${ROOT}tools/mix/fights.ts`], bundle: true, platform: 'node', format: 'esm', outfile: `${CACHE}fights.mjs`, logLevel: 'warning' });
 const node = async (...args) => JSON.parse((await run(process.execPath, [`${CACHE}fights.mjs`, ...args], { maxBuffer: 1 << 28 })).stdout);
 const { count, groups } = await node();
-const fights = [];
-let next = 0;
+// The fights take half a minute, and only change with the game's code.
+const cached = `${CACHE}fights-${createHash('sha256').update(readFileSync(`${CACHE}fights.mjs`)).digest('hex').slice(0, 12)}.json`;
+const fights = existsSync(cached) ? JSON.parse(readFileSync(cached, 'utf8')) : [];
+let next = fights.length;
 await Promise.all(Array.from({ length: Math.min(4, availableParallelism()) }, async () => {
   while (next < count) {
     const i = next++;
     fights[i] = await node(String(i));
   }
 }));
+writeFileSync(cached, JSON.stringify(fights));
 
 // ------------------------------------------------------------- the sound of them
 const page = await build({
@@ -80,13 +84,23 @@ async function renderFights({ text, fights, groups }) {
     }
     return out;
   };
-  const render = async (names, plays, seconds) => {
+  const render = async (names, plays, seconds, phone = false) => {
     const ctx = new OfflineAudioContext(2, Math.ceil(seconds * RATE), RATE);
     const k = kWeighting(ctx);
     const bus = ctx.createGain();
     bus.gain.value = SFX_BUS;
     bus.connect(k.input);
-    k.output.connect(ctx.destination);
+    let out = k.output;
+    // A phone speaker plays next to nothing below 300 Hz.
+    if (phone) {
+      for (let i = 0; i < 2; i++) {
+        const cut = ctx.createBiquadFilter();
+        cut.type = 'highpass';
+        cut.frequency.value = 300;
+        out = out.connect(cut);
+      }
+    }
+    out.connect(ctx.destination);
     const sfx = new Sfx(ctx, { destination: bus, reverbSeconds: HALL });
     await sfx.load({ ...bank, sounds: bank.sounds.filter((s) => names.has(s.name)) });
     const played = plays.filter(([when, name, volume, pitch]) => names.has(name) && sfx.play(name, { when, volume, pitch }));
@@ -105,10 +119,8 @@ async function renderFights({ text, fights, groups }) {
   src.start();
   const music = powersOf(await ctx.startRendering());
 
-  const single = await Promise.all(bank.sounds.map(async (s) => ({
-    name: s.name,
-    power: Math.max(...(await render(new Set([s.name]), [[0, s.name, 1, 1]], s.length + 0.5)).powers),
-  })));
+  const loudest = async (s, phone) => Math.max(...(await render(new Set([s.name]), [[0, s.name, 1, 1]], s.length + 0.5, phone)).powers);
+  const single = await Promise.all(bank.sounds.map(async (s) => ({ name: s.name, power: await loudest(s, false), phone: await loudest(s, true) })));
   const kinds = [...new Set(Object.values(groups))];
   const mixes = await Promise.all(fights.map(async (fight) => {
     const stems = {};
@@ -135,10 +147,10 @@ const seconds = result.mixes.reduce((a, m) => a + m.seconds, 0);
 const counts = {};
 for (const m of result.mixes) for (const s of Object.values(m.stems)) for (const [, n] of s.played) counts[n] = (counts[n] ?? 0) + 1;
 console.log(`music: ${f1(db(mean(result.music)))} dB\n`);
-console.log('sound        group       loudest  a minute');
+console.log('sound        group       loudest  on a phone  a minute');
 const level = Object.fromEntries(result.single.map((s) => [s.name, db(s.power)]));
 for (const s of [...result.single].sort((a, b) => b.power - a.power)) {
-  console.log(`${s.name.padEnd(12)} ${(groups[s.name] ?? '?').padEnd(10)} ${f1(level[s.name])}  ${f1(((counts[s.name] ?? 0) * 60) / seconds)}`);
+  console.log(`${s.name.padEnd(12)} ${(groups[s.name] ?? '?').padEnd(10)} ${f1(level[s.name])}      ${f1(db(s.phone))}    ${f1(((counts[s.name] ?? 0) * 60) / seconds)}`);
 }
 
 console.log('\nfight                enemies  sounds/s  danger  reward  attack constant  danger over the rest: median, worst tenth');
@@ -150,6 +162,8 @@ for (const m of result.mixes) {
   const margins = [];
   for (const [when, name] of s.danger.played) {
     const from = Math.floor(when * 20);
+    // Cut off by the end of the fight.
+    if (when > m.seconds - 0.4) continue;
     const margin = db(Math.max(...s.danger.powers.slice(from, from + 6), 0)) - db(mean(rest.slice(from, from + 6)));
     margins.push(margin);
     (over[name] ??= []).push(margin);
@@ -161,6 +175,14 @@ for (const m of result.mixes) {
 console.log('\ndanger over everything else at that moment, all fights');
 for (const [name, xs] of Object.entries(over)) console.log(`${name.padEnd(12)} ${String(xs.length).padStart(4)} plays   median ${f1(quantile(xs, 0.5))} dB   worst tenth ${f1(quantile(xs, 0.1))} dB`);
 console.log(`\nsounds a second, all fights: ${mean(result.mixes.map((m) => m.rate)).toFixed(1)}`);
+
+// The groups in their places.
+const levels = (group) => result.known.filter((n) => groups[n] === group).map((n) => level[n]);
+if (Math.max(...levels('attack')) > level.hurt - 8) problems.push('an attack is less than 8 dB under hurt');
+if (Math.max(...levels('constant')) > level.hurt - 14) problems.push('a constant sound is less than 14 dB under hurt');
+if (Math.max(...levels('attack')) > level.levelup - 3) problems.push('an attack is less than 3 dB under levelup');
+if (Math.max(...result.known.map((n) => level[n])) > level.hurt + 0.05) problems.push('something is louder than hurt');
+for (const [name, xs] of Object.entries(over)) if (quantile(xs, 0.1) < 3) problems.push(`${name} gets lost in a fight`);
 
 for (const p of new Set(problems)) console.log(`FAIL ${p}`);
 process.exit(problems.length > 0 ? 1 : 0);

@@ -1,220 +1,143 @@
-# Emberswarm sound effects, played with Toneweft's Sfx (src/audio/audio.ts). Voiced for the dark
-# gothic score: D minor, bells, low registers, cathedral reverb on magic and stingers, dry combat
-# hits. Format: node_modules/toneweft/docs/sfx-format.md
+# EmberSwarm's sound effects, played with Toneweft (src/audio/audio.ts). One set in four groups
+# (src/audio/sound-groups.ts); src/audio/sfx-router.ts decides when each plays, and `npm run check:mix`
+# checks in simulated fights that danger is heard over the rest.
+#
+# Style, set by boss, toll and chest, which the owner loves: soft, dark notes in D minor, a sawtooth with its
+# brightness taken off (lowpass) and a short hold. No hiss, no realistic crashes, no recordings.
+# Brimstone Bell is silent, at the owner's request. So are enemy shots, blocks, chills and breaking ice golems.
+# Format: node_modules/toneweft/docs/sfx-format.md
 
-# Combat
-# Heard several times a second all run long: kept calm at the owner's request.
-sfx hit
-  noise bandpass 700>350 dur=0.09 vol=0.07 attack=0.004
-  tone triangle 140>75 dur=0.09 vol=0.085 verb=0.15
-  vary pitch=8 vol=15
-  limit voices=2 gap=0.25
+# ---- Danger: the clearest and loudest. The router turns the rest down for a moment under these.
 
-sfx bolt
-  noise bandpass 700>420 dur=0.15 vol=0.055
-  tone triangle 220>180 dur=0.12 vol=0.035 verb=0.1
-  vary pitch=5 vol=8
-  limit voices=2 gap=0.07
-
-sfx lance
-  noise bandpass 820>260 dur=0.25 vol=0.06 q=0.9 verb=0.15
-  tone triangle 150>75 dur=0.22 vol=0.04
-  limit voices=2 gap=0.1
-
-sfx slash
-  noise bandpass 1000>320 dur=0.13 vol=0.09 q=1.1
-  tone triangle 150>80 dur=0.1 vol=0.04
-  vary pitch=7 vol=10
-  limit voices=3 gap=0.04
-
-# Shadowblade Afterimage cuts and Crescent waves: soft, low and dark, under slash.
-sfx shade
-  noise bandpass 460>160 dur=0.18 vol=0.05 q=1.0 verb=0.1
-  tone sine 105>52 dur=0.2 vol=0.04 verb=0.2
-  limit voices=2 gap=0.12
-
-# Frostveil: an ice golem shattering (glassy, low, dark, under hit) and a chilled player tick.
-sfx shatter
-  noise bandpass 1500>320 dur=0.28 vol=0.06 q=1.4 verb=0.35
-  tone sine 210>70 dur=0.22 vol=0.03 verb=0.3
-  tone sine 330>120 dur=0.12 at=0.02 vol=0.012
-  vary pitch=5 vol=8
-  limit voices=2 gap=0.12
-
-sfx chill
-  noise lowpass 480>180 dur=0.3 vol=0.028 q=0.8 verb=0.25
-  tone sine 420>250 dur=0.3 vol=0.014 verb=0.3
-  limit voices=1 gap=0.5
-
-# Warden Sunsteel Cleave: a low heavy whoosh with a thud, quieter than hit.
-sfx cleave
-  noise bandpass 260>85 dur=0.28 vol=0.10 q=0.8 verb=0.1
-  tone sine 85>46 dur=0.24 vol=0.10 verb=0.15
-  noise lowpass 220>70 dur=0.12 at=0.02 vol=0.05
-  limit voices=2 gap=0.15
-
-# Sun Ward blocking a shot: a very soft low tick.
-sfx ward
-  noise lowpass 300>120 dur=0.06 vol=0.035
-  tone sine 150>105 dur=0.08 vol=0.022 verb=0.2
-  limit voices=1 gap=0.25
-
-sfx dash
-  noise bandpass 620>170 dur=0.2 vol=0.055 q=1.1
-  tone sine 70>36 dur=0.18 vol=0.055 verb=0.15
-  limit voices=1 gap=0.2
-
-# Heard several times a second all run long: kept calm at the owner's request.
-sfx kill
-  noise bandpass 640>240 dur=0.16 vol=0.08 attack=0.004
-  tone triangle 90>50 dur=0.12 vol=0.075
-  vary pitch=8 vol=15
-  limit voices=2 gap=0.2
-
-sfx ember
-  tone sine D5 dur=0.08 vol=0.035 verb=0.2
-  tone sine A5 dur=0.06 at=0.02 vol=0.018 verb=0.2
-  vary pitch=6
-  limit voices=3 gap=0.04
-
+# Two notes a half step apart, falling: nothing else in the set grates like this.
 sfx hurt
-  noise lowpass 400>120 dur=0.2 vol=0.27
-  tone sawtooth 110>45 dur=0.25 vol=0.25 verb=0.2
+  notes sawtooth D3 Eb3 step=0 dur=0.28 vol=0.115 hold=0.025 lowpass=1300>180 glide=0.84 verb=0.2
+  tone sine 110>45 dur=0.22 vol=0.13 verb=0.15
   limit voices=1 gap=0.2
 
-# Pyromancer Blaze: a short low whoosh-roar, dark and under hurt.
-sfx blaze
-  noise bandpass 200>900 dur=0.55 vol=0.09 q=0.8 verb=0.2
-  tone sine 70>48 dur=0.5 vol=0.06 verb=0.2
-  limit voices=1 gap=0.5
-
-# Low-health heartbeat: two soft low thumps, quiet enough to sit under every combat sound.
+# Low health. The sawtooth is what a phone speaker can play of it.
 sfx heartbeat
-  tone sine 70>45 dur=0.12 vol=0.10 verb=0.2
-  tone sine 66>42 dur=0.12 at=0.18 vol=0.07 verb=0.2
+  notes sawtooth D2 C2 step=0.19 dur=0.2 vol=0.065 hold=0.02 lowpass=520>120 glide=0.8 verb=0.2
+  notes sine D2 C2 step=0.19 dur=0.16 vol=0.06 glide=0.7 verb=0.2
   limit voices=1 gap=0.2
 
-sfx nova
-  tone sine 70>110 dur=0.35 vol=0.14 verb=0.3
-  noise bandpass 300>1200 dur=0.4 vol=0.08 q=1 verb=0.3
-  limit voices=1
-
-# Warden Wrath: a low boom, a little louder than nova but under hurt.
-sfx wrath
-  tone sine 60>35 dur=0.5 vol=0.15 verb=0.25
-  noise bandpass 220>70 dur=0.4 vol=0.083 q=0.9 verb=0.2
-  limit voices=1 gap=0.3
-
-sfx explode
-  noise lowpass 900>100 dur=0.25 vol=0.18
-  tone sine 90>40 dur=0.3 vol=0.16 verb=0.2
-  limit voices=3 gap=0.05
-
-sfx spit
-  noise bandpass 1800>900 dur=0.12 vol=0.07 q=2
-  tone triangle 300>180 dur=0.1 vol=0.03
-  vary pitch=6 vol=8
-  limit voices=2 gap=0.08
-
+# The boss is about to strike: two notes that climb a half step and stop there.
 sfx telegraph
-  tone sine D4 dur=0.8 vol=0.13 verb=0.5
-  tone sine 807.1 dur=0.6 vol=0.044 verb=0.5
-  tone sine 1580 dur=0.4 vol=0.02 verb=0.5
+  notes sawtooth A3 Bb3 step=0.13 dur=0.55 vol=0.11 hold=0.06 lowpass=1300>240 verb=0.5
+  tone sine D3 dur=0.6 vol=0.06 hold=0.08 verb=0.5
   limit voices=1 gap=0.3
 
-sfx charge
-  noise bandpass 180>620 dur=0.35 vol=0.085 q=1.2
-  tone sine 46>72 dur=0.35 vol=0.07 verb=0.15
-  tone triangle 92>140 dur=0.3 vol=0.03
-  limit voices=2 gap=0.2
-
-sfx fuse
-  noise bandpass 700>380 dur=0.6 vol=0.07 q=1.6
-  noise lowpass 260 dur=0.55 vol=0.05
-  tone sine 52>40 dur=0.6 vol=0.07 verb=0.1
-  limit voices=2 gap=0.15
-
+# The strike lands.
 sfx slam
-  noise lowpass 500>90 dur=0.45 vol=0.20
-  tone sine 75>38 dur=0.5 vol=0.18 verb=0.2
-  noise highpass 1400>600 dur=0.3 at=0.06 vol=0.05
+  tone sawtooth D2 dur=0.45 vol=0.085 attack=0.005 hold=0.05 lowpass=700>90 verb=0.25
+  tone sine 82>38 dur=0.45 vol=0.10 attack=0.005 hold=0.04 verb=0.2
   limit voices=2 gap=0.1
 
+# A charger or a bomber winds up: one low note swelling upwards.
+sfx windup
+  tone sawtooth D3>F3 dur=0.45 vol=0.055 attack=0.1 hold=0.18 lowpass=350>1000 verb=0.25
+  tone sine D2>F2 dur=0.45 vol=0.045 attack=0.1 hold=0.18 verb=0.2
+  limit voices=1 gap=1
+
+# A wave, an elite or a change in the boss.
 sfx toll
   notes sawtooth D3 A2 step=0.28 dur=0.9 vol=0.14 hold=0.06 lowpass=700>140 verb=0.6
   tone sine D2 dur=1.1 vol=0.06 hold=0.1 verb=0.6
   limit voices=1
 
-# Shrine charge: one soft bell per half second, climbing D minor (quiet, under hit).
-sfx shrine1
-  tone sine D3 dur=0.4 vol=0.036 verb=0.5
-  tone sine 405.3 dur=0.2 vol=0.008 verb=0.5
-  limit voices=1
-
-sfx shrine2
-  tone sine F3 dur=0.4 vol=0.040 verb=0.5
-  tone sine 481.9 dur=0.2 vol=0.008 verb=0.5
-  limit voices=1
-
-sfx shrine3
-  tone sine G3 dur=0.4 vol=0.044 verb=0.5
-  tone sine 541.0 dur=0.2 vol=0.008 verb=0.5
-  limit voices=1
-
-sfx shrine4
-  tone sine A3 dur=0.4 vol=0.048 verb=0.5
-  tone sine 607.2 dur=0.2 vol=0.008 verb=0.5
-  limit voices=1
-
-sfx shrine5
-  tone sine C4 dur=0.4 vol=0.052 verb=0.5
-  tone sine 722.1 dur=0.2 vol=0.008 verb=0.5
-  limit voices=1
-
-sfx shrine6
-  tone sine D4 dur=0.4 vol=0.056 verb=0.5
-  tone sine 810.5 dur=0.2 vol=0.008 verb=0.5
-  limit voices=1
-
-sfx chest
-  notes sawtooth D4 F4 A4 step=0.04 dur=0.6 vol=0.072 lowpass=2600>300 verb=0.5
-  tone sine 2349.3 dur=0.35 at=0.15 vol=0.012 verb=0.5
-  limit voices=1
-
-# Stingers
+# The boss arrives.
 sfx boss
   tone sawtooth D2 dur=0.7 vol=0.075 attack=0.04 hold=0.25 lowpass=220>1300 q=2 verb=0.25
   tone sawtooth 74.2 dur=0.7 vol=0.075 attack=0.04 hold=0.25 lowpass=220>1300 q=2 verb=0.25
   tone sine 70>42 dur=0.45 vol=0.1 verb=0.2
   limit voices=1
 
-sfx victory
-  tone sine 146.83 dur=1.2 vol=0.10 verb=0.5
-  tone sine 405.25 dur=0.9 vol=0.045 verb=0.5
-  tone sine 792.9 dur=0.6 vol=0.025 verb=0.5
-  notes triangle D4 F4 A4 step=0.14 dur=0.35 vol=0.06 at=0.14 verb=0.5
-  notes triangle D4 F#4 A4 D5 step=0 dur=1.0 vol=0.06 at=0.5 attack=0.06 verb=0.5
-  limit voices=1
+# ---- Rewards: musical.
 
-sfx defeat
-  notes sine A3 F3 D3 step=0.25 dur=0.5 vol=0.08 glide=0.97 verb=0.5
-  tone sine D2 dur=1.3 vol=0.10 verb=0.5
-  noise lowpass 200>80 dur=1.2 vol=0.05 verb=0.5
+# A chest, or a charged shrine.
+sfx chest
+  notes sawtooth D4 F4 A4 step=0.04 dur=0.6 vol=0.072 lowpass=2600>300 verb=0.5
+  tone sine 2349.3 dur=0.35 at=0.15 vol=0.012 verb=0.5
   limit voices=1
 
 sfx levelup
-  notes triangle D4 F4 A4 D5 step=0.08 dur=0.35 vol=0.11 verb=0.4
-  tone sine 1621 dur=0.3 at=0.24 vol=0.032 verb=0.4
+  notes sawtooth D4 F4 A4 D5 step=0.08 dur=0.5 vol=0.075 hold=0.02 lowpass=2600>300 verb=0.45
+  tone sine D3 dur=0.6 vol=0.05 hold=0.1 verb=0.4
   limit voices=1
 
-# Interface
+# A shrine charging: the router climbs this D minor, a note each half second, up an octave.
+sfx shrine
+  tone sawtooth D3 dur=0.45 vol=0.036 hold=0.03 lowpass=1300>220 verb=0.5
+  tone sine D3 dur=0.45 vol=0.022 verb=0.5
+  limit voices=2
+
+sfx victory
+  notes sawtooth D3 A3 D4 F4 A4 step=0.14 dur=0.7 vol=0.055 hold=0.04 lowpass=2400>300 verb=0.5
+  notes sawtooth D3 A3 D4 step=0 at=0.75 dur=1.4 vol=0.036 attack=0.05 hold=0.35 lowpass=1300>220 verb=0.5
+  tone sine D2 at=0.75 dur=1.4 vol=0.055 attack=0.05 hold=0.3 verb=0.5
+  limit voices=1
+
+sfx defeat
+  notes sawtooth A3 F3 D3 step=0.28 dur=0.75 vol=0.07 hold=0.05 lowpass=1000>160 verb=0.5
+  tone sine D2 at=0.56 dur=1.1 vol=0.075 hold=0.1 verb=0.5
+  limit voices=1
+
+# ---- The player's attacks: one soft family of low D minor notes, well under danger.
+
+# Bolts and lances.
+sfx shot
+  tone sawtooth D3>C3 dur=0.16 vol=0.034 hold=0.01 lowpass=800>200 verb=0.1
+  tone sine D3>C3 dur=0.12 vol=0.02
+  vary pitch=2 vol=8
+  limit voices=2 gap=0.15
+
+# Every blade; the Warden's sword plays it lower.
+sfx swing
+  noise bandpass 620>230 dur=0.15 vol=0.05 attack=0.03 q=0.9
+  tone triangle A2>D2 dur=0.17 vol=0.05 attack=0.02 verb=0.1
+  vary pitch=4 vol=8
+  limit voices=2 gap=0.15
+
+# Explosions and novas: a soft low bloom.
+sfx burst
+  tone sawtooth D2 dur=0.32 vol=0.038 attack=0.02 hold=0.03 lowpass=480>90 verb=0.25
+  tone sine A2>D2 dur=0.3 vol=0.04 attack=0.015 verb=0.2
+  vary pitch=3 vol=10
+  limit voices=2 gap=0.25
+
+# A hero's own power: Blaze and Wrath.
+sfx surge
+  notes sawtooth D2 A2 D3 step=0.05 dur=0.6 vol=0.036 attack=0.02 hold=0.1 lowpass=1000>130 verb=0.3
+  limit voices=1 gap=0.5
+
+sfx dash
+  noise bandpass 460>160 dur=0.18 vol=0.045 attack=0.02 q=0.9
+  tone triangle D2>A2 dur=0.17 vol=0.04 attack=0.02 verb=0.15
+  limit voices=1 gap=0.2
+
+# ---- Constant: heard all run long, so barely there. Calm at the owner's request.
+
+# Only while a boss is alive, when there are few kills to hear.
+sfx hit
+  noise bandpass 700>350 dur=0.09 vol=0.04 attack=0.004
+  tone triangle 140>75 dur=0.09 vol=0.05 verb=0.15
+  vary pitch=8 vol=15
+  limit voices=2 gap=0.3
+
+sfx kill
+  noise bandpass 640>240 dur=0.16 vol=0.055 attack=0.004
+  tone triangle 90>50 dur=0.12 vol=0.055
+  vary pitch=8 vol=15
+  limit voices=2 gap=0.3
+
+sfx ember
+  tone sine D5 dur=0.08 vol=0.028 verb=0.2
+  tone sine A5 dur=0.06 at=0.02 vol=0.012 verb=0.2
+  limit voices=1 gap=0.35
+
+# ---- Menus
 sfx click
   tone triangle 420>380 dur=0.05 vol=0.06 verb=0.25
-  vary pitch=3
-  limit voices=2 gap=0.03
-
-sfx back
-  tone triangle 300>210 dur=0.07 vol=0.05 verb=0.25
   vary pitch=3
   limit voices=2 gap=0.03
 
