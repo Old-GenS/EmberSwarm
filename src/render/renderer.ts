@@ -252,11 +252,11 @@ export class Renderer {
     await this.app.init({
       resizeTo: window,
       background: realm.colors.ground,
-      resolution: Math.min(window.devicePixelRatio || 1, 2), // cap: phones at DPR 3 cost 2.25x the fill
+      // A full-window Retina canvas at 2 costs 1.8x the pixels of 1.5, and heats a laptop, for detail nobody sees in a fight.
+      resolution: Math.min(window.devicePixelRatio || 1, 1.5),
       autoDensity: true,
       antialias: false,
       preference: 'webgl',
-      powerPreference: 'high-performance',
     });
     parent.appendChild(this.app.canvas);
 
