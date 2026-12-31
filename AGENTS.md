@@ -55,6 +55,8 @@ specific mechanics wholesale.
 - Sound effects stay **dark and quiet**: low bandpassed noise with a low sine body, no high-passed
   hiss; the constant enemy `hit` is a background
   sound, quieter than `kill` and at most four a second (2026-12-31); warnings are a little louder than other sounds.
+  Toneweft's measured `explode` is a cannon: use only its bands below 170 Hz, or it sounds like gunfire. No `squash`:
+  it was heard as distortion.
 - **Pacts give power, not just embers**: each pact pairs a burden with a power boon.
 - **Elites must be killable mid-run** so relics actually appear: 5× health, they hunt the player
   (minimum speed 95), the big-target multiplier applies to the boss only, and red/gold edge arrows
