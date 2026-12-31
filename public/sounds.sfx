@@ -139,6 +139,12 @@ sfx fuse
   tone sine 52>40 dur=0.6 vol=0.07 verb=0.1
   limit voices=2 gap=0.15
 
+sfx bell
+  tone sine A3 dur=0.7 vol=0.034 verb=0.4
+  tone sine 607.2 dur=0.45 vol=0.012 verb=0.4
+  tone sine 1188 dur=0.25 vol=0.004 verb=0.4
+  limit voices=1 gap=0.5
+
 sfx slam
   noise lowpass 500>90 dur=0.45 vol=0.20
   tone sine 75>38 dur=0.5 vol=0.18 verb=0.2
