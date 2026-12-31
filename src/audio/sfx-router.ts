@@ -54,11 +54,11 @@ export class SfxRouter {
     if (ev.blazes > 0) this.audio.sfx('fire-whoosh', { volume: 0.5 });
     if (ev.novas.length > 0) this.audio.sfx('nova');
     if (ev.shades > 0) this.audio.sfx('shade');
-    if (ev.shatters > 0) this.audio.sfx('shatter');
+    if (ev.shatters > 0) this.audio.sfx('ice-crack', { volume: 0.35 });
     if (ev.chills > 0) this.audio.sfx('chill');
-    if (ev.cleaves > 0) this.audio.sfx('cleave');
+    if (ev.cleaves > 0) this.audio.sfx('heavy-swing', { volume: 0.8 });
     else if (ev.slashes.length > 0) this.audio.sfx('slash');
-    if (ev.wardBlocks > 0) this.audio.sfx('ward');
+    if (ev.wardBlocks > 0) this.audio.sfx('shield-hit', { volume: 0.25 });
     if (ev.explosions.length > 0) this.audio.sfx('explode');
     if (ev.lances > 0) this.audio.sfx('lance');
     // Brimstone Bell rings and lands only for meteors the player can see.
@@ -74,7 +74,7 @@ export class SfxRouter {
     if (ev.charges > 0) this.audio.sfx('charge');
     if (ev.fuses > 0) this.audio.sfx('fuse');
     // Lava vents and roots erupt all run long, so they are silent; their glow is the warning.
-    if (ev.hazardHits.length / 3 > ev.quietHits) this.audio.sfx('slam');
+    if (ev.hazardHits.length / 3 > ev.quietHits) this.audio.sfx('rock-crumble', { volume: 0.9 });
     if (ev.chests > 0) this.audio.sfx('chest');
     if (ev.shrinesCharged > 0) this.audio.sfx('toll');
     // Charging: a climbing bell each half second while a shrine fills; resets when it drains.
@@ -93,6 +93,7 @@ export class SfxRouter {
     }
     if (bossBanner) {
       this.audio.sfx('boss');
+      this.audio.sfx('thunder', { volume: 0.6 });
       this.audio.setIntensity(true);
     }
     if (otherBanner) this.audio.sfx('toll');

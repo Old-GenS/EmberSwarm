@@ -97,10 +97,10 @@ try {
   await page.waitForTimeout(6000);
   await page.waitForFunction(() => {
     const c = window.__audio?.counts ?? {};
-    return (c.telegraph ?? 0) >= 1 && (c.slam ?? 0) >= 1;
+    return (c.telegraph ?? 0) >= 1 && (c['rock-crumble'] ?? 0) >= 1;
   }, null, { timeout: 30000 }).catch(() => {});
   const bossCounts = await page.evaluate(() => window.__audio?.counts ?? {});
-  line((bossCounts.telegraph ?? 0) >= 1 && (bossCounts.slam ?? 0) >= 1, 'boss sounds', JSON.stringify({ telegraph: bossCounts.telegraph ?? 0, slam: bossCounts.slam ?? 0 }));
+  line((bossCounts.telegraph ?? 0) >= 1 && (bossCounts['rock-crumble'] ?? 0) >= 1, 'boss sounds', JSON.stringify({ telegraph: bossCounts.telegraph ?? 0, slam: bossCounts['rock-crumble'] ?? 0 }));
 
   // 4. Death stingers and the menu theme.
   await page.evaluate(() => {
