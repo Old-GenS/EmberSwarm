@@ -6,6 +6,16 @@ export interface UnitArt {
   flash: Texture; // white silhouette for hit flashes (no per-frame filters)
   anchorX: number; // feet position, 0..1
   aspect: number; // w / h
+  /** Painted attack poses (the bosses): `size` is the pose's height against the standing art. */
+  windup?: UnitPose;
+  strike?: UnitPose;
+}
+
+export interface UnitPose {
+  normal: Texture;
+  flash: Texture;
+  anchorX: number;
+  size: number;
 }
 
 interface ManifestEntry {
@@ -13,6 +23,16 @@ interface ManifestEntry {
   w: number;
   h: number;
   footX: number;
+  windup?: PoseEntry;
+  strike?: PoseEntry;
+}
+
+interface PoseEntry {
+  file: string;
+  w: number;
+  h: number;
+  footX: number;
+  size: number;
 }
 
 function canvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
@@ -51,20 +71,27 @@ function downscale(img: CanvasImageSource, sw: number, sh: number, th: number): 
   return out;
 }
 
+async function bakeUnit(m: { file: string; w: number; h: number; footX: number }, height: number) {
+  const img = await loadImage(`assets/units/${m.file}`);
+  const c = downscale(img, m.w, m.h, Math.min(m.h, height));
+  const [f, fctx] = canvas(c.width, c.height);
+  fctx.drawImage(c, 0, 0);
+  fctx.globalCompositeOperation = 'source-in';
+  fctx.fillStyle = '#fff4e0';
+  fctx.fillRect(0, 0, f.width, f.height);
+  return { normal: Texture.from(c), flash: Texture.from(f), anchorX: m.footX / m.w };
+}
+
 export async function loadUnits(ids: string[], pixelHeight: Record<string, number>): Promise<Record<string, UnitArt>> {
   const manifest: { units: Record<string, ManifestEntry> } = await (await fetch('assets/units/manifest.json')).json();
   const out: Record<string, UnitArt> = {};
+  const pose = async (m: PoseEntry | undefined, height: number) => m && { ...(await bakeUnit(m, height * m.size)), size: m.size };
   await Promise.all(
     ids.map(async (id) => {
       const m = manifest.units[id];
-      const img = await loadImage(`assets/units/${m.file}`);
-      const c = downscale(img, m.w, m.h, Math.min(m.h, pixelHeight[id]));
-      const [f, fctx] = canvas(c.width, c.height);
-      fctx.drawImage(c, 0, 0);
-      fctx.globalCompositeOperation = 'source-in';
-      fctx.fillStyle = '#fff4e0';
-      fctx.fillRect(0, 0, f.width, f.height);
-      out[id] = { normal: Texture.from(c), flash: Texture.from(f), anchorX: m.footX / m.w, aspect: m.w / m.h };
+      const height = pixelHeight[id];
+      const [art, windup, strike] = await Promise.all([bakeUnit(m, height), pose(m.windup, height), pose(m.strike, height)]);
+      out[id] = { ...art, aspect: m.w / m.h, windup, strike };
     }),
   );
   return out;
