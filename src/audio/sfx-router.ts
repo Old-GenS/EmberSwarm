@@ -61,7 +61,7 @@ export class SfxRouter {
     if (ev.wardBlocks > 0) this.audio.sfx('ward');
     if (ev.explosions.length > 0) this.audio.sfx('explode');
     if (ev.lances > 0) this.audio.sfx('lance');
-    // Brimstone Bell rings and lands only for meteors the player can see.
+    // Brimstone Bell's meteors fall and land out loud only where the player can see.
     if (ev.bells > 0 && this.seesMeteor(world)) this.audio.sfx('bell');
     for (let i = 0; i < ev.meteors.length; i += 3) {
       if (this.onScreen(world, ev.meteors[i], ev.meteors[i + 1])) {
