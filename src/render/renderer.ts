@@ -1,7 +1,7 @@
 // PixiJS renderer. Reads World state each frame and mirrors it onto pooled sprites
 // (one sprite per sim slot). It never mutates the sim.
 import { Application, BitmapFont, BitmapText, Container, Sprite, Texture, TilingSprite } from 'pixi.js';
-import { AFFIXES, AFFIX_ORDER, CHARGER, ENEMIES, HEROES, type HeroDef } from '../content/defs';
+import { AFFIXES, AFFIX_ORDER, BOMBER, CASTER, CHARGER, ENEMIES, HEROES, IMP_SPIT, ROOTER, type HeroDef } from '../content/defs';
 import type { RealmDef } from '../content/realms';
 import { BLOCKER_STYLES, ICE, SHRINE, THICKET, VENT } from '../content/objects';
 import { LANCE, orbitPositions, meteorRadius } from '../sim/weapons';
@@ -36,6 +36,7 @@ import {
   loadFx,
   loadUnits,
   type UnitArt,
+  type UnitPose,
 } from './bake';
 
 /** How much of the world is visible: half the screen diagonal shows this many world units. */
@@ -68,6 +69,9 @@ const DASH_GHOSTS = 4;
 const DASH_GHOST_INTERVAL = 0.04;
 const DASH_GHOST_LIFE = 0.2;
 const CHARGER_LINES = 64;
+/** Seconds an enemy takes to settle back after its strike; a boss holds the blow longer. */
+const STRIKE_TIME = 0.28;
+const BOSS_STRIKE_TIME = 0.5;
 const THICKET_SPRITES = 32;
 const BRAND_MARKS = 64;
 const DAMAGE_POOL = 40;
@@ -138,6 +142,13 @@ export class Renderer {
 
   private units!: Record<string, UnitArt>;
   private enemyArt: UnitArt[] = [];
+  /** Attack movement by enemy slot: 1 while it winds up, then the seconds left of its strike. */
+  private wasWinding = new Uint8Array(MAX_ENEMIES);
+  private strike = new Float32Array(MAX_ENEMIES);
+  /** Which way each attacker faced when it began: attacks don't turn to follow the player. */
+  private attackFace = new Int8Array(MAX_ENEMIES);
+  /** Length of the boss's current windup, read when it starts. */
+  private bossWindup = 0;
   private shadowTex!: Texture;
   private boltTex!: Texture;
   private shotTex!: Texture;
@@ -762,6 +773,81 @@ export class Renderer {
     for (const g of this.ghosts) g.sprite.texture = art.flash;
   }
 
+  /** How far through its windup an enemy is, 0 (not attacking) to 1 (about to strike). */
+  private windup(w: World, i: number): number {
+    if (i === w.bossSlot) {
+      if (w.bossMode !== 'wind') return (this.bossWindup = 0);
+      this.bossWindup = Math.max(this.bossWindup, w.bossTimer);
+      return Math.max(0.01, 1 - w.bossTimer / this.bossWindup);
+    }
+    const behaviour = ENEMIES[w.etype[i]].behaviour;
+    if (w.ewind[i] > 0) return 1 - w.ewind[i] / (behaviour === 'caster' ? CASTER : IMP_SPIT).windup || 0.01;
+    if (w.echarge[i] === 1) return 1 - w.echargeTimer[i] / CHARGER.telegraph || 0.01;
+    if (w.ebombFuse[i] && w.ehazard[i] >= 0) return 1 - w.hazards[w.ehazard[i]].telegraph / BOMBER.fuse || 0.01;
+    // A rooter's circle lands a telegraph after its cooldown restarts.
+    if (behaviour === 'rooter') {
+      const since = (ROOTER.interval - w.erootCd[i]) / ROOTER.telegraph;
+      if (since < 1) return since;
+    }
+    return 0;
+  }
+
+  /** Swap in a painted attack pose, at the same scale as the standing art. */
+  private usePose(s: Sprite, art: UnitArt, pose: UnitPose | undefined): boolean {
+    if (!pose) return false;
+    const k = (art.normal.height * pose.size) / pose.normal.height;
+    s.texture = s.texture === art.flash ? pose.flash : pose.normal;
+    s.anchor.set(pose.anchorX, 0.97);
+    s.scale.set(s.scale.x * k, s.scale.y * k);
+    return true;
+  }
+
+  /** Lean back and crouch while winding up, then lunge on the frame the attack lands. Transforms only. */
+  private attackPose(w: World, i: number, s: Sprite, art: UnitArt, dt: number): void {
+    const def = ENEMIES[w.etype[i]];
+    const boss = i === w.bossSlot;
+    const total = boss ? BOSS_STRIKE_TIME : STRIKE_TIME;
+    const wind = this.windup(w, i);
+    s.rotation = 0;
+    if (wind > 0) {
+      if (!this.wasWinding[i]) this.attackFace[i] = Math.sign(s.scale.x);
+      this.wasWinding[i] = 1;
+      this.strike[i] = 0;
+    } else if (this.wasWinding[i]) {
+      this.wasWinding[i] = 0;
+      this.strike[i] = total;
+    }
+    if (w.echarge[i] === 2) this.strike[i] = total; // a charger holds its lunge for the whole dash
+    if (wind <= 0 && this.strike[i] <= 0) return;
+    const face = this.attackFace[i] || 1;
+    s.scale.x = Math.abs(s.scale.x) * face;
+    if (wind > 0) {
+      if (def.behaviour === 'bomber') {
+        // A lit bomber swells and shivers instead: it is about to burst.
+        s.scale.x *= 1 + 0.35 * wind;
+        s.scale.y *= 1 + 0.35 * wind;
+        s.position.x += Math.sin(this.clock * 70) * 1.5 * wind;
+        return;
+      }
+      const e = 1 - (1 - wind) * (1 - wind);
+      // A painted pose already leans, so it only sinks a little further.
+      const painted = this.usePose(s, art, art.windup);
+      s.rotation = (painted ? -0.06 : -0.2) * e * face;
+      s.scale.x *= 1 + 0.1 * e;
+      s.scale.y *= 1 - 0.12 * e;
+      s.position.x -= def.height * 0.1 * e * face;
+      if (boss && wind > 0.6) s.position.x += Math.sin(this.clock * 60) * 1.5;
+      return;
+    }
+    const p = Math.min(1, (this.strike[i] / total) * 1.4); // held at full reach, then eased back
+    const k = p * p * (3 - 2 * p);
+    this.strike[i] = Math.max(0, this.strike[i] - dt);
+    s.rotation = (this.usePose(s, art, art.strike) ? 0.05 : 0.26) * k * face;
+    s.scale.x *= 1 + 0.12 * k;
+    s.scale.y *= 1 + 0.05 * k;
+    s.position.x += def.height * 0.16 * k * face;
+  }
+
   render(w: World, dt: number): void {
     this.clock += dt;
     const t = this.clock;
@@ -995,6 +1081,8 @@ export class Renderer {
       if (!w.ealive[i] || Math.abs(w.ex[i] - camX) > hw || Math.abs(w.ey[i] - camY) > hh) {
         s.visible = false;
         shd.visible = false;
+        this.wasWinding[i] = 0;
+        this.strike[i] = 0;
         continue;
       }
       const type = w.etype[i];
@@ -1018,6 +1106,7 @@ export class Renderer {
       const face = w.px < w.ex[i] ? -1 : 1;
       s.scale.set(base * (1 - bob * 0.5) * face, base * (1 + bob));
       s.position.set(w.ex[i], w.ey[i]);
+      this.attackPose(w, i, s, art, dt);
       s.zIndex = w.ey[i];
       shd.position.set(w.ex[i], w.ey[i]);
       shd.scale.set((def.radius * (elite ? 1.35 : 1) * 2.4) / 64);

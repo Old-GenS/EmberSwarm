@@ -95,13 +95,41 @@
       "file": "molten-warden.webp",
       "w": 457,
       "h": 640,
-      "footX": 103
+      "footX": 103,
+      "windup": {
+        "file": "molten-warden-windup.webp",
+        "w": 433,
+        "h": 640,
+        "footX": 241,
+        "size": 1.5
+      },
+      "strike": {
+        "file": "molten-warden-strike.webp",
+        "w": 774,
+        "h": 640,
+        "footX": 370,
+        "size": 1.056
+      }
     },
     "pale-stag": {
       "file": "pale-stag.webp",
       "w": 602,
       "h": 640,
-      "footX": 253
+      "footX": 253,
+      "windup": {
+        "file": "pale-stag-windup.webp",
+        "w": 530,
+        "h": 640,
+        "footX": 283,
+        "size": 1.394
+      },
+      "strike": {
+        "file": "pale-stag-strike.webp",
+        "w": 831,
+        "h": 640,
+        "footX": 384,
+        "size": 1.066
+      }
     },
     "pyromancer": {
       "file": "pyromancer.webp",
@@ -161,7 +189,21 @@
       "file": "winters-herald.webp",
       "w": 583,
       "h": 640,
-      "footX": 292
+      "footX": 292,
+      "strike": {
+        "file": "winters-herald-strike.webp",
+        "w": 663,
+        "h": 640,
+        "footX": 276,
+        "size": 1.228
+      },
+      "windup": {
+        "file": "winters-herald-windup.webp",
+        "w": 484,
+        "h": 640,
+        "footX": 243,
+        "size": 1.325
+      }
     }
   }
 }

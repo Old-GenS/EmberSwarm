@@ -71,7 +71,7 @@ function startAttack(w: World, i: number): void {
     w.bossMode = 'wind';
     w.bossTimer = ERUPTION.telegraph;
   } else {
-    w.addHazard('circle', x, y, FURNACE.r, 0, 0, FURNACE.telegraph, 0);
+    w.addHazard('circle', x, y, FURNACE.r, 0, 0, FURNACE.telegraph, 0, -1, true);
     w.bossMode = 'wind';
     w.bossTimer = FURNACE.telegraph;
   }
@@ -247,7 +247,7 @@ function startHeraldAttack(w: World, i: number): void {
     // A cone telegraph, then a fan of nine shots along it.
     const angle = Math.atan2(w.py - y, w.px - x);
     w.bossAimAngle = angle;
-    w.addHazard('cone', x, y, HERALD.fan.range, angle, HERALD.fan.arc, HERALD.fan.telegraph, 0);
+    w.addHazard('cone', x, y, HERALD.fan.range, angle, HERALD.fan.arc, HERALD.fan.telegraph, 0, -1, true);
     w.bossMode = 'wind';
     w.bossTimer = HERALD.fan.telegraph;
   } else if (kind === 'spikes') {

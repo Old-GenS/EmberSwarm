@@ -180,6 +180,9 @@ the Ashen Reach for her (see `docs/BALANCE.md`).
   hit-flash silhouettes, shadows, orbs, gem, ring, enemy shot, hazard circle/cone, the Frostveil's
   glassy ice sheet, tileable ground);
   `renderer.ts` mirrors sim slots onto pooled sprites each frame (transforms and texture swaps only)
+  including attack movement (`attackPose`: every enemy leans back through its windup and lunges on the frame the
+  attack lands; the three bosses swap to painted `windup`/`strike` art listed in `units/manifest.json`, made with
+  Krea 2 Turbo using the standing art as style reference at 0.8, then `remove_background`),
   including orbit embers (violet blade-stretched under Eclipse), Crescent waves, novas, slash arcs, telegraphs, boss, bright relic chests, off-screen edge
   arrows for chests (gold) and live elites (red), charger lines, enemy ground patches, elite affix
   glows/warding auras, the Pyromancer's Blaze glow and Cinder Brand marks, hero mounts (`MOUNTS`:
