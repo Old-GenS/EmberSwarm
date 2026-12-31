@@ -110,13 +110,6 @@ sfx explode
   tone sine 90>40 dur=0.3 vol=0.16 verb=0.2
   limit voices=3 gap=0.05
 
-# Brimstone Bell's meteors landing: the chest's soft pluck, as two low notes falling. Not a realistic impact, at the
-# owner's request.
-sfx meteor
-  notes sawtooth A3 D3 step=0.07 dur=0.4 vol=0.085 lowpass=1500>240 verb=0.35
-  tone sine D2 dur=0.4 at=0.07 vol=0.05 verb=0.2
-  limit voices=1 gap=0.2
-
 sfx spit
   noise bandpass 1800>900 dur=0.12 vol=0.07 q=2
   tone triangle 300>180 dur=0.1 vol=0.03

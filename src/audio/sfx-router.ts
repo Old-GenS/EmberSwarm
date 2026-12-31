@@ -56,10 +56,10 @@ export class SfxRouter {
     if (ev.wardBlocks > 0) this.audio.sfx('ward');
     if (ev.explosions.length > 0) this.audio.sfx('explode');
     if (ev.lances > 0) this.audio.sfx('lance');
-    // Brimstone Bell is heard when its meteors land in view, not when it calls them (the owner's choice).
+    // Brimstone Bell's meteors land with the plain `kill` sound, in view only: they need none of their own.
     for (let i = 0; i < ev.meteors.length; i += 3) {
       if (this.onScreen(world, ev.meteors[i], ev.meteors[i + 1])) {
-        this.audio.sfx('meteor');
+        this.audio.sfx('kill');
         break;
       }
     }
