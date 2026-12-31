@@ -2295,7 +2295,7 @@ function devTools(): string | null {
   return null;
 }
 
-/** The warning bell and the slam are for big, rare attacks: twice an everyday attack rang them all run long. */
+/** The warning bell is for bosses alone, and the slam for rare attacks: three times an everyday attack rang all run long. */
 function warningBell(): string | null {
   for (const realm of REALMS) {
     const w = new World(5, 'pyromancer', [], realm.id);
@@ -2310,7 +2310,7 @@ function warningBell(): string | null {
       if (w.events.hazardHits.length / 3 > w.events.quietHits) slams++;
       w.clearEvents();
     }
-    if (bells > 40 || slams > 40) return `${realm.id} rings the bell ${bells} times and slams ${slams} times before the boss`;
+    if (bells > 0 || slams > 40) return `${realm.id} rings the bell ${bells} times and slams ${slams} times before the boss`;
   }
   return null;
 }

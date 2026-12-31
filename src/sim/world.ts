@@ -1292,7 +1292,7 @@ export class World {
       } else if (behaviour === 'bomber') {
         if (this.ebombFuse[i]) continue; // planted: waits for the fuse to burn down
         if (d <= BOMBER.range) {
-          const h = this.addHazard('circle', this.ex[i], this.ey[i], BOMBER.radius, 0, 0, BOMBER.fuse, BOMBER.damage, i, true);
+          const h = this.addHazard('circle', this.ex[i], this.ey[i], BOMBER.radius, 0, 0, BOMBER.fuse, BOMBER.damage, i);
           if (h >= 0) {
             this.ebombFuse[i] = 1;
             this.ehazard[i] = h;
