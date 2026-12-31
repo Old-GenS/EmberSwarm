@@ -140,13 +140,6 @@ sfx fuse
   tone sine 52>40 dur=0.6 vol=0.07 verb=0.1
   limit voices=2 gap=0.15
 
-# Brimstone Bell calling its meteors: a dark fall into the `meteor` impact half a second later. Not a ring, at the
-# owner's request.
-sfx bell
-  tone sawtooth 165>62 dur=0.55 vol=0.035 attack=0.06 hold=0.12 lowpass=750>140 verb=0.3
-  noise bandpass 620>190 dur=0.5 vol=0.03 attack=0.08 hold=0.1 q=0.9 verb=0.2
-  limit voices=1 gap=0.5
-
 sfx slam
   noise lowpass 500>90 dur=0.45 vol=0.20
   tone sine 75>38 dur=0.5 vol=0.18 verb=0.2

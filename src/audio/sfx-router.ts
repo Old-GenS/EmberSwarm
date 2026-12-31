@@ -18,11 +18,6 @@ export class SfxRouter {
     private onScreen: (world: World, x: number, y: number) => boolean,
   ) {}
 
-  /** Whether any meteor now falling will land in view. */
-  private seesMeteor(world: World): boolean {
-    return world.malive.some((alive, i) => alive === 1 && this.onScreen(world, world.mx[i], world.my[i]));
-  }
-
   reset(): void {
     this.prevState = null;
     this.prevWorld = null;
@@ -61,8 +56,7 @@ export class SfxRouter {
     if (ev.wardBlocks > 0) this.audio.sfx('ward');
     if (ev.explosions.length > 0) this.audio.sfx('explode');
     if (ev.lances > 0) this.audio.sfx('lance');
-    // Brimstone Bell's meteors fall and land out loud only where the player can see.
-    if (ev.bells > 0 && this.seesMeteor(world)) this.audio.sfx('bell');
+    // Brimstone Bell is heard when its meteors land in view, not when it calls them (the owner's choice).
     for (let i = 0; i < ev.meteors.length; i += 3) {
       if (this.onScreen(world, ev.meteors[i], ev.meteors[i + 1])) {
         this.audio.sfx('meteor');
