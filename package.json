@@ -26,6 +26,6 @@
   },
   "dependencies": {
     "pixi.js": "8.23.0",
-    "toneweft": "0.12.0"
+    "toneweft": "0.12.1"
   }
 }
