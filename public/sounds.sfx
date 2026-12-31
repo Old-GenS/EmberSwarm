@@ -118,12 +118,12 @@ sfx dash
   tone sine 70>36 dur=0.18 vol=0.055 verb=0.15
   limit voices=1 gap=0.2
 
+# Kills come up to three a second: softer than most, a step above `hit`, with no hiss for small speakers to pick out.
 sfx kill
-  noise bandpass 700>250 dur=0.18 vol=0.09
-  tone triangle 90>50 dur=0.12 vol=0.10
-  noise highpass 1200>700 dur=0.12 at=0.04 vol=0.04
-  vary pitch=5 vol=8
-  limit voices=3 gap=0.05
+  noise bandpass 640>240 dur=0.16 vol=0.08 attack=0.004
+  tone triangle 90>50 dur=0.12 vol=0.075
+  vary pitch=8 vol=15
+  limit voices=2 gap=0.2
 
 sfx ember
   tone sine D5 dur=0.08 vol=0.035 verb=0.2
