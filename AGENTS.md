@@ -194,7 +194,7 @@ the Ashen Reach for her (see `docs/BALANCE.md`).
   brightens through the telegraph and flashes on eruption). The Frostveil draws 160 larger, faster
   snowflakes under the units at up to alpha 0.6. The hero tints pale blue while chilled. Brimstone Bell meteors use a dedicated
   falling gold meteor with a trail and an impact burst that the effects budget never fades, and a gold landing circle with a
-  bell in it; only the impact makes a sound.
+  bell in it; the weapon makes no sound.
   Ember tiers by value (small ember, gold, glowing white-hot), enemy shots drawn above player fx
   with a dark rim, an effects budget that fades/shrinks player fx above 40 visible, and pooled
   `BitmapText` damage numbers (Off / Big targets / All, set on the Build screen or `?dmg=`).

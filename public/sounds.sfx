@@ -110,12 +110,6 @@ sfx explode
   tone sine 90>40 dur=0.3 vol=0.16 verb=0.2
   limit voices=3 gap=0.05
 
-sfx meteor
-  noise lowpass 520>90 dur=0.3 vol=0.08
-  tone sine 80>36 dur=0.3 vol=0.08 verb=0.15
-  noise bandpass 700>300 dur=0.18 at=0.08 vol=0.03 q=1
-  limit voices=3 gap=0.06
-
 sfx spit
   noise bandpass 1800>900 dur=0.12 vol=0.07 q=2
   tone triangle 300>180 dur=0.1 vol=0.03
