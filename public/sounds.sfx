@@ -3,11 +3,12 @@
 # hits. Format: node_modules/toneweft/docs/sfx-format.md
 
 # Combat
+# Heard several times a second all run long: kept calm at the owner's request.
 sfx hit
-  noise bandpass 900>450 dur=0.1 vol=0.16
-  tone triangle 160>80 dur=0.1 vol=0.16 verb=0.25
-  vary pitch=6 vol=10
-  limit voices=4 gap=0.03
+  noise bandpass 700>350 dur=0.09 vol=0.07 attack=0.004
+  tone triangle 140>75 dur=0.09 vol=0.085 verb=0.15
+  vary pitch=8 vol=15
+  limit voices=2 gap=0.25
 
 sfx bolt
   noise bandpass 700>420 dur=0.15 vol=0.055
@@ -63,12 +64,12 @@ sfx dash
   tone sine 70>36 dur=0.18 vol=0.055 verb=0.15
   limit voices=1 gap=0.2
 
+# Heard several times a second all run long: kept calm at the owner's request.
 sfx kill
-  noise bandpass 700>250 dur=0.18 vol=0.09
-  tone triangle 90>50 dur=0.12 vol=0.10
-  noise highpass 1200>700 dur=0.12 at=0.04 vol=0.04
-  vary pitch=5 vol=8
-  limit voices=3 gap=0.05
+  noise bandpass 640>240 dur=0.16 vol=0.08 attack=0.004
+  tone triangle 90>50 dur=0.12 vol=0.075
+  vary pitch=8 vol=15
+  limit voices=2 gap=0.2
 
 sfx ember
   tone sine D5 dur=0.08 vol=0.035 verb=0.2
