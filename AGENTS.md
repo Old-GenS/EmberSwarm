@@ -53,7 +53,8 @@ specific mechanics wholesale.
 - Level-up Skip is on **X**, never a movement key; choice screens ignore held keys and keys pressed
   in their first 0.3 s (holding S used to skip level-ups).
 - Sound effects stay **dark and quiet**: low bandpassed noise with a low sine body, no high-passed
-  hiss; new sounds sit well under `hit` (warnings a little louder than other new sounds).
+  hiss; the constant enemy `hit` is a background
+  sound, quieter than `kill` and at most four a second (2026-12-31); warnings are a little louder than other sounds.
 - **Pacts give power, not just embers**: each pact pairs a burden with a power boon.
 - **Elites must be killable mid-run** so relics actually appear: 5× health, they hunt the player
   (minimum speed 95), the big-target multiplier applies to the boss only, and red/gold edge arrows
