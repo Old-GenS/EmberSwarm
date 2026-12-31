@@ -112,7 +112,7 @@ async function boot(): Promise<void> {
     return w;
   }
 
-  const router = new SfxRouter(audio, (w, x, y) => renderer.isOnScreen(w, x, y));
+  const router = new SfxRouter(audio);
   let hud: Hud;
   hud = new Hud(
     (i) => world.choose(i),

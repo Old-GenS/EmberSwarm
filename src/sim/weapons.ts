@@ -382,7 +382,7 @@ function fireBell(w: World): void {
     if (dx * dx + dy * dy <= range2) candidates.push(i);
   }
   const n = Math.min(meteorCount(w), candidates.length);
-  if (n > 0) w.events.bells++; // no foe in reach, no ring
+  if (n > 0) w.events.bells++; // no foe in reach, no meteor
   for (let k = 0; k < n; k++) {
     const pick = k + w.rng.int(candidates.length - k);
     const tmp = candidates[k];
