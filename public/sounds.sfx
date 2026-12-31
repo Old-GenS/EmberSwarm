@@ -110,11 +110,11 @@ sfx explode
   tone sine 90>40 dur=0.3 vol=0.16 verb=0.2
   limit voices=3 gap=0.05
 
-# Brimstone Bell's only sound, as loud as explode. Its body sits above 150 Hz so phone and laptop speakers play it.
+# Brimstone Bell's only sound, a little under explode. Its body sits above 150 Hz so phone and laptop speakers play it.
 sfx meteor
-  noise bandpass 700>220 dur=0.34 vol=0.2 hold=0.02 q=0.8
-  tone sawtooth 165>62 dur=0.36 vol=0.11 attack=0.004 hold=0.04 lowpass=1100>220 verb=0.2
-  tone sine 80>36 dur=0.32 vol=0.06 hold=0.02 verb=0.15
+  noise bandpass 700>220 dur=0.34 vol=0.13 hold=0.02 q=0.8
+  tone sawtooth 165>62 dur=0.36 vol=0.07 attack=0.004 hold=0.04 lowpass=1100>220 verb=0.2
+  tone sine 80>36 dur=0.32 vol=0.04 hold=0.02 verb=0.15
   limit voices=3 gap=0.06
 
 sfx spit
