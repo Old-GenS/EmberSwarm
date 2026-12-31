@@ -51,7 +51,7 @@ export class SfxRouter {
     if (ev.playerHurt > 0) this.audio.sfx('hurt');
     if (ev.dashes > 0) this.audio.sfx('dash');
     if (ev.wraths > 0) this.audio.sfx('wrath');
-    if (ev.blazes > 0) this.audio.sfx('blaze');
+    if (ev.blazes > 0) this.audio.sfx('fire-whoosh', { volume: 0.5 });
     if (ev.novas.length > 0) this.audio.sfx('nova');
     if (ev.shades > 0) this.audio.sfx('shade');
     if (ev.shatters > 0) this.audio.sfx('shatter');
