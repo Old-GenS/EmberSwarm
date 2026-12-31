@@ -1172,12 +1172,13 @@ export class Hud {
     $('#pause-btn').hidden = w.state !== 'playing';
     this.dashBtn.hidden = paused || w.state !== 'playing';
 
-    // Dash refill ring and one pip per charge. Only touch the DOM when a value changes.
+    // Dash refill ring and one bar per charge; the next charge's bar fills as it refills. Only touch the DOM when a value changes.
     const dashProgress = Math.max(0, Math.min(1, w.dashCooldown / (DASH.cooldown * w.dashCooldownMul)));
     const rounded = Math.round(dashProgress * 100) / 100;
     if (rounded !== this.lastDashProgress) {
       this.lastDashProgress = rounded;
       this.dashBtn.style.setProperty('--dash-progress', `${rounded}`);
+      this.dashPip.style.setProperty('--dash-progress', `${rounded}`);
     }
     if (w.dashChargesMax !== this.lastDashChargesMax) {
       this.lastDashChargesMax = w.dashChargesMax;
@@ -1200,8 +1201,10 @@ export class Hud {
     }
     if (w.dashCharges !== this.lastDashCharges) {
       this.lastDashCharges = w.dashCharges;
+      this.dashBtn.classList.toggle('empty', w.dashCharges === 0);
       for (let i = 0; i < this.dashPip.children.length; i++) {
         this.dashPip.children[i].classList.toggle('ready', i < w.dashCharges);
+        this.dashPip.children[i].classList.toggle('charging', i === w.dashCharges);
       }
       for (let i = 0; i < this.dashDots.children.length; i++) {
         this.dashDots.children[i].classList.toggle('ready', i < w.dashCharges);
