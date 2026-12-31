@@ -1292,7 +1292,7 @@ export class World {
       } else if (behaviour === 'bomber') {
         if (this.ebombFuse[i]) continue; // planted: waits for the fuse to burn down
         if (d <= BOMBER.range) {
-          const h = this.addHazard('circle', this.ex[i], this.ey[i], BOMBER.radius, 0, 0, BOMBER.fuse, BOMBER.damage, i, true);
+          const h = this.addHazard('circle', this.ex[i], this.ey[i], BOMBER.radius, 0, 0, BOMBER.fuse, BOMBER.damage, i);
           if (h >= 0) {
             this.ebombFuse[i] = 1;
             this.ehazard[i] = h;
@@ -1898,8 +1898,8 @@ export class World {
   // ---------------------------------------------------------------- hazards
 
   /**
-   * Starts a telegraphed hazard. `warn` rings the warning bell, for rare, big attacks: bosses and
-   * bombers. It is off by default, because attacks that come all run long (lava vents, roots) rang it
+   * Starts a telegraphed hazard. `warn` rings the warning bell, for bosses
+   * alone. It is off by default, because attacks that come all run long (lava vents, roots) rang it
    * without a pause; their glowing circle is their warning. Those also set `quiet` on the hazard, so
    * their eruptions make no sound either.
    */

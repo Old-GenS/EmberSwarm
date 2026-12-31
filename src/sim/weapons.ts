@@ -373,7 +373,6 @@ function fireLance(w: World): void {
 /** Ring a bell and call meteors down on distinct nearby foes. */
 function fireBell(w: World): void {
   if ((w.ranks['brimstone-bell'] ?? 0) <= 0) return;
-  w.events.bells++;
   const candidates: number[] = [];
   const range2 = BELL.range * BELL.range;
   for (let k = 0; k < w.aliveList.length; k++) {
@@ -383,6 +382,7 @@ function fireBell(w: World): void {
     if (dx * dx + dy * dy <= range2) candidates.push(i);
   }
   const n = Math.min(meteorCount(w), candidates.length);
+  if (n > 0) w.events.bells++; // no foe in reach, no ring
   for (let k = 0; k < n; k++) {
     const pick = k + w.rng.int(candidates.length - k);
     const tmp = candidates[k];

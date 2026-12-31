@@ -13,7 +13,15 @@ export class SfxRouter {
   /** Half-second steps of the most-charged shrine already sounded (0 = none). */
   private shrineStep = 0;
 
-  constructor(private audio: GameAudio<ThemeId>) {}
+  constructor(
+    private audio: GameAudio<ThemeId>,
+    private onScreen: (world: World, x: number, y: number) => boolean,
+  ) {}
+
+  /** Whether any meteor now falling will land in view. */
+  private seesMeteor(world: World): boolean {
+    return world.malive.some((alive, i) => alive === 1 && this.onScreen(world, world.mx[i], world.my[i]));
+  }
 
   reset(): void {
     this.prevState = null;
@@ -53,8 +61,14 @@ export class SfxRouter {
     if (ev.wardBlocks > 0) this.audio.sfx('ward');
     if (ev.explosions.length > 0) this.audio.sfx('explode');
     if (ev.lances > 0) this.audio.sfx('lance');
-    if (ev.bells > 0) this.audio.sfx('bell');
-    if (ev.meteors.length > 0) this.audio.sfx('meteor');
+    // Brimstone Bell rings and lands only for meteors the player can see.
+    if (ev.bells > 0 && this.seesMeteor(world)) this.audio.sfx('bell');
+    for (let i = 0; i < ev.meteors.length; i += 3) {
+      if (this.onScreen(world, ev.meteors[i], ev.meteors[i + 1])) {
+        this.audio.sfx('meteor');
+        break;
+      }
+    }
     if (ev.enemyShots > 0) this.audio.sfx('spit');
     if (ev.telegraphs > 0) this.audio.sfx('telegraph');
     if (ev.charges > 0) this.audio.sfx('charge');

@@ -754,6 +754,12 @@ export class Renderer {
     });
   }
 
+  /** Whether a spot in the world is in view. */
+  isOnScreen(w: World, x: number, y: number): boolean {
+    const { width, height } = this.app.screen;
+    return Math.abs(x - w.px) * this.zoom < width / 2 && Math.abs(y - (w.py - 16)) * this.zoom < height / 2;
+  }
+
   /** Off / Big targets / All damage numbers. */
   setDamageMode(mode: 'off' | 'big' | 'all'): void {
     this.damageMode = mode;
