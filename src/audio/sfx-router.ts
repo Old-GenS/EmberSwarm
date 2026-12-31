@@ -53,7 +53,8 @@ export class SfxRouter {
     if (ev.wardBlocks > 0) this.audio.sfx('ward');
     if (ev.explosions.length > 0) this.audio.sfx('explode');
     if (ev.lances > 0) this.audio.sfx('lance');
-    if (ev.bells > 0) this.audio.sfx('bell');
+    // The Brimstone Bell weapon has no ring: it rang on a timer all run long, even with no foe near. Its
+    // meteors are heard landing.
     if (ev.meteors.length > 0) this.audio.sfx('meteor');
     if (ev.enemyShots > 0) this.audio.sfx('spit');
     if (ev.telegraphs > 0) this.audio.sfx('telegraph');

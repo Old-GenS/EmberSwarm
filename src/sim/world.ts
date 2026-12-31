@@ -1898,8 +1898,8 @@ export class World {
   // ---------------------------------------------------------------- hazards
 
   /**
-   * Starts a telegraphed hazard. `warn` rings the warning bell, for rare, big attacks: bosses and
-   * bombers. It is off by default, because attacks that come all run long (lava vents, roots) rang it
+   * Starts a telegraphed hazard. `warn` rings the warning bell, for bosses
+   * alone. It is off by default, because attacks that come all run long (lava vents, roots) rang it
    * without a pause; their glowing circle is their warning. Those also set `quiet` on the hazard, so
    * their eruptions make no sound either.
    */
