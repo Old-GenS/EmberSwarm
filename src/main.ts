@@ -209,6 +209,8 @@ async function boot(): Promise<void> {
   // 60 fps is plenty; without a cap the game renders at the monitor rate (e.g. 144 Hz), more than
   // twice the work for no visible gain.
   renderer.app.ticker.maxFPS = 60;
+  /** Frames a second while nothing moves: paused, or on a menu or a choice. Drawing those at 60 only made heat. */
+  const STILL_FPS = 20;
 
   const cpuMs: number[] = []; // debug: JS time per frame spent in sim + sprite updates
   renderer.app.ticker.add((ticker) => {
@@ -231,6 +233,8 @@ async function boot(): Promise<void> {
       wonRecorded = true;
       recordRealmCleared(world.realm.id);
     }
+    const fps = paused || !running || world.state !== 'playing' ? STILL_FPS : 60;
+    if (ticker.maxFPS !== fps) ticker.maxFPS = fps;
     router.update(world, running);
     renderer.render(world, paused || !running ? 0 : dt);
     hud.update(world, paused, speed);
