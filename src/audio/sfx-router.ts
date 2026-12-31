@@ -60,7 +60,7 @@ export class SfxRouter {
     if (ev.charges > 0) this.audio.sfx('charge');
     if (ev.fuses > 0) this.audio.sfx('fuse');
     // Lava vents and roots erupt all run long, so they are silent; their glow is the warning.
-    if (ev.hazardHits.length / 3 > ev.quietHits) this.audio.sfx('slam');
+    if (ev.hazardHits.length / 3 > ev.quietHits) this.audio.sfx(world.realm.id === 'frostveil' ? 'iceslam' : 'slam');
     if (ev.chests > 0) this.audio.sfx('chest');
     if (ev.shrinesCharged > 0) this.audio.sfx('toll');
     // Charging: a climbing bell each half second while a shrine fills; resets when it drains.
