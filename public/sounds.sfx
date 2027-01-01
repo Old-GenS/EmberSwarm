@@ -73,8 +73,8 @@ sfx dash type=attack
 
 # Heard several times a second all run long: kept calm at the owner's request.
 sfx kill type=constant
-  noise bandpass 640>240 dur=0.16 vol=0.08 attack=0.004
-  tone triangle 90>50 dur=0.12 vol=0.075
+  noise bandpass 640>240 dur=0.16 vol=0.056 attack=0.004
+  tone triangle 90>50 dur=0.12 vol=0.0525
   vary pitch=8 vol=15
   limit voices=2 gap=0.2
 
