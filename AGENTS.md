@@ -271,7 +271,7 @@ Commands:
   the god-mode levelling curve at minutes 6 and 10; T11 requires every path's median boss kill ≥ 45 s.
   Failing targets are expected findings, not something to fix by bending the game.
 - `npm run bake`: saves the songs in `public/music/` as audio files beside them (mono, under 50 MB of memory
-  each). Run it after editing a song or moving to another Toneweft version, and commit the files: `npm run build`
+  each), and the sounds as `public/sounds.sfx.mp3`. Run it after editing a song or a sound, or moving to another Toneweft version, and commit the files: `npm run build`
   and `npm test` fail when they are out of date. Needs `ffmpeg` and a Chromium browser.
 - `npm run check:sfx`: `npx toneweft check public/sounds.sfx` plus the rendered SFX table (length, peak, loudness,
   repeat stacking); fails on clipping.
@@ -395,6 +395,9 @@ features go to the Toneweft repo.
   (notes, levels and loop, ending in a list of things to fix; `check <dir>` gives a quick line per song); audition with
   `npx toneweft audition <dir> --host` (Seam button for loop points, layer toggles, notes saved to
   `notes.md`).
+- **Sound types (2027-01-01):** every sound has a type at the top of `public/sounds.sfx`: `danger` turns the other sounds
+  down while it plays, `attack` and `constant` share a cap, `reward` always plays. Crowded fights are fixed there, in how
+  sounds are used, never by changing the sounds: the owner wants no new ones. Give a new feature's sound a type.
 - **SFX** (`.sfx`, one block per sound, `tone`/`noise`/`notes` layers, `vary`, `limit`). Check
   with `npx toneweft check <dir>` and `npx toneweft sfx <file>` (peak, loudness, repeat stacking).
   For a bullet heaven, `limit voices=… gap=…` matters: hundreds of hits per second must not stack.

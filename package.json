@@ -6,11 +6,12 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0",
-    "bake": "toneweft bake public/music --mono",
-    "build": "npm run bake -- --check && tsc --noEmit && vite build",
+    "bake": "toneweft bake public/music --mono && toneweft bake public/sounds.sfx --reverb 1.6",
+    "check:baked": "toneweft bake public/music --mono --check && toneweft bake public/sounds.sfx --reverb 1.6 --check",
+    "build": "npm run check:baked && tsc --noEmit && vite build",
     "preview": "vite preview --host 0.0.0.0",
     "sim": "esbuild tools/sim-check.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/emberswarm/sim-check.mjs --log-level=warning && node node_modules/.cache/emberswarm/sim-check.mjs",
-    "test": "toneweft copies src tools && npm run bake -- --check && npm run sim && npm run check:mechanics",
+    "test": "toneweft copies src tools && npm run check:baked && npm run sim && npm run check:mechanics",
     "check:perf": "npm run build && node tools/perf-check.mjs",
     "check:mechanics": "esbuild tools/mechanics-check.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/emberswarm/mechanics-check.mjs --log-level=warning && node node_modules/.cache/emberswarm/mechanics-check.mjs",
     "check:sfx": "toneweft check public/sounds.sfx && toneweft sfx public/sounds.sfx",
@@ -26,6 +27,6 @@
   },
   "dependencies": {
     "pixi.js": "8.23.0",
-    "toneweft": "0.16.0"
+    "toneweft": "0.18.0"
   }
 }
