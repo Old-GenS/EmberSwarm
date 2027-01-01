@@ -2,193 +2,200 @@
 # gothic score: D minor, bells, low registers, cathedral reverb on magic and stingers, dry combat
 # hits. Format: node_modules/toneweft/docs/sfx-format.md
 
+# What each sound is for. A type caps how many of its sounds play at once, whichever they are, and danger turns
+# every other sound down while it plays. The menu sounds have no type.
+type danger duck=6
+type reward
+type attack voices=3
+type constant voices=2
+
 # Combat
 # Heard several times a second all run long: kept calm at the owner's request.
-sfx hit
+sfx hit type=constant
   noise bandpass 700>350 dur=0.09 vol=0.07 attack=0.004
   tone triangle 140>75 dur=0.09 vol=0.085 verb=0.15
   vary pitch=8 vol=15
   limit voices=2 gap=0.25
 
-sfx bolt
+sfx bolt type=attack
   noise bandpass 700>420 dur=0.15 vol=0.055
   tone triangle 220>180 dur=0.12 vol=0.035 verb=0.1
   vary pitch=5 vol=8
   limit voices=2 gap=0.07
 
-sfx lance
+sfx lance type=attack
   noise bandpass 820>260 dur=0.25 vol=0.06 q=0.9 verb=0.15
   tone triangle 150>75 dur=0.22 vol=0.04
   limit voices=2 gap=0.1
 
-sfx slash
+sfx slash type=attack
   noise bandpass 1000>320 dur=0.13 vol=0.09 q=1.1
   tone triangle 150>80 dur=0.1 vol=0.04
   vary pitch=7 vol=10
   limit voices=3 gap=0.04
 
 # Shadowblade Afterimage cuts and Crescent waves: soft, low and dark, under slash.
-sfx shade
+sfx shade type=attack
   noise bandpass 460>160 dur=0.18 vol=0.05 q=1.0 verb=0.1
   tone sine 105>52 dur=0.2 vol=0.04 verb=0.2
   limit voices=2 gap=0.12
 
 # Frostveil: an ice golem shattering (glassy, low, dark, under hit) and a chilled player tick.
-sfx shatter
+sfx shatter type=constant
   noise bandpass 1500>320 dur=0.28 vol=0.06 q=1.4 verb=0.35
   tone sine 210>70 dur=0.22 vol=0.03 verb=0.3
   tone sine 330>120 dur=0.12 at=0.02 vol=0.012
   vary pitch=5 vol=8
   limit voices=2 gap=0.12
 
-sfx chill
+sfx chill type=danger
   noise lowpass 480>180 dur=0.3 vol=0.028 q=0.8 verb=0.25
   tone sine 420>250 dur=0.3 vol=0.014 verb=0.3
   limit voices=1 gap=0.5
 
 # Warden Sunsteel Cleave: a low heavy whoosh with a thud, quieter than hit.
-sfx cleave
+sfx cleave type=attack
   noise bandpass 260>85 dur=0.28 vol=0.10 q=0.8 verb=0.1
   tone sine 85>46 dur=0.24 vol=0.10 verb=0.15
   noise lowpass 220>70 dur=0.12 at=0.02 vol=0.05
   limit voices=2 gap=0.15
 
 # Sun Ward blocking a shot: a very soft low tick.
-sfx ward
+sfx ward type=attack
   noise lowpass 300>120 dur=0.06 vol=0.035
   tone sine 150>105 dur=0.08 vol=0.022 verb=0.2
   limit voices=1 gap=0.25
 
-sfx dash
+sfx dash type=attack
   noise bandpass 620>170 dur=0.2 vol=0.055 q=1.1
   tone sine 70>36 dur=0.18 vol=0.055 verb=0.15
   limit voices=1 gap=0.2
 
 # Heard several times a second all run long: kept calm at the owner's request.
-sfx kill
+sfx kill type=constant
   noise bandpass 640>240 dur=0.16 vol=0.08 attack=0.004
   tone triangle 90>50 dur=0.12 vol=0.075
   vary pitch=8 vol=15
   limit voices=2 gap=0.2
 
-sfx ember
+sfx ember type=constant
   tone sine D5 dur=0.08 vol=0.035 verb=0.2
   tone sine A5 dur=0.06 at=0.02 vol=0.018 verb=0.2
   vary pitch=6
   limit voices=3 gap=0.04
 
-sfx hurt
+sfx hurt type=danger
   noise lowpass 400>120 dur=0.2 vol=0.27
   tone sawtooth 110>45 dur=0.25 vol=0.25 verb=0.2
   limit voices=1 gap=0.2
 
 # Pyromancer Blaze: a short low whoosh-roar, dark and under hurt.
-sfx blaze
+sfx blaze type=attack
   noise bandpass 200>900 dur=0.55 vol=0.09 q=0.8 verb=0.2
   tone sine 70>48 dur=0.5 vol=0.06 verb=0.2
   limit voices=1 gap=0.5
 
 # Low-health heartbeat: two soft low thumps, quiet enough to sit under every combat sound.
-sfx heartbeat
+sfx heartbeat type=danger
   tone sine 70>45 dur=0.12 vol=0.10 verb=0.2
   tone sine 66>42 dur=0.12 at=0.18 vol=0.07 verb=0.2
   limit voices=1 gap=0.2
 
-sfx nova
+sfx nova type=attack
   tone sine 70>110 dur=0.35 vol=0.14 verb=0.3
   noise bandpass 300>1200 dur=0.4 vol=0.08 q=1 verb=0.3
   limit voices=1
 
 # Warden Wrath: a low boom, a little louder than nova but under hurt.
-sfx wrath
+sfx wrath type=attack
   tone sine 60>35 dur=0.5 vol=0.15 verb=0.25
   noise bandpass 220>70 dur=0.4 vol=0.083 q=0.9 verb=0.2
   limit voices=1 gap=0.3
 
-sfx explode
+sfx explode type=attack
   noise lowpass 900>100 dur=0.25 vol=0.18
   tone sine 90>40 dur=0.3 vol=0.16 verb=0.2
   limit voices=3 gap=0.05
 
-sfx spit
+sfx spit type=constant
   noise bandpass 1800>900 dur=0.12 vol=0.07 q=2
   tone triangle 300>180 dur=0.1 vol=0.03
   vary pitch=6 vol=8
   limit voices=2 gap=0.08
 
-sfx telegraph
+sfx telegraph type=danger
   tone sine D4 dur=0.8 vol=0.13 verb=0.5
   tone sine 807.1 dur=0.6 vol=0.044 verb=0.5
   tone sine 1580 dur=0.4 vol=0.02 verb=0.5
   limit voices=1 gap=0.3
 
-sfx charge
+sfx charge type=danger
   noise bandpass 180>620 dur=0.35 vol=0.085 q=1.2
   tone sine 46>72 dur=0.35 vol=0.07 verb=0.15
   tone triangle 92>140 dur=0.3 vol=0.03
   limit voices=2 gap=0.2
 
-sfx fuse
+sfx fuse type=danger
   noise bandpass 700>380 dur=0.6 vol=0.07 q=1.6
   noise lowpass 260 dur=0.55 vol=0.05
   tone sine 52>40 dur=0.6 vol=0.07 verb=0.1
   limit voices=2 gap=0.15
 
-sfx slam
+sfx slam type=danger
   noise lowpass 500>90 dur=0.45 vol=0.20
   tone sine 75>38 dur=0.5 vol=0.18 verb=0.2
   noise highpass 1400>600 dur=0.3 at=0.06 vol=0.05
   limit voices=2 gap=0.1
 
-sfx toll
+sfx toll type=danger
   notes sawtooth D3 A2 step=0.28 dur=0.9 vol=0.14 hold=0.06 lowpass=700>140 verb=0.6
   tone sine D2 dur=1.1 vol=0.06 hold=0.1 verb=0.6
   limit voices=1
 
 # Shrine charge: one soft bell per half second, climbing D minor (quiet, under hit).
-sfx shrine1
+sfx shrine1 type=reward
   tone sine D3 dur=0.4 vol=0.036 verb=0.5
   tone sine 405.3 dur=0.2 vol=0.008 verb=0.5
   limit voices=1
 
-sfx shrine2
+sfx shrine2 type=reward
   tone sine F3 dur=0.4 vol=0.040 verb=0.5
   tone sine 481.9 dur=0.2 vol=0.008 verb=0.5
   limit voices=1
 
-sfx shrine3
+sfx shrine3 type=reward
   tone sine G3 dur=0.4 vol=0.044 verb=0.5
   tone sine 541.0 dur=0.2 vol=0.008 verb=0.5
   limit voices=1
 
-sfx shrine4
+sfx shrine4 type=reward
   tone sine A3 dur=0.4 vol=0.048 verb=0.5
   tone sine 607.2 dur=0.2 vol=0.008 verb=0.5
   limit voices=1
 
-sfx shrine5
+sfx shrine5 type=reward
   tone sine C4 dur=0.4 vol=0.052 verb=0.5
   tone sine 722.1 dur=0.2 vol=0.008 verb=0.5
   limit voices=1
 
-sfx shrine6
+sfx shrine6 type=reward
   tone sine D4 dur=0.4 vol=0.056 verb=0.5
   tone sine 810.5 dur=0.2 vol=0.008 verb=0.5
   limit voices=1
 
-sfx chest
+sfx chest type=reward
   notes sawtooth D4 F4 A4 step=0.04 dur=0.6 vol=0.072 lowpass=2600>300 verb=0.5
   tone sine 2349.3 dur=0.35 at=0.15 vol=0.012 verb=0.5
   limit voices=1
 
 # Stingers
-sfx boss
+sfx boss type=danger
   tone sawtooth D2 dur=0.7 vol=0.075 attack=0.04 hold=0.25 lowpass=220>1300 q=2 verb=0.25
   tone sawtooth 74.2 dur=0.7 vol=0.075 attack=0.04 hold=0.25 lowpass=220>1300 q=2 verb=0.25
   tone sine 70>42 dur=0.45 vol=0.1 verb=0.2
   limit voices=1
 
-sfx victory
+sfx victory type=reward
   tone sine 146.83 dur=1.2 vol=0.10 verb=0.5
   tone sine 405.25 dur=0.9 vol=0.045 verb=0.5
   tone sine 792.9 dur=0.6 vol=0.025 verb=0.5
@@ -196,13 +203,13 @@ sfx victory
   notes triangle D4 F#4 A4 D5 step=0 dur=1.0 vol=0.06 at=0.5 attack=0.06 verb=0.5
   limit voices=1
 
-sfx defeat
+sfx defeat type=reward
   notes sine A3 F3 D3 step=0.25 dur=0.5 vol=0.08 glide=0.97 verb=0.5
   tone sine D2 dur=1.3 vol=0.10 verb=0.5
   noise lowpass 200>80 dur=1.2 vol=0.05 verb=0.5
   limit voices=1
 
-sfx levelup
+sfx levelup type=reward
   notes triangle D4 F4 A4 D5 step=0.08 dur=0.35 vol=0.11 verb=0.4
   tone sine 1621 dur=0.3 at=0.24 vol=0.032 verb=0.4
   limit voices=1
