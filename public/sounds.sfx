@@ -7,7 +7,7 @@
 type danger duck=6
 type reward
 type attack voices=3
-type constant voices=2
+type constant voices=3
 
 # Combat
 # Heard several times a second all run long: kept calm at the owner's request.
