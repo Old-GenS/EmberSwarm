@@ -18,4 +18,4 @@ music and sound effects are written as Toneweft text scores and synthesized from
 **Fonts** in `public/assets/fonts/` (Cinzel, Cormorant Garamond, Inter) belong to their authors and
 are licensed under the SIL Open Font License 1.1; see `public/assets/fonts/OFL.txt`.
 
-Questions about using any of these: open an issue at https://github.com/Old-GenS/Emberswarm/issues.
+Questions about using any of these: open an issue at https://github.com/Old-GenS/EmberSwarm/issues.

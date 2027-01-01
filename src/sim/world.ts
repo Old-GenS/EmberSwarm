@@ -134,7 +134,7 @@ export interface SimEvents {
   banners: string[];
   shots: number; // player bolts fired
   lances: number; // lance volleys fired
-  bells: number; // brimstone bell tolls
+  bells: number; // Brimstone Bell casts, for the mechanics check; the weapon is silent
   enemyShots: number; // enemy projectiles created
   playerHurt: number;
   dashes: number;
@@ -1898,8 +1898,8 @@ export class World {
   // ---------------------------------------------------------------- hazards
 
   /**
-   * Starts a telegraphed hazard. `warn` rings the warning bell, for bosses
-   * alone. It is off by default, because attacks that come all run long (lava vents, roots) rang it
+   * Starts a telegraphed hazard. `warn` plays the `telegraph` sound, for bosses
+   * alone. It is off by default, because attacks that come all run long (lava vents, roots) played it
    * without a pause; their glowing circle is their warning. Those also set `quiet` on the hazard, so
    * their eruptions make no sound either.
    */

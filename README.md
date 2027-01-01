@@ -65,7 +65,7 @@ Runs take about 10 minutes.
 
 In active development. New heroes, realms and balance passes land often; every push to `main`
 updates both the website and the itch.io build. Feedback is welcome in the
-[issues](https://github.com/Old-GenS/Emberswarm/issues) or the itch.io comments.
+[issues](https://github.com/Old-GenS/EmberSwarm/issues) or the itch.io comments.
 
 
 ## Develop
