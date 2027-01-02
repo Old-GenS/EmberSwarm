@@ -24,6 +24,4 @@ take about 100.
 
 ## Mix
 
-The mix is `GameAudio`'s default, as in Emberfall: the music base layer sits about 2 LU under the
-combat SFX. Each theme's gain is `gainDb` in `src/audio/audio.ts`. Do not change them without
-re-measuring perceived (K-weighted, gated) loudness.
+The mix is `GameAudio`'s default. `npm run bake` makes every song equally loud; nothing is set by hand.

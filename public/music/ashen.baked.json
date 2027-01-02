@@ -3,7 +3,8 @@
   "version": 1,
   "song": "2e07a8136b1dac00",
   "preroll": 0.05,
-  "level": 1,
+  "level": 0.2573365533301283,
+  "matchDb": -4.8,
   "layers": [
     "base",
     "boss"
@@ -16,5 +17,5 @@
       "boss": "ashen.loop.boss.mp3"
     }
   },
-  "source": "d11e0519faf40d83"
+  "source": "03e9cd8d6f4abcbd"
 }

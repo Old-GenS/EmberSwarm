@@ -3,7 +3,8 @@
   "version": 1,
   "song": "03529bda3e160147",
   "preroll": 0.05,
-  "level": 1,
+  "level": 0.15234167449959835,
+  "matchDb": -3.66,
   "layers": [
     "base"
   ],
@@ -19,5 +20,5 @@
       "base": "menu.loop.base.mp3"
     }
   },
-  "source": "27b3e54b6eab8887"
+  "source": "bc91cd98a8c587b1"
 }

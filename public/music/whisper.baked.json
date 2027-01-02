@@ -3,7 +3,8 @@
   "version": 1,
   "song": "849073fd43764750",
   "preroll": 0.05,
-  "level": 1,
+  "level": 0.37853741656400347,
+  "matchDb": 1.34,
   "layers": [
     "base",
     "boss"
@@ -16,5 +17,5 @@
       "boss": "whisper.loop.boss.mp3"
     }
   },
-  "source": "4fd3c21ef59c0ae5"
+  "source": "4780ad1e18800658"
 }

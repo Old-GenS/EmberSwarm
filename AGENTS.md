@@ -417,15 +417,10 @@ this repo only holds its songs, sounds and levels. Never copy audio code between
 Toneweft: if the mixer lacks something, add it there. `npm test` runs `toneweft copies`, which fails
 on pasted code.
 
-**Loudness (learned the hard way):**
-- Level songs by **perceived** loudness, not RMS: BS.1770 K-weighted, gated LUFS. Plain RMS counts
-  the silence between notes, so sparse songs got over-boosted and busy ones under-cut. Emberfall
-  takes the meter from `toneweft/tools/loudness`, and its `tools/music-check.mjs` measures each theme in the built game (K-weighting biquads → capture →
-  gated LUFS) with a per-theme gain (`gainDb` in `THEMES`) and a `levels` check that fails beyond
-  ±2 LU.
-- Emberfall's mix: music base layers at **−38.5 LUFS** on the music bus, combat SFX about
-  **−36.6 LUFS** (music ~2 LU under the hits), UI clicks quieter (~−46). Music was first set too
-  quiet (−43.5); the owner wanted it louder at max volume, for more slider range.
+**Loudness:** never set by hand. `npm run bake` measures every song (K-weighted, gated) and brings them all to one volume,
+and Toneweft's `GameAudio` turns the whole mix up to where games are usually mixed: the menu reaches the speakers at about
+-23 dB, a fight at about -18. Measure what reaches the speakers, not a file or a bus: for months those looked right while the game
+played at -42. `gainDb` is only for a song that should stand out on purpose.
 
 ## How the owner works (follow these)
 

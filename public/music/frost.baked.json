@@ -3,7 +3,8 @@
   "version": 1,
   "song": "9a03a04be524044f",
   "preroll": 0.05,
-  "level": 1,
+  "level": 0.28980165324525603,
+  "matchDb": -0.06,
   "layers": [
     "base",
     "boss"
@@ -16,5 +17,5 @@
       "boss": "frost.loop.boss.mp3"
     }
   },
-  "source": "49997885a06d96a3"
+  "source": "2c03f792ac63e589"
 }
